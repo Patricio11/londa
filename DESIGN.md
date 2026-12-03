@@ -161,6 +161,12 @@ server and client.
 - Keep and Protect carry this week's open count in mono. Nothing else has a badge.
 - **Foot:** theme switch, collapse.
 
+**On a phone (640px and below) there is no rail and no hamburger.** A tab bar sits on the bottom
+edge: the first four places the role can go, each an icon with its label beneath, and a fifth tab,
+More, that raises a sheet from the bottom edge with the rest of the menu and the theme switch.
+The active tab is ink blue with a 2px bar on its top edge. The bar is 56px tall plus the phone's
+safe area, and the page leaves room for it so nothing hides behind it.
+
 Role scoping uses the same rail with items removed. A retention lead does not see Rules, the
 Exclusions log, Evidence or Audit. A viewer sees Desk, Evidence and Audit only. The platform
 console is a separate place with its own rail and is not linked from an operator's.
@@ -419,8 +425,10 @@ logos until there are customers. No statistics we did not measure.
 
 ## 10. Responsive, accessibility, print
 
-- **Responsive:** desktop first at 1280px. At 820px the rail collapses to icons and the Desk trays
-  stack. At 360px tables become stacked rows with the reason line leading, the list builder
+- **Responsive:** every screen works at every width, checked by a test that walks each route at
+  1280px, 820px and 360px and fails on sideways scroll. Desktop first at 1280px. At 820px the rail
+  collapses to icons and the Desk trays stack. At 640px and below the rail gives way to the bottom
+  tab bar (section 5.1). At 360px tables become stacked rows with the reason line leading, the list builder
   becomes two steps, and the trace keeps its margin. Nothing scrolls sideways at page level.
 - **Accessibility:** WCAG 2.2 AA in both themes. Full keyboard operation with a visible ink-blue
   focus ring. Every signal has a word. Tables have real headers. Dialogs trap focus and return it.

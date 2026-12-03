@@ -44,6 +44,7 @@ export function Rail({
     <nav
       aria-label="Main"
       data-collapsed={collapsed ? "true" : "false"}
+      data-testid="rail"
       className="rail no-print sticky top-[var(--ribbon-h)] flex h-[calc(100dvh-var(--ribbon-h))] shrink-0 flex-col gap-5 overflow-x-hidden overflow-y-auto border-r border-rule bg-sheet px-2 py-4"
     >
       <div className="flex items-center gap-2.5 px-[9px]">

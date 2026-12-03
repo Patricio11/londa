@@ -89,7 +89,9 @@
   /* Exactly one shadow, for things that float. */
   --shadow-float: 0 8px 24px -12px rgba(28, 27, 25, 0.28);
 
-  /* The rail collapses to icons at 820px and below. */
+  /* Three widths. Phone (640px and below): a tab bar on the bottom edge, no rail.
+     `rail:` (641px and up): the rail shows, as icons. `desk:` (821px and up): the full rail. */
+  --breakpoint-rail: 641px;
   --breakpoint-desk: 821px;
 }
 
@@ -100,15 +102,23 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     scrollbar-color: var(--rule-strong) transparent;
     scrollbar-width: thin;
   }
+  /* The root stays at 16px so every rem-based size (a 40px target is 2.5rem) is what it says.
+     Body text is 14px. */
   body {
     --ribbon-h: 0px;
+    --tabbar-h: calc(56px + env(safe-area-inset-bottom));
     min-height: 100dvh;
+    font-size: 14px;
+  }
+  @media (min-width: 641px) {
+    body {
+      --tabbar-h: 0px;
+    }
   }
   body[data-sample] {
     --ribbon-h: 28px;
@@ -166,10 +176,16 @@
   }
 }
 
-/* The rail: 216px, or 60px when collapsed or when the window is 820px or narrower. */
+/* The rail: 216px, or 60px when collapsed or when the window is 820px or narrower.
+   At 640px and below it is gone and the tab bar takes over. */
 .rail {
   width: 60px;
   transition: width 220ms ease;
+}
+@media (max-width: 640px) {
+  .rail {
+    display: none;
+  }
 }
 .rail .rail-label {
   opacity: 0;

@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { getNewestImport } from "@/db/queries/imports";
 import { FreshnessLine } from "@/components/shell/FreshnessLine";
 import { Rail } from "@/components/shell/Rail";
+import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
 import type { MenuMember } from "@/components/shell/AccountMenu";
 import { BlockedState } from "@/components/ui/State";
@@ -40,12 +41,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const now = getClock().now();
   const freshness = freshnessOf(await getNewestImport(session.org.id), now);
   const collapsed = (await cookies()).get(RAIL_COOKIE)?.value === "collapsed";
+  const nav = navFor(session.member.roles);
 
   return (
     <TooltipProvider>
       <div className="flex min-h-[calc(100dvh-var(--ribbon-h))]">
         <Suspense>
-          <Rail orgName={session.org.name} items={navFor(session.member.roles)} initiallyCollapsed={collapsed} />
+          <Rail orgName={session.org.name} items={nav} initiallyCollapsed={collapsed} />
         </Suspense>
         <div className="flex min-w-0 flex-1 flex-col">
           <Suspense>
@@ -56,9 +58,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               members={session.members.map(toMenuMember)}
             />
           </Suspense>
-          <main className="flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 desk:px-6">{children}</main>
+          <main className="flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-6 pb-[calc(24px+var(--tabbar-h))] desk:px-6">
+            {children}
+          </main>
         </div>
       </div>
+      <Suspense>
+        <TabBar items={nav} />
+      </Suspense>
     </TooltipProvider>
   );
 }

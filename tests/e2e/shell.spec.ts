@@ -91,7 +91,7 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
   await expect(page.getByTestId("current-role")).toHaveText("Viewer");
 
   // A viewer sees Desk, Evidence and Audit only. The ribbon is still there.
-  const rail = page.getByRole("navigation", { name: "Main" });
+  const rail = page.getByTestId("rail");
   await expect(rail.getByRole("link")).toHaveText(["Desk", "Evidence", "Audit"]);
   await expect(page.getByTestId("sample-ribbon")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/desk-viewer.png`, fullPage: true });
@@ -119,7 +119,7 @@ test("a screen that is not built says so", async ({ page }) => {
 
 test("the rail collapses, and nothing scrolls sideways at 820px or 360px", async ({ page }) => {
   await page.goto("/desk");
-  const rail = page.getByRole("navigation", { name: "Main" });
+  const rail = page.getByTestId("rail");
   expect((await rail.boundingBox())?.width).toBe(216);
   await page.getByRole("button", { name: "Collapse the rail" }).click();
   await expect.poll(async () => (await rail.boundingBox())?.width).toBe(60);
@@ -131,9 +131,56 @@ test("the rail collapses, and nothing scrolls sideways at 820px or 360px", async
   for (const width of [820, 360]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/desk");
-    expect((await rail.boundingBox())?.width).toBe(60);
+    if (width === 820) {
+      expect((await rail.boundingBox())?.width).toBe(60);
+      await expect(page.getByTestId("tab-bar")).toBeHidden();
+    } else {
+      // On a phone the rail is gone and the tab bar takes over.
+      await expect(page.getByTestId("rail")).toBeHidden();
+      await expect(page.getByTestId("tab-bar")).toBeVisible();
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `sideways scroll at ${width}px`).toBe(0);
     await page.screenshot({ path: `${SHOTS}/desk-${width}.png`, fullPage: true });
   }
+});
+
+test("on a phone the menu is a bottom tab bar with More, not a hamburger", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto("/desk");
+  const bar = page.getByTestId("tab-bar");
+  await expect(bar.getByRole("link")).toHaveText(["Desk", "Keep", "Protect", "Promo lists"]);
+  await expect(bar.getByRole("link", { name: "Desk" })).toHaveAttribute("aria-current", "page");
+
+  // The bar sits on the bottom edge and every tab is a full-size target.
+  const box = await bar.boundingBox();
+  expect(box && Math.round(box.y + box.height)).toBe(760);
+  for (const tab of await bar.getByRole("link").all()) {
+    const b = await tab.boundingBox();
+    expect(b?.height).toBeGreaterThanOrEqual(44);
+    expect(b?.width).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: `${SHOTS}/phone-tab-bar.png` });
+
+  // More holds the rest of the menu and the theme switch.
+  await bar.getByRole("button", { name: "More" }).click();
+  const sheet = page.getByRole("dialog", { name: "More" });
+  await expect(sheet.getByRole("link")).toHaveText([
+    "Players", "Consent", "Exclusions", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings",
+  ]);
+  await page.screenshot({ path: `${SHOTS}/phone-more-sheet.png` });
+  await sheet.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await sheet.getByRole("button", { name: "Switch to light theme" }).click();
+
+  await sheet.getByRole("link", { name: "Imports" }).click();
+  await expect(page).toHaveURL(/\/imports$/);
+  await expect(sheet).toBeHidden();
+  await expect(bar.getByRole("button", { name: "More" })).toHaveClass(/text-blue/);
+
+  // Nothing on the page hides behind the bar.
+  const last = page.getByRole("link", { name: "Back to the Desk" });
+  const lastBox = await last.boundingBox();
+  const barBox = await bar.boundingBox();
+  expect(lastBox && barBox && lastBox.y + lastBox.height <= barBox.y).toBe(true);
 });
