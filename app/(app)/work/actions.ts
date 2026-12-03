@@ -7,12 +7,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "@/db/client";
-import { getRun } from "@/db/queries/work";
 import { logAccess } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
-import { promotable } from "@/lib/guard/promotable";
 import { can } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
+import { contactRefusal, onList } from "@/lib/work/contact";
 import { CONTACT_CHANNELS, PROTECT_ACTIONS } from "@/lib/work/kinds";
 
 export interface WorkState {
@@ -27,23 +26,6 @@ function refresh(code: string): void {
   for (const path of ["/desk", "/keep", "/protect", `/players/${code}`]) revalidatePath(path);
 }
 
-/** The player's row in that week's run, or null when they are not on the list asked for. */
-async function onList(orgId: string, weekId: string, code: string, list: "keep" | "protect") {
-  const run = await getRun(orgId, weekId);
-  if (!run) return null;
-  const at = getClock().now().toISOString();
-  const [row] = await sql<
-    Array<{ keep_level: string; protect_level: string; marketing_opt_in: boolean | null; self_excluded: boolean | null; on_break: boolean | null }>
-  >`
-    select rp.keep_level, rp.protect_level, p.marketing_opt_in,
-      (p.self_excluded and (p.exclusion_ends_at is null or p.exclusion_ends_at > ${at}::timestamptz)) as self_excluded,
-      coalesce(p.break_until > ${at}::timestamptz, false) as on_break
-    from run_players rp left join players p on p.org_id = rp.org_id and p.player_code = rp.player_code
-    where rp.org_id = ${orgId} and rp.run_id = ${run.id} and rp.player_code = ${code}`;
-  if (!row || (list === "keep" ? row.keep_level : row.protect_level) === "none") return null;
-  return row;
-}
-
 const AssignInput = z.object({ weekId: WEEK, code: CODE, list: z.enum(["keep", "protect"]), ownerId: z.string().uuid().or(z.literal("")) });
 
 export async function assignOwner(_: WorkState, form: FormData): Promise<WorkState> {
@@ -53,7 +35,7 @@ export async function assignOwner(_: WorkState, form: FormData): Promise<WorkSta
   const { weekId, code, list, ownerId } = input.data;
   const need = list === "keep" ? "keep.work" : "protect.work";
   if (!can(session.member.roles, need)) return { error: "Your role does not assign players on this list." };
-  if (!(await onList(session.org.id, weekId, code, list))) return { error: "This player is not on that list for this week." };
+  if (!(await onList(session.org.id, weekId, code, list, getClock().now()))) return { error: "This player is not on that list for this week." };
 
   const now = getClock().now();
   if (ownerId === "") {
@@ -85,27 +67,11 @@ export async function markContacted(_: WorkState, form: FormData): Promise<WorkS
   if (!input.success) return { error: "Choose how the player was contacted." };
   if (!can(session.member.roles, "keep.work")) return { error: "Your role does not work the Keep list." };
   const { weekId, code, channel, offer } = input.data;
-  const row = await onList(session.org.id, weekId, code, "keep");
-  if (!row) return { error: "This player is not on the Keep list for this week." };
-
-  // Rule 1: the lock wins. The same function every list and export goes through decides here.
-  const standing = promotable({
-    protectLevel: row.protect_level as "none" | "watch" | "concern" | "act_now",
-    selfExcluded: row.self_excluded ?? false,
-    onBreak: row.on_break ?? false,
-    underReview: false,
-    marketingOptIn: row.marketing_opt_in ?? false,
-    inComparisonGroup: false,
-  });
-  if (!standing.ok) {
-    return {
-      error: standing.reasons.includes("no_marketing_consent") && standing.reasons.length === 1
-        ? "This player has no marketing consent on record, so a contact cannot be recorded."
-        : "This player is locked, so a contact cannot be recorded.",
-    };
-  }
-
   const now = getClock().now();
+  // Rule 1: the lock wins. The same decision the every-door test tries.
+  const refusal = await contactRefusal(session.org.id, weekId, code, now);
+  if (refusal) return { error: refusal };
+
   await sql`
     insert into contacts (org_id, week_id, player_code, channel, offer, by_member_id, by_label, at)
     values (${session.org.id}, ${weekId}, ${code}, ${channel}, ${offer}, ${session.member.id}, ${session.member.displayName}, ${now.toISOString()}::timestamptz)`;
@@ -128,7 +94,7 @@ export async function recordAction(_: WorkState, form: FormData): Promise<WorkSt
     return { error: fields.includes("action") ? "Choose what was done." : "Write a note. It is what the evidence pack shows for this action." };
   }
   const { weekId, code, action, note } = input.data;
-  if (!(await onList(session.org.id, weekId, code, "protect"))) return { error: "This player is not on the Protect list for this week." };
+  if (!(await onList(session.org.id, weekId, code, "protect", getClock().now()))) return { error: "This player is not on the Protect list for this week." };
 
   const now = getClock().now();
   await sql`

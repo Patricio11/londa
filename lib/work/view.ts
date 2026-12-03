@@ -1,15 +1,16 @@
 // One week of work, shaped for the screen and already cut down to what the role may see. The
 // server builds this: a screen never receives a reason it is not allowed to show.
 
-import { getRun, listLocked, listWork, weekTotals, type LockedRecord, type RunRecord, type WorkRecord } from "@/db/queries/work";
+import { countActions, getRun, listWork, type RunRecord, type WorkRecord } from "@/db/queries/work";
 import { reasonFor } from "@/lib/engine/reasons";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId, SignalResult } from "@/lib/engine/types";
 import { formatDay, formatDaysAgo, formatDayWithYear } from "@/lib/format";
-import { LOCK_REASON_LABEL, promotable, type LockReason } from "@/lib/guard/promotable";
+import { LOCK_REASON_LABEL, type LockReason } from "@/lib/guard/promotable";
 import { can, type Role } from "@/lib/guard/roles";
+import { loadStandings, lockReasons, refusals, type Standing, standingOf } from "@/lib/guard/standing";
 import { isOverdue, KEEP_LEVEL_LABEL, PROTECT_LEVEL_LABEL, protectStatus, type ProtectStatus, type WorkList } from "@/lib/work/kinds";
-import { dayFromIso, localDayOf, shiftWeek, type Week } from "@/lib/week";
+import { dayFromIso, localDayOf, shiftWeek, startOfLocalDay, type Week } from "@/lib/week";
 
 export interface ReasonView {
   signalId: string;
@@ -31,8 +32,8 @@ export interface RowView {
   owner: { id: string; name: string; initials: string } | null;
   /** Keep only: no marketing opt-in on record, so no contact through Londa. */
   noConsent: boolean;
-  /** Protect only: at Concern or Act now, so locked out of every promotion. */
-  locked: boolean;
+  /** Why the player is locked out of every promotion, in words. Null when they are not. */
+  lockReason: string | null;
   contacted: { channel: string; offer: string; by: string; when: string } | null;
   status: ProtectStatus;
   actionCount: number;
@@ -79,13 +80,42 @@ function lastActive(record: WorkRecord, today: number): string | null {
   return `${formatDay(day)}, ${formatDaysAgo(today - day)}`;
 }
 
-function lockedView(l: LockedRecord): LockedView {
-  return {
-    code: l.playerCode,
-    // The category only. The signals behind a Protect lock are never shown here.
-    reason: LOCK_REASON_LABEL[l.reason as LockReason],
-    since: l.since ? formatDayWithYear(dayFromIso(l.since)) : null,
-  };
+/** The words for a lock: the category only. The signals behind a Protect lock are never part of it. */
+export function lockWords(reasons: readonly LockReason[]): string | null {
+  return reasons.length === 0 ? null : reasons.map((r) => LOCK_REASON_LABEL[r]).join(". ");
+}
+
+/** The Keep rows of a week: everyone a Keep rule raised who is not locked. No marketing consent is not a lock: the player stays, marked. */
+export function keepRows(records: readonly WorkRecord[], standings: ReadonlyMap<string, Standing>, today: number): RowView[] {
+  const rows: RowView[] = [];
+  for (const r of records) {
+    const refused = refusals(standingOf(standings, r.playerCode));
+    if (refused.some((reason) => reason !== "no_marketing_consent")) continue;
+    rows.push({
+      code: r.playerCode,
+      list: "keep",
+      level: r.keepLevel,
+      levelLabel: KEEP_LEVEL_LABEL[r.keepLevel as keyof typeof KEEP_LEVEL_LABEL] ?? r.keepLevel,
+      ticks: r.keepLevel === "very_likely" ? 2 : 1,
+      reasons: reasons(r),
+      lastActive: lastActive(r, today),
+      products: r.products,
+      owner: r.owner,
+      noConsent: refused.includes("no_marketing_consent"),
+      lockReason: null,
+      contacted: r.contact ? { channel: r.contact.channel, offer: r.contact.offer, by: r.contact.by, when: formatDay(localDayOf(r.contact.at)) } : null,
+      status: "open",
+      actionCount: 0,
+      overdue: false,
+    });
+  }
+  return rows.sort((a, b) => (KEEP_RANK[a.level] ?? 9) - (KEEP_RANK[b.level] ?? 9) || a.code.localeCompare(b.code));
+}
+
+/** Open to contact: on Keep, not locked, with a marketing opt-in. Contacted is counted inside that group. */
+function contactFigures(keep: readonly RowView[]): { openToContact: number; contacted: number } {
+  const open = keep.filter((r) => !r.noConsent);
+  return { openToContact: open.length, contacted: open.filter((r) => r.contacted).length };
 }
 
 export async function buildWeek(orgId: string, roles: readonly Role[], week: Week, now: Date): Promise<WeekView> {
@@ -97,90 +127,74 @@ export async function buildWeek(orgId: string, roles: readonly Role[], week: Wee
 
   const today = localDayOf(now);
   // Everyone who sees the Desk sees both lists on it (Appendix F). The full Keep and Protect screens check their own permission.
-  const [keepRecords, protectRecords, locked, totals] = await Promise.all([
-    listWork(orgId, run, "keep", now),
-    listWork(orgId, run, "protect", now),
-    listLocked(orgId, run, now),
-    weekTotals(orgId, run, now),
+  const [keepRecords, protectRecords, standings, actionsRecorded] = await Promise.all([
+    listWork(orgId, run, "keep"),
+    listWork(orgId, run, "protect"),
+    loadStandings(orgId, { week, runId: run.id, now }),
+    countActions(orgId, week.id),
   ]);
   const mayReadProtectReasons = can(roles, "protect.reasons");
 
-  const keep: RowView[] = [];
-  for (const r of keepRecords) {
-    const standing = promotable({
-      protectLevel: r.protectLevel as "none" | "watch" | "concern" | "act_now",
-      selfExcluded: r.selfExcluded,
-      onBreak: r.onBreak,
-      underReview: false,
-      marketingOptIn: r.marketingOptIn,
-      inComparisonGroup: false,
-    });
-    const refused: readonly LockReason[] = standing.ok ? [] : standing.reasons;
-    // Locked players are not on the Keep list at all. No marketing consent is not a lock: the player stays, marked.
-    if (refused.some((reason) => reason !== "no_marketing_consent")) continue;
-    keep.push({
-      code: r.playerCode,
-      list: "keep",
-      level: r.keepLevel,
-      levelLabel: KEEP_LEVEL_LABEL[r.keepLevel as keyof typeof KEEP_LEVEL_LABEL] ?? r.keepLevel,
-      ticks: r.keepLevel === "very_likely" ? 2 : 1,
-      reasons: reasons(r),
-      lastActive: lastActive(r, today),
-      products: r.products,
-      owner: r.owner,
-      noConsent: refused.includes("no_marketing_consent"),
-      locked: false,
-      contacted: r.contact ? { channel: r.contact.channel, offer: r.contact.offer, by: r.contact.by, when: formatDay(localDayOf(r.contact.at)) } : null,
-      status: "open",
-      actionCount: 0,
-      overdue: false,
-    });
-  }
-  keep.sort((a, b) => (KEEP_RANK[a.level] ?? 9) - (KEEP_RANK[b.level] ?? 9) || a.code.localeCompare(b.code));
+  const keep = keepRows(keepRecords, standings, today);
 
-  const protect: RowView[] = protectRecords.map((r) => {
-    const locked = r.protectLevel === "concern" || r.protectLevel === "act_now";
-    return {
-      code: r.playerCode,
-      list: "protect",
-      level: r.protectLevel,
-      levelLabel: PROTECT_LEVEL_LABEL[r.protectLevel as keyof typeof PROTECT_LEVEL_LABEL] ?? r.protectLevel,
-      ticks: r.protectLevel === "act_now" ? 3 : r.protectLevel === "concern" ? 2 : 1,
-      // A retention lead sees the code, the level and the lock. Never the reason (Appendix F).
-      reasons: mayReadProtectReasons ? reasons(r) : [],
-      lastActive: lastActive(r, today),
-      products: r.products,
-      owner: r.owner,
-      noConsent: false,
-      locked,
-      contacted: null,
-      status: protectStatus(r.lastAction?.action ?? null),
-      actionCount: r.actionCount,
-      overdue: isOverdue({ level: r.protectLevel, hasAction: r.actionCount > 0, monday: week.monday, today }),
-    };
-  });
+  const protect: RowView[] = protectRecords.map((r) => ({
+    code: r.playerCode,
+    list: "protect",
+    level: r.protectLevel,
+    levelLabel: PROTECT_LEVEL_LABEL[r.protectLevel as keyof typeof PROTECT_LEVEL_LABEL] ?? r.protectLevel,
+    ticks: r.protectLevel === "act_now" ? 3 : r.protectLevel === "concern" ? 2 : 1,
+    // A retention lead sees the code, the level and the lock. Never the reason (Appendix F).
+    reasons: mayReadProtectReasons ? reasons(r) : [],
+    lastActive: lastActive(r, today),
+    products: r.products,
+    owner: r.owner,
+    noConsent: false,
+    lockReason: lockWords(lockReasons(standingOf(standings, r.playerCode))),
+    contacted: null,
+    status: protectStatus(r.lastAction?.action ?? null),
+    actionCount: r.actionCount,
+    overdue: isOverdue({ level: r.protectLevel, hasAction: r.actionCount > 0, monday: week.monday, today }),
+  }));
   // By level, then the ones nobody has acted on, then by code.
   protect.sort((a, b) => (PROTECT_RANK[a.level] ?? 9) - (PROTECT_RANK[b.level] ?? 9) || a.actionCount - b.actionCount || a.code.localeCompare(b.code));
+
+  // Locked: everyone promotable() refuses for a reason that is a lock. New this week: the lock began with this run,
+  // the exclusion was applied in the seven days the run covers, or the review was placed inside the week.
+  const lockedThisWeek: LockedView[] = [];
+  let lockedTotal = 0;
+  const weekStart = startOfLocalDay(dayFromIso(run.asOf) - 6).getTime();
+  for (const [code, standing] of standings) {
+    const why = lockReasons(standing);
+    if (why.length === 0) continue;
+    lockedTotal += 1;
+    const first = why[0]!;
+    let since: number | null = null;
+    let isNew = false;
+    if ((first === "protect_concern" || first === "protect_act_now") && standing.lock) {
+      since = dayFromIso(standing.lock.since);
+      isNew = standing.lock.since === run.asOf;
+    } else if (first === "self_excluded" && standing.exclusionAppliedAt) {
+      since = localDayOf(standing.exclusionAppliedAt);
+      isNew = standing.exclusionAppliedAt.getTime() >= weekStart;
+    } else if (first === "under_review" && standing.review) {
+      since = dayFromIso(standing.review.since);
+      isNew = standing.review.at.getTime() >= week.start.getTime();
+    }
+    if (isNew) lockedThisWeek.push({ code, reason: LOCK_REASON_LABEL[first], since: since === null ? null : formatDayWithYear(since) });
+  }
+  lockedThisWeek.sort((a, b) => a.code.localeCompare(b.code));
 
   let lastWeek: WeekView["lastWeek"] = null;
   const before = shiftWeek(week, -1);
   const previous = await getRun(orgId, before.id);
   if (previous) {
-    const t = await weekTotals(orgId, previous, now);
-    lastWeek = { label: `Week ${before.week}`, openToContact: t.openToContact, contacted: t.contacted, actions: t.actions };
+    const [records, then, actions] = await Promise.all([
+      listWork(orgId, previous, "keep"),
+      loadStandings(orgId, { week: before, runId: previous.id, now }),
+      countActions(orgId, before.id),
+    ]);
+    lastWeek = { label: `Week ${before.week}`, ...contactFigures(keepRows(records, then, today)), actions };
   }
 
-  return {
-    week,
-    run,
-    keep,
-    protect,
-    lockedTotal: locked.length,
-    lockedThisWeek: locked.filter((l) => l.newThisWeek).map(lockedView),
-    overdue: protect.filter((p) => p.overdue),
-    openToContact: totals.openToContact,
-    contacted: totals.contacted,
-    actionsRecorded: totals.actions,
-    lastWeek,
-  };
+  return { week, run, keep, protect, lockedTotal, lockedThisWeek, overdue: protect.filter((p) => p.overdue), ...contactFigures(keep), actionsRecorded, lastWeek };
 }

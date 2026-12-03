@@ -155,3 +155,28 @@ describe("the threshold behind a reason", () => {
     }
   });
 });
+
+describe("releasing a Protect lock", () => {
+  it("needs 30 days of data clear of Concern, and says from when", async () => {
+    const { releasable, LOCK_RELEASE_AFTER_DAYS } = await import("@/lib/guard/locks");
+    const last = day("2026-11-01");
+    expect(LOCK_RELEASE_AFTER_DAYS).toBe(30);
+    expect(releasable({ lastHarmAsOf: last, newestAsOf: day("2026-11-29") })).toEqual({ ok: false, clearDays: 28, from: day("2026-12-01") });
+    expect(releasable({ lastHarmAsOf: last, newestAsOf: day("2026-12-01") })).toEqual({ ok: true, clearDays: 30 });
+    expect(releasable({ lastHarmAsOf: last, newestAsOf: day("2026-12-06") })).toEqual({ ok: true, clearDays: 35 });
+    // Harm in the newest run: zero days clear.
+    expect(releasable({ lastHarmAsOf: last, newestAsOf: last })).toMatchObject({ ok: false, clearDays: 0 });
+  });
+});
+
+describe("the sentence of a promo list", () => {
+  it("says the filters in words, and unknown filters fall back to the first choice", async () => {
+    // The module also holds the queries, so it opens a database client on import. Nothing here uses it.
+    process.env.DATABASE_URL ??= "postgres://unused:unused@localhost:1/unused";
+    const { parseFilters, sentenceFor } = await import("@/lib/lists/build");
+    expect(parseFilters({ source: "nonsense", product: "x", level: "very_likely" })).toEqual({ source: "keep", product: "any", level: "very_likely" });
+    expect(parseFilters({ source: "all", level: "likely" })).toEqual({ source: "all", product: "any", level: "any" });
+    expect(sentenceFor({ source: "keep", product: "sports", level: "likely" }, 49)).toBe("Players on the Keep list for Week 49 at Likely who have bet on sports.");
+    expect(sentenceFor({ source: "active30", product: "any", level: "any" }, 49)).toBe("Players active in the 30 days before the data ends.");
+  });
+});

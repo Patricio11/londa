@@ -7,6 +7,7 @@ import { reasonFamily } from "@/lib/import/check";
 import { EVENT_TIME, FIELDS, type FileKind, type Mapping } from "@/lib/import/kinds";
 import { PiiScanner, type PiiFinding } from "@/lib/import/pii-guard";
 import { ROW_KEY, scanFile } from "@/lib/import/scan";
+import { recordStandingChanges, rememberStanding } from "@/lib/import/standing";
 import type { Row } from "@/lib/import/validate";
 import { ZONE } from "@/lib/week";
 
@@ -105,6 +106,8 @@ export async function commitFile(a: {
   let to = -Infinity;
 
   await sql.begin(async (tx) => {
+    // A players file is compared with how every player stood before it (Phase 5).
+    if (a.kind === "players") await rememberStanding(tx, a.orgId);
     let good: Row[] = [];
     let bad: Array<{ line: number; reason: string; raw: Record<string, string> }> = [];
 
@@ -161,6 +164,7 @@ export async function commitFile(a: {
     }
     await flushGood();
     await flushBad();
+    if (a.kind === "players") await recordStandingChanges(tx, a.orgId, a.importId, a.now);
 
     // The guard runs on every row of the commit too. A finding here undoes everything above.
     const findings = scanner.findings();

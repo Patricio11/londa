@@ -275,40 +275,40 @@ raised the flag, records an action, and the Desk reflects it without a reload.
 
 ---
 
-## Phase 5: The lock, consent and exclusions
+## Phase 5: The lock, consent and exclusions (shipped 2026-12-03)
 *Goal: the feature that justifies one system instead of two.*
 
 ### 5.1 The lock
-- [ ] `promotable(player, week)` returns yes, or no with a reason from a fixed list: on Protect at
+- [x] `promotable(player, week)` returns yes, or no with a reason from a fixed list: on Protect at
       Concern or Act now, self-excluded, on a break, under review, no marketing consent, in that
       week's comparison group (Phase 6).
-- [ ] **Under review** is a recorded act: a protection officer places a player under review with
+- [x] **Under review** is a recorded act: a protection officer places a player under review with
       a required note, and ends the review with another. Both are audited. Nothing else creates
       or ends this lock.
-- [ ] A lock is created by the weekly run and by imports that carry an exclusion or a break.
-- [ ] **Release** is a recorded act by a protection officer with a required note, and only after
+- [x] A lock is created by the weekly run and by imports that carry an exclusion or a break.
+- [x] **Release** is a recorded act by a protection officer with a required note, and only after
       the player has been clear of Concern-level flags for the set period (default 30 days).
       Self-exclusion and breaks cannot be released here at all: they end when the operator's own
       record says they end.
-- [ ] The lock moment in the interface (`DESIGN.md` 4).
+- [x] The lock moment in the interface (`DESIGN.md` 4).
 
 ### 5.2 Consent and exclusions
-- [ ] Consent ledger from the players file: opted in or not, channel, date, source import.
-- [ ] The players file is a snapshot. History (when consent changed, when an exclusion appeared
+- [x] Consent ledger from the players file: opted in or not, channel, date, source import.
+- [x] The players file is a snapshot. History (when consent changed, when an exclusion appeared
       or ended) is built by comparing each import with the one before, and each change keeps the
       import it was first seen in.
-- [ ] `/consent` and `/exclusions` screens. Exclusions not applied on the day requested are marked.
+- [x] `/consent` and `/exclusions` screens. Exclusions not applied on the day requested are marked.
       The file does not say who applied an exclusion, so the screen does not claim to.
 
 ### 5.3 Promo lists
-- [ ] `/lists/new`: the builder with the held-back panel that cannot be collapsed. The panel
+- [x] `/lists/new`: the builder with the held-back panel that cannot be collapsed. The panel
       counts every `promotable()` refusal by reason, the comparison group included.
-- [ ] Saved lists, with their filter sentence and counts.
-- [ ] Export: player codes only, stamped with the import date, refused if the import is stale,
+- [x] Saved lists, with their filter sentence and counts.
+- [x] Export: player codes only, stamped with the import date, refused if the import is stale,
       audited.
 
 ### 5.4 The test that tries every door
-- [ ] One integration test enumerates every route and action that can output a set of players
+- [x] One integration test enumerates every route and action that can output a set of players
       for contact (list preview, list export, Keep export, message draft, any future one) and
       asserts that no locked or unconsented player code appears in any of them. Adding a new
       door without adding it to this test fails CI.

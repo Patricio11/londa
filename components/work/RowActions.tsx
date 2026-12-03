@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
 import { assignOwner, markContacted, recordAction, type WorkState } from "@/app/(app)/work/actions";
+import { endReview, placeReview, releaseLock } from "@/app/(app)/work/locks";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
 import { HiddenField } from "@/components/ui/HiddenField";
@@ -204,5 +205,68 @@ export function OwnerControl({
         </MenuRadioGroup>
       </MenuContent>
     </Menu>
+  );
+}
+
+const LOCK_ACTS = {
+  place: {
+    action: placeReview,
+    button: "Place under review",
+    title: (code: string) => `Place ${code} under review`,
+    description: "The player is locked out of every promotion until a protection officer ends the review. The note is kept with the lock.",
+    save: "Place under review",
+    testId: "place-review",
+  },
+  end: {
+    action: endReview,
+    button: "End the review",
+    title: (code: string) => `End the review of ${code}`,
+    description: "Ending the review lifts this lock only. Any other lock on the player stays. The note is kept.",
+    save: "End the review",
+    testId: "end-review",
+  },
+  release: {
+    action: releaseLock,
+    button: "Release the lock",
+    title: (code: string) => `Release the lock on ${code}`,
+    description: "The player becomes open to promotion again, if nothing else holds them back. The release and its note go in the audit log.",
+    save: "Release the lock",
+    testId: "release-lock",
+  },
+} as const;
+
+/** A recorded act on a lock: a protection officer, a required note, and nothing else to fill in. */
+export function LockActButton({ act, code }: { act: keyof typeof LOCK_ACTS; code: string }) {
+  const copy = LOCK_ACTS[act];
+  const [open, setOpen] = useState(false);
+  const [state, submit, pending] = useActionState(copy.action, START);
+  const [note, setNote] = useState("");
+  useCloseWhenSaved(state, () => {
+    setOpen(false);
+    setNote("");
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" data-testid={copy.testId}>
+          {copy.button}
+        </Button>
+      </DialogTrigger>
+      <DialogContent title={copy.title(code)} description={copy.description}>
+        <form onSubmit={sendWith(submit)} className="flex flex-col gap-4">
+          <HiddenField name="code" value={code} />
+          <TextArea label="Note · required" name="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} hint="Why, in a sentence or two. Write no names, phone numbers or ID numbers." />
+          <Problem state={state} />
+          <div className="flex justify-end gap-2">
+            <Button variant="quiet" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={pending}>
+              {pending ? "Saving" : copy.save}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

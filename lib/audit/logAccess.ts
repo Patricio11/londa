@@ -9,6 +9,7 @@ export type AuditAction =
   | "demo.member_switched"
   | "player.opened"
   | "list.exported"
+  | "list.saved"
   | "lock.released"
   | "review.placed"
   | "review.ended"

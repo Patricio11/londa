@@ -164,3 +164,26 @@ export async function getPlayerLog(orgId: string, code: string, o: { actions: bo
     ) e order by at desc, kind`;
   return rows.map((r) => ({ kind: r.kind, weekId: r.week_id, what: r.what, note: r.note, by: r.by_label, at: new Date(r.at) }));
 }
+
+export interface PastLock {
+  kind: "protect" | "under_review";
+  since: string;
+  placedBy: string | null;
+  placeNote: string | null;
+  endedAt: Date;
+  endedBy: string;
+  endNote: string;
+}
+
+/** Locks on this player that were released or ended, newest first. */
+export async function getPastLocks(orgId: string, code: string): Promise<PastLock[]> {
+  const rows = await sql<
+    Array<{ kind: "protect" | "under_review"; since: string; placed_by_label: string | null; place_note: string | null; ended_at: string; ended_by_label: string | null; end_note: string | null }>
+  >`
+    select kind, since::text as since, placed_by_label, place_note, ended_at, ended_by_label, end_note
+    from locks where org_id = ${orgId} and player_code = ${code} and ended_at is not null order by ended_at desc`;
+  return rows.map((r) => ({
+    kind: r.kind, since: r.since, placedBy: r.placed_by_label, placeNote: r.place_note,
+    endedAt: new Date(r.ended_at), endedBy: r.ended_by_label ?? "", endNote: r.end_note ?? "",
+  }));
+}

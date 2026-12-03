@@ -25,7 +25,7 @@ const ORDER: Record<PlayerSort, string> = {
 };
 
 /** Search is by player code only: there is nothing else to search by (Rule 4). */
-function codePattern(q: string): string {
+export function codePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 

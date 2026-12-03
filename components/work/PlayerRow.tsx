@@ -72,7 +72,7 @@ export function PlayerRow({
             {row.levelLabel}
             {row.overdue ? <span className="ml-1.5 font-semibold text-clay">Overdue</span> : null}
           </span>
-          {row.locked ? <span className="relative z-10"><LockTag reason={`On Protect at ${row.levelLabel}`} /></span> : null}
+          {row.lockReason ? <span className="relative z-10"><LockTag reason={row.lockReason} /></span> : null}
           {row.lastActive ? <span className="text-ink-3 @[720px]:w-[150px]">Last active {row.lastActive}</span> : null}
           {owner ? <span className="relative z-10">{owner}</span> : null}
           {action ? <span className="relative z-10 flex items-center @[720px]:min-w-[132px] @[720px]:justify-end">{action}</span> : null}

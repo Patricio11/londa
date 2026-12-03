@@ -71,6 +71,15 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
       ).map((r) => r.player_code),
     );
 
+    // A lock that was open at any time inside the period counts as harm in the recent past too,
+    // however long ago the flags were: an unreleased lock keeps the player off Keep.
+    for (const r of await tx<Array<{ player_code: string }>>`
+      select distinct player_code from locks
+      where org_id = ${orgId} and since <= ${asOfIso}::date
+        and (ended_at is null or ended_at > (${asOfIso}::date - ${rules.quietAfterHarmDays}::int))`) {
+      harmed.add(r.player_code);
+    }
+
     const stats: RunStats = {
       flaggedBySignal: {},
       keep: { likely: 0, very_likely: 0 },
@@ -117,6 +126,27 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
       const batch = flagRows.slice(i, i + 2000).map((r) => ({ ...r, org_id: orgId, run_id: runId }));
       await tx`insert into flags ${tx(batch, "org_id", "run_id", "player_code", "list", "signal_id", "values", "observed_on", "silenced")}`;
     }
+
+    // The lock (Phase 5): a player at Concern or Act now is locked, and stays locked until a protection
+    // officer releases it. An open lock is carried forward. A new one is made only for harm newer than
+    // anything an earlier lock already covered, so scoring an old week again never undoes a release.
+    await tx`
+      update locks l set
+        last_harm_as_of = greatest(l.last_harm_as_of, ${asOfIso}::date),
+        since = least(l.since, ${asOfIso}::date),
+        level = case when l.level = 'act_now' or rp.protect_level = 'act_now' then 'act_now' else 'concern' end
+      from run_players rp
+      where rp.run_id = ${runId} and rp.protect_level in ('concern', 'act_now')
+        and l.org_id = ${orgId} and l.player_code = rp.player_code and l.kind = 'protect' and l.ended_at is null`;
+    await tx`
+      insert into locks (org_id, player_code, kind, level, since, last_harm_as_of, created_at)
+      select ${orgId}::uuid, rp.player_code, 'protect', rp.protect_level, ${asOfIso}::date, ${asOfIso}::date, ${now.toISOString()}::timestamptz
+      from run_players rp
+      where rp.run_id = ${runId} and rp.protect_level in ('concern', 'act_now')
+        and not exists (
+          select 1 from locks l where l.org_id = ${orgId} and l.player_code = rp.player_code and l.kind = 'protect'
+            and (l.ended_at is null or l.last_harm_as_of >= ${asOfIso}::date)
+        )`;
 
     return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored: loaded.facts.size, stats };
   }) as Promise<RunSummary>;

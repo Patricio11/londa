@@ -1,0 +1,36 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { logAccess } from "@/lib/audit/logAccess";
+import { getClock } from "@/lib/clock";
+import { can } from "@/lib/guard/roles";
+import { parseFilters } from "@/lib/lists/build";
+import { saveList } from "@/lib/lists/saved";
+import { getSession } from "@/lib/session";
+
+export interface SaveState {
+  error?: string;
+}
+
+const Input = z.object({ name: z.string().trim().min(1).max(80), source: z.string().optional(), product: z.string().optional(), level: z.string().optional() });
+
+/** Saves a promo list. Only the name and the filters are taken from the form: the list itself is built again here. */
+export async function saveListAction(_: SaveState, form: FormData): Promise<SaveState> {
+  const session = await getSession();
+  if (!session) return { error: "That could not be saved. Reload and try again." };
+  if (!can(session.member.roles, "lists.build_and_export")) return { error: "Your role does not build promo lists." };
+  const input = Input.safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "Give the list a name, so it can be found again." };
+  const result = await saveList({
+    orgId: session.org.id, member: session.member, name: input.data.name, filters: parseFilters(input.data), now: getClock().now(),
+  });
+  if (!result.ok) return { error: result.error };
+  await logAccess({
+    orgId: session.org.id, actor: session.member, action: "list.saved", subject: { type: "promo_list", id: result.id },
+    meta: { name: input.data.name, filters: parseFilters(input.data) },
+  });
+  revalidatePath("/lists");
+  redirect(`/lists/${result.id}`);
+}

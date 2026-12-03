@@ -1,7 +1,8 @@
 // Every operator-scoped table carries org_id from the first migration (Rule 10).
 // No column defaults to now(): timestamps come from the one clock (lib/clock.ts).
 
-import { bigint, bigserial, boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, bigserial, boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -481,4 +482,88 @@ export const actions = pgTable(
     at: at("at").notNull(),
   },
   (t) => [index("actions_week_idx").on(t.orgId, t.weekId, t.playerCode), index("actions_player_idx").on(t.orgId, t.playerCode)],
+);
+
+// ---------------------------------------------------------------------------------------------
+// The lock, consent and exclusions (Phase 5).
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A lock that persists. `protect` is created by the weekly run when a player reaches Concern or
+ * Act now, and lasts until a protection officer releases it. `under_review` is placed and ended
+ * by a protection officer, each time with a note. Self-exclusion and breaks are not here: they
+ * are read from the operator's own record and end when that record says so.
+ */
+export const locks = pgTable(
+  "locks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    kind: text("kind").notNull(),
+    /** Protect only: the strongest level the player reached while the lock was open. */
+    level: text("level"),
+    /** Protect: the Sunday of the first run that saw the harm. Under review: the day it was placed. */
+    since: day("since").notNull(),
+    /** Protect only: the Sunday of the newest run that still had the player at Concern or Act now. */
+    lastHarmAsOf: day("last_harm_as_of"),
+    createdAt: at("created_at").notNull(),
+    placedByMemberId: uuid("placed_by_member_id").references(() => orgMembers.id),
+    placedByLabel: text("placed_by_label"),
+    placeNote: text("place_note"),
+    endedAt: at("ended_at"),
+    endedByMemberId: uuid("ended_by_member_id").references(() => orgMembers.id),
+    endedByLabel: text("ended_by_label"),
+    endNote: text("end_note"),
+  },
+  (t) => [
+    index("locks_player_idx").on(t.orgId, t.playerCode),
+    uniqueIndex("locks_one_open").on(t.orgId, t.playerCode, t.kind).where(sql`ended_at is null`),
+  ],
+);
+
+/**
+ * The players file is a snapshot. Each import is compared with what was held before, and every
+ * change to consent, an exclusion or a break is kept here with the import it was first seen in.
+ */
+export const standingEvents = pgTable(
+  "standing_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    importId: uuid("import_id").notNull().references(() => imports.id),
+    /** consent_opted_in, consent_not_opted_in, exclusion_started, exclusion_ended, break_started, break_ended */
+    kind: text("kind").notNull(),
+    /** The values the file carried: channel and date for consent, the three dates of an exclusion, the end of a break. */
+    detail: jsonb("detail").$type<Record<string, string | null>>().notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("standing_events_player_idx").on(t.orgId, t.playerCode, t.id), index("standing_events_kind_idx").on(t.orgId, t.kind)],
+);
+
+/** A saved promo list: the filters, the sentence that says them, who was held back and why, and the codes. */
+export const promoLists = pgTable(
+  "promo_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    name: text("name").notNull(),
+    weekId: text("week_id").notNull(),
+    filters: jsonb("filters").$type<Record<string, string>>().notNull(),
+    sentence: text("sentence").notNull(),
+    matched: integer("matched").notNull(),
+    included: integer("included").notNull(),
+    /** Players refused by promotable(), counted by reason. */
+    heldBack: jsonb("held_back").$type<Record<string, number>>().notNull(),
+    codes: text("codes").array().notNull(),
+    /** The last day of data the list was built on. The export file is stamped with it. */
+    dataTo: at("data_to").notNull(),
+    builtByMemberId: uuid("built_by_member_id").notNull().references(() => orgMembers.id),
+    builtByLabel: text("built_by_label").notNull(),
+    builtAt: at("built_at").notNull(),
+    exportCount: integer("export_count").notNull().default(0),
+    lastExportedAt: at("last_exported_at"),
+  },
+  (t) => [index("promo_lists_org_idx").on(t.orgId, t.builtAt)],
 );

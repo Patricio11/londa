@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { getBalanceBefore, getDepositDays, getPlayerHead, getPlayerLog, getPlayerScore, getTraceEvents, type PlayerScore } from "@/db/queries/player";
+import { getBalanceBefore, getDepositDays, getPastLocks, getPlayerHead, getPlayerLog, getPlayerScore, getTraceEvents, type PlayerScore } from "@/db/queries/player";
 import { getRun } from "@/db/queries/work";
 import { RhythmChart } from "@/components/players/RhythmChart";
 import { Trace } from "@/components/players/Trace";
@@ -10,7 +10,8 @@ import { Disclosure } from "@/components/ui/Disclosure";
 import { LockTag } from "@/components/ui/LockTag";
 import { Segmented } from "@/components/ui/Segmented";
 import { BlockedState } from "@/components/ui/State";
-import { MarkContactedButton, RecordActionButton } from "@/components/work/RowActions";
+import { LockMoment } from "@/components/work/LockMoment";
+import { LockActButton, MarkContactedButton, RecordActionButton } from "@/components/work/RowActions";
 import { logAccess } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { cx } from "@/lib/cx";
@@ -19,7 +20,9 @@ import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId, SignalResult } from "@/lib/engine/types";
 import { formatDateTime, formatDay, formatDayShort, formatDaysAgo, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
 import { LOCK_REASON_LABEL, promotable, type LockReason } from "@/lib/guard/promotable";
+import { LOCK_RELEASE_AFTER_DAYS, releasable } from "@/lib/guard/locks";
 import { can } from "@/lib/guard/roles";
+import { loadStandings, lockReasons, standingOf } from "@/lib/guard/standing";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
@@ -81,18 +84,13 @@ export default async function PlayerPage({
   const score = run ? await getPlayerScore(orgId, run, code) : NO_SCORE;
 
   // The lock, by the same reasons every list goes by.
-  const standing = promotable({
-    protectLevel: score.protectLevel as "none" | "watch" | "concern" | "act_now",
-    selfExcluded: head.selfExcluded,
-    onBreak: head.breakUntil !== null,
-    underReview: false,
-    marketingOptIn: head.marketingOptIn,
-    inComparisonGroup: false,
-  });
-  const refused: readonly LockReason[] = standing.ok ? [] : standing.reasons;
-  const locks = refused.filter((r) => r !== "no_marketing_consent" && r !== "comparison_group");
+  const stands = standingOf(await loadStandings(orgId, { week, runId: run?.id ?? null, now, code }), code);
+  const standing = promotable(stands);
+  const locks = lockReasons(stands);
   const locked = locks.length > 0;
   const lockDetail = (reason: LockReason): string => {
+    if ((reason === "protect_concern" || reason === "protect_act_now") && stands.lock) return `${LOCK_REASON_LABEL[reason]} since ${formatDayWithYear(dayFromIso(stands.lock.since))}`;
+    if (reason === "under_review" && stands.review) return `${LOCK_REASON_LABEL[reason]} since ${formatDayWithYear(dayFromIso(stands.review.since))}`;
     if (reason === "self_excluded" && head.exclusionAppliedAt) return `${LOCK_REASON_LABEL[reason]} since ${formatDayWithYear(localDayOf(head.exclusionAppliedAt))}`;
     if (reason === "on_break" && head.breakUntil) return `${LOCK_REASON_LABEL[reason]} until ${formatDayWithYear(localDayOf(head.breakUntil))}`;
     return LOCK_REASON_LABEL[reason];
@@ -190,11 +188,12 @@ export default async function PlayerPage({
   const toDay = week.id === weekAt(now).id ? today : asOf;
   const fromDay = toDay - range + 1;
   const chartFrom = asOf - CHART_WEEKS * 7 + 1;
-  const [events, opening, deposits, log] = await Promise.all([
+  const [events, opening, deposits, log, pastLocks] = await Promise.all([
     getTraceEvents(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
     getBalanceBefore(orgId, code, isoOfDay(fromDay)),
     getDepositDays(orgId, code, isoOfDay(Math.min(chartFrom, asOf - 14 - 41)), isoOfDay(asOf), isoOfDay(asOf)),
     getPlayerLog(orgId, code, { actions: seeProtectReasons, contacts: seeKeepReasons }),
+    can(roles, "player.open_locked_in_full") ? getPastLocks(orgId, code) : Promise.resolve([]),
   ]);
 
   const shownFlags = score.flags.filter((f) => !f.silenced && (f.list === "keep" ? seeKeepReasons : seeProtectReasons));
@@ -214,6 +213,11 @@ export default async function PlayerPage({
   const onKeep = score.keepLevel !== "none";
   const onProtect = score.protectLevel !== "none";
   const mayRecord = current && onProtect && can(roles, "protect.work");
+  // The acts of the lock are for a protection officer, on the newest week.
+  const mayReview = current && can(roles, "review.place_or_end");
+  const mayRelease = current && can(roles, "lock.release");
+  const release = stands.lock && newestWeek ? releasable({ lastHarmAsOf: dayFromIso(stands.lock.lastHarmAsOf), newestAsOf: newestWeek.monday - 1 }) : null;
+  const showLockPanel = locked || mayReview || pastLocks.length > 0;
   const mayContact = current && onKeep && standing.ok && !contactedThisWeek && can(roles, "keep.work");
 
   return (
@@ -321,6 +325,78 @@ export default async function PlayerPage({
           </section>
 
           <div className="flex flex-col gap-6 @[900px]:col-start-2">
+            {showLockPanel ? (
+              <section className={PANEL} aria-label="Lock" data-testid="lock-panel">
+                <div className={PANEL_HEAD}>
+                  <h2 className="text-[15px] font-semibold">Lock</h2>
+                  <LockMoment locked={locked} reason={locked ? locks.map(lockDetail).join(". ") : null} open={head.marketingOptIn ? "Open to promotions." : "Not locked. No marketing opt-in, so not open to promotions."} />
+                </div>
+                {stands.lock ? (
+                  <div className="flex flex-col items-start gap-2 border-b border-rule px-5 py-3 last:border-b-0" data-testid="protect-lock">
+                    <p className="font-medium">{LOCK_REASON_LABEL[stands.lock.level === "act_now" ? "protect_act_now" : "protect_concern"]}</p>
+                    <p className="text-[13px] text-ink-2">
+                      Locked since the data to {formatDayWithYear(dayFromIso(stands.lock.since))}. Last at Concern or above in the data to{" "}
+                      {formatDayWithYear(dayFromIso(stands.lock.lastHarmAsOf))}.
+                    </p>
+                    {release?.ok ? (
+                      <p className="text-[13px] text-ink-2">
+                        Clear of Concern for {release.clearDays} days of data. A protection officer can release this lock.
+                      </p>
+                    ) : release ? (
+                      <p className="text-[13px] text-ink-2" data-testid="release-wait">
+                        It can be released once the data reaches {formatDayWithYear(release.from)}: the player must be clear of Concern for{" "}
+                        {LOCK_RELEASE_AFTER_DAYS} days, and the data shows {release.clearDays}.
+                      </p>
+                    ) : null}
+                    {release?.ok && mayRelease ? <LockActButton act="release" code={code} /> : null}
+                  </div>
+                ) : null}
+                {stands.review ? (
+                  <div className="flex flex-col items-start gap-2 border-b border-rule px-5 py-3 last:border-b-0" data-testid="review-lock">
+                    <p className="font-medium">Under review</p>
+                    <p className="text-ink-2">{stands.review.note}</p>
+                    <p className="text-[12px] text-ink-3">
+                      Placed by {stands.review.by}, {formatDateTime(stands.review.at)}
+                    </p>
+                    {mayReview ? <LockActButton act="end" code={code} /> : null}
+                  </div>
+                ) : null}
+                {stands.selfExcluded ? (
+                  <div className="flex flex-col gap-1 border-b border-rule px-5 py-3 last:border-b-0">
+                    <p className="font-medium">{lockDetail("self_excluded")}</p>
+                    <p className="text-[13px] text-ink-2">
+                      {stands.exclusionEndsAt ? `It ends on ${formatDayWithYear(localDayOf(stands.exclusionEndsAt))}, by the operator's record.` : "The operator's record gives no end date."}{" "}
+                      It cannot be released here.
+                    </p>
+                  </div>
+                ) : null}
+                {stands.onBreak ? (
+                  <div className="flex flex-col gap-1 border-b border-rule px-5 py-3 last:border-b-0">
+                    <p className="font-medium">{lockDetail("on_break")}</p>
+                    <p className="text-[13px] text-ink-2">It ends when the operator&apos;s record says so. It cannot be released here.</p>
+                  </div>
+                ) : null}
+                {mayReview && !stands.review ? (
+                  <div className="border-b border-rule px-5 py-3 last:border-b-0">
+                    <LockActButton act="place" code={code} />
+                  </div>
+                ) : null}
+                {pastLocks.length > 0 ? (
+                  <ol className="flex flex-col" data-testid="past-locks">
+                    {pastLocks.map((l, i) => (
+                      <li key={`${l.endedAt.getTime()}-${i}`} className="flex flex-col gap-0.5 border-b border-rule px-5 py-3 last:border-b-0">
+                        <p className="font-medium">{l.kind === "protect" ? "Protect lock released" : "Review ended"}</p>
+                        <p className="text-ink-2">{l.endNote}</p>
+                        <p className="text-[12px] text-ink-3">
+                          {l.endedBy}, {formatDateTime(l.endedAt)}. {l.kind === "protect" ? "Locked" : `Placed by ${l.placedBy ?? "someone"}`} since{" "}
+                          {formatDayWithYear(dayFromIso(l.since))}.
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+              </section>
+            ) : null}
             <section className={PANEL} aria-label="Action log" data-testid="action-log">
               <div className={PANEL_HEAD}>
                 <h2 className="text-[15px] font-semibold">Action log</h2>

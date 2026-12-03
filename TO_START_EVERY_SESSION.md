@@ -84,6 +84,11 @@ releasing the lock on the record, with a reason.
   Desk, Keep and Protect with filters, the player page with the trace and the flags in its margin,
   owners, contacts and recorded actions, the week picker on every one of them, and what each role
   sees decided on the server. See `docs/completed/PHASE_4_COMPLETE.md`.
+- **Built:** Phase 5, the lock, consent and exclusions (2026-12-03). Protect locks that outlast the
+  flags, under review and release as recorded acts with a note, the lock moment, the consent ledger,
+  exclusions with the late ones marked, history built by comparing players files, promo lists with
+  the held-back panel, the audited export, and the test that tries every door
+  (`lib/guard/doors.ts`). See `docs/completed/PHASE_5_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -92,7 +97,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 5, the lock, consent and exclusions.
+- **Next:** Phase 6, results you can believe.
 
 ---
 
