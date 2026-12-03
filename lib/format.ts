@@ -1,7 +1,7 @@
 // One formatter for money, dates and counts. Pure string work on numbers, with no locale lookups,
 // so the server and the browser always print the same thing.
 
-import { type LocalDay, type Week, ymdOf } from "@/lib/week";
+import { type LocalDay, localDayOf, localHourOf, type Week, ymdOf } from "@/lib/week";
 
 /** Narrow no-break space: the thin space for thousands that never wraps. */
 export const THIN = " ";
@@ -64,4 +64,19 @@ export function formatDaysAgo(days: number): string {
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   return `${formatCount(days)} days ago`;
+}
+
+/** "Tue 1 Dec 2026, 09:14" in South African time. */
+export function formatDateTime(instant: Date): string {
+  const minutes = new Date(instant.getTime() + 2 * 60 * 60 * 1000).getUTCMinutes();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${formatDayWithYear(localDayOf(instant))}, ${p(localHourOf(instant))}:${p(minutes)}`;
+}
+
+/** "Mon 1 Jun to Sun 29 Nov 2026" */
+export function formatDayRange(from: Date, to: Date): string {
+  const a = localDayOf(from);
+  const b = localDayOf(to);
+  if (a === b) return formatDayWithYear(b);
+  return `${ymdOf(a).year === ymdOf(b).year ? formatDay(a) : formatDayWithYear(a)} to ${formatDayWithYear(b)}`;
 }

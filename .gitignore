@@ -9,3 +9,12 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Uploaded files wait here until they are committed or refused.
+.londa/
+# Generated sample files. Same seed, same bookmaker, so they are rebuilt, not stored.
+sample-data/
+
+# Screenshots from tests
+screenshots/
+screenshots/*

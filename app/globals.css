@@ -215,6 +215,92 @@
     display: flex;
   }
 }
+/* Londa's table. On a phone each row becomes a stacked block, with the column name beside
+   each value, so nothing scrolls sideways. */
+.ltable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ltable th {
+  background: var(--sheet-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.ltable td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--rule);
+  vertical-align: top;
+}
+.ltable .num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+.ltable th.num {
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .ltable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ltable,
+  .ltable tbody,
+  .ltable tr,
+  .ltable td {
+    display: block;
+  }
+  .ltable tr {
+    border-top: 1px solid var(--rule);
+    padding: 8px 0;
+  }
+  .ltable tbody tr:first-child {
+    border-top: 0;
+  }
+  .ltable td {
+    border: 0;
+    padding: 3px 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: right;
+  }
+  .ltable td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .ltable td[data-lead] {
+    display: block;
+    text-align: left;
+    padding-bottom: 6px;
+  }
+  .ltable td[data-lead]::before {
+    content: none;
+  }
+  /* A cell with nothing in it does not get a label on its own line. */
+  .ltable td:empty {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 
-const SHOTS = "docs/completed/phase-0";
-const DB = process.env.DATABASE_URL ?? "postgres://londa:londa@localhost:5440/londa";
+import { DB, resetDb } from "./helpers";
+
+const SHOTS = "screenshots/phase-0";
+
+test.beforeAll(resetDb);
 
 test("the app boots in both themes with the ribbon showing", async ({ page }) => {
   await page.goto("/");
@@ -110,9 +113,9 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
 });
 
 test("a screen that is not built says so", async ({ page }) => {
-  await page.goto("/imports");
+  await page.goto("/players");
   await expect(page.getByRole("heading", { name: "Not built yet" })).toBeVisible();
-  await expect(page.getByText("Imports arrives in Phase 1 of the roadmap.")).toBeVisible();
+  await expect(page.getByText("Players arrives in Phase 2 of the roadmap.")).toBeVisible();
   await page.goto("/no-such-screen");
   await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
 });
@@ -173,8 +176,8 @@ test("on a phone the menu is a bottom tab bar with More, not a hamburger", async
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await sheet.getByRole("button", { name: "Switch to light theme" }).click();
 
-  await sheet.getByRole("link", { name: "Imports" }).click();
-  await expect(page).toHaveURL(/\/imports$/);
+  await sheet.getByRole("link", { name: "Rules" }).click();
+  await expect(page).toHaveURL(/\/rules$/);
   await expect(sheet).toBeHidden();
   await expect(bar.getByRole("button", { name: "More" })).toHaveClass(/text-blue/);
 

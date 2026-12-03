@@ -135,57 +135,57 @@ the same steps pass on this machine.
 
 ---
 
-## Phase 1: The sample bookmaker and the import
+## Phase 1: The sample bookmaker and the import (shipped 2026-12-03)
 *Goal: a believable operator's files exist, and the real import pipeline reads them.*
 
 ### 1.1 The generator (`lib/sample/`)
-- [ ] Deterministic from a seed. Same seed, same bookmaker.
-- [ ] Default size: 5 000 players and 26 weeks for development; a 20 000 player set for the demo.
-- [ ] Writes the five files in the format of the Appendix: players, deposits, withdrawals, bets,
+- [x] Deterministic from a seed. Same seed, same bookmaker.
+- [x] Default size: 5 000 players and 26 weeks for development; a 20 000 player set for the demo.
+- [x] Writes the five files in the format of the Appendix: players, deposits, withdrawals, bets,
       bonuses, plus limits.
-- [ ] Realistic shape: most players small and occasional; a weekend football rhythm; daily lucky
+- [x] Realistic shape: most players small and occasional; a weekend football rhythm; daily lucky
       numbers regulars; month-end and mid-month deposit bumps; vouchers and instant EFT as the
       main deposit methods; a share of failed deposits.
-- [ ] **Planted players**, each a named pattern with a known answer, so the engine can be checked:
-  - [ ] Weekend bettor going quiet (Keep).
-  - [ ] New player with one deposit and nothing since (Keep).
-  - [ ] Big win withdrawn in full, then silence (Keep).
-  - [ ] Deposits climbing three weeks running (Protect).
-  - [ ] Many deposits in one night after losses (Protect).
-  - [ ] Repeated cancelled withdrawals (Protect).
-  - [ ] Declined card followed by vouchers (Protect).
-  - [ ] Average deposit halved against the prior six weeks (Keep, K2).
-  - [ ] Two failed deposits and no success since (Keep, K3).
-  - [ ] Bonus wagering met, then no deposit (Keep, K5).
-  - [ ] Missed the usual draw twice running (Keep, K6).
-  - [ ] Mostly betting between midnight and 05:00 (Protect, P5).
-  - [ ] Median stake doubled (Protect, P7).
-  - [ ] Deposit limit raised twice in a month (Protect, P8).
-  - [ ] Self-excluded player (locked).
-  - [ ] Player on a cooling-off break (locked).
-  - [ ] Exclusion applied the day after it was requested (marked late on `/exclusions`).
-  - [ ] Keep signal but no marketing opt-in (on Keep, not contactable).
-  - [ ] On both lists at once: a Keep signal and Protect at Watch (promotable, shown on both).
-  - [ ] Went quiet while at Concern (locked, and silent on Keep: the win-back case, Rule 5).
-  - [ ] Steady regular with no flags (neither list: the control for false alarms).
-- [ ] Every signal that is switched on has at least one planted player. P9 and P10 are off and
+- [x] **Planted players**, each a named pattern with a known answer, so the engine can be checked:
+  - [x] Weekend bettor going quiet (Keep).
+  - [x] New player with one deposit and nothing since (Keep).
+  - [x] Big win withdrawn in full, then silence (Keep).
+  - [x] Deposits climbing three weeks running (Protect).
+  - [x] Many deposits in one night after losses (Protect).
+  - [x] Repeated cancelled withdrawals (Protect).
+  - [x] Declined card followed by vouchers (Protect).
+  - [x] Average deposit halved against the prior six weeks (Keep, K2).
+  - [x] Two failed deposits and no success since (Keep, K3).
+  - [x] Bonus wagering met, then no deposit (Keep, K5).
+  - [x] Missed the usual draw twice running (Keep, K6).
+  - [x] Mostly betting between midnight and 05:00 (Protect, P5).
+  - [x] Median stake doubled (Protect, P7).
+  - [x] Deposit limit raised twice in a month (Protect, P8).
+  - [x] Self-excluded player (locked).
+  - [x] Player on a cooling-off break (locked).
+  - [x] Exclusion applied the day after it was requested (marked late on `/exclusions`).
+  - [x] Keep signal but no marketing opt-in (on Keep, not contactable).
+  - [x] On both lists at once: a Keep signal and Protect at Watch (promotable, shown on both).
+  - [x] Went quiet while at Concern (locked, and silent on Keep: the win-back case, Rule 5).
+  - [x] Steady regular with no flags (neither list: the control for false alarms).
+- [x] Every signal that is switched on has at least one planted player. P9 and P10 are off and
       have none.
-- [ ] A manifest file listing every planted player code and what it should trigger.
+- [x] A manifest file listing every planted player code and what it should trigger.
 
 ### 1.2 The import pipeline (`lib/import/`)
-- [ ] Streaming parse, no file loaded whole into memory.
-- [ ] Column matching with a saved mapping per operator.
-- [ ] Validation with Zod: types, ranges, dates in order, known enums. Bad rows are set aside
+- [x] Streaming parse, no file loaded whole into memory.
+- [x] Column matching with a saved mapping per operator.
+- [x] Validation with Zod: types, ranges, dates in order, known enums. Bad rows are set aside
       with a reason, never silently dropped, never allowed to stop the good rows.
-- [ ] **PII guard:** refuse the file if any column looks like a name, a 13-digit SA ID number, a
+- [x] **PII guard:** refuse the file if any column looks like a name, a 13-digit SA ID number, a
       phone number or an email address. Name the column in the refusal.
-- [ ] Staged then committed in one transaction per file. Re-importing the same file changes
+- [x] Staged then committed in one transaction per file. Re-importing the same file changes
       nothing (idempotent on the row ids).
-- [ ] An `imports` record: who, when, file hash, rows read, rows set aside, date range covered.
+- [x] An `imports` record: who, when, file hash, rows read, rows set aside, date range covered.
 
 ### 1.3 Imports screens
-- [ ] `/imports` history and `/imports/new` four-step flow (`DESIGN.md` 8).
-- [ ] The freshness line reads from the newest committed import.
+- [x] `/imports` history and `/imports/new` four-step flow (`DESIGN.md` 8).
+- [x] The freshness line reads from the newest committed import.
 
 **Done when:** the generated files import through the screens, a file with a phone-number column
 is refused by name, a re-import adds zero rows, and the freshness line shows the right date.

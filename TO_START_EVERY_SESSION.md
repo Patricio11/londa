@@ -69,12 +69,19 @@ releasing the lock on the record, with a reason.
   audit log, the clock, weeks in South African time, the promo guard, roles, the shell (rail, top
   bar, week picker, freshness line, sample ribbon, both themes), the first custom components, and
   an empty Desk read from the database. See `docs/completed/PHASE_0_COMPLETE.md`.
+- **Built:** Phase 1, the sample bookmaker and the import (2026-12-03). The seeded generator with
+  21 planted players and a manifest, the streaming import (column matching, validation, the PII
+  guard, one transaction per file, re-import adds nothing), and the Imports screens. See
+  `docs/completed/PHASE_1_COMPLETE.md`.
+- **Sample data:** `npm run sample:generate`, then `npm run sample:import` (or upload the files
+  in `sample-data/` at `/imports/new`).
+- **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
 - **Look approved:** the design preview (identity and screens) on 2026-12-03.
 - **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 1, the sample bookmaker and the import.
+- **Next:** Phase 2, the player record and the Players screen.
 
 ---
 

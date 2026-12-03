@@ -63,17 +63,17 @@ The "Done when" line, part by part:
 
 - **Boots in both themes with the ribbon showing.** Browser test 1 checks the ribbon text, the
   paper colour in light (`#F4F1EA`) and dark (`#141311`), and that the choice survives a reload.
-  Screenshots: `phase-0/desk-light.png`, `phase-0/desk-dark.png`.
+  Screenshots: `screenshots/phase-0/desk-light.png`, `screenshots/phase-0/desk-dark.png`.
 - **The week picker moves.** Browser test 2 goes from Week 49 to Week 48 and back, checks the
-  Desk follows, and checks there is no way into a future week. Screenshot: `phase-0/desk-week-48.png`.
+  Desk follows, and checks there is no way into a future week. Screenshot: `screenshots/phase-0/desk-week-48.png`.
 - **An empty Desk renders from the database.** Browser test 3 reads the operator name that the
   seed wrote to `orgs`. Test 4 inserts an import row and sees the freshness line change to
   "Data to Sun 29 Nov · imported 2 days ago".
 - **Roles.** Browser test 5 switches to the viewer, sees a rail of Desk, Evidence and Audit only,
   is refused `/imports` by the server when typing the address, and finds the switch in `audit_log`.
-  Screenshots: `phase-0/demo-role-switcher.png`, `phase-0/desk-viewer.png`.
+  Screenshots: `screenshots/phase-0/demo-role-switcher.png`, `screenshots/phase-0/desk-viewer.png`.
 - **Small screens.** Browser test 7 measures no sideways scroll at 820px and 360px.
-  Screenshots: `phase-0/desk-820.png`, `phase-0/desk-360.png`.
+  Screenshots: `screenshots/phase-0/desk-820.png`, `screenshots/phase-0/desk-360.png`.
 
 Unit tests cover weeks (including the turn of the year and the South African day boundary),
 money and date formatting, the freshness thresholds at 8 and 15 days, every `promotable()` reason,
