@@ -14,7 +14,7 @@ export function resetDb(): void {
 }
 
 /** A small sample bookmaker written to disk: 300 players, 14 weeks, data to Sun 29 Nov 2026. */
-export function writeSmallSample(dir: string): Record<SampleFile, { path: string; rows: number }> & { manifest: Manifest } {
+export function writeSmallSample(dir: string, players = 300): Record<SampleFile, { path: string; rows: number }> & { manifest: Manifest } {
   mkdirSync(dir, { recursive: true });
   const lines = Object.fromEntries(SAMPLE_FILES.map((f) => [f, [HEADERS[f]]])) as Record<SampleFile, string[]>;
   const sink: Sink = {
@@ -25,7 +25,7 @@ export function writeSmallSample(dir: string): Record<SampleFile, { path: string
     bonus: (r) => lines.bonuses.push(LINE.bonuses(r)),
     limit: (r) => lines.limits.push(LINE.limits(r)),
   };
-  const manifest = generateBookmaker({ seed: 3, players: 300, weeks: 14, end: localDayOf(new Date("2026-11-29T12:00:00+02:00")) }, sink);
+  const manifest = generateBookmaker({ seed: 3, players, weeks: 14, end: localDayOf(new Date("2026-11-29T12:00:00+02:00")) }, sink);
   const files = Object.fromEntries(
     SAMPLE_FILES.map((f) => {
       const path = join(dir, `${f}.csv`);
@@ -40,8 +40,8 @@ export function writeSmallSample(dir: string): Record<SampleFile, { path: string
  * Imports the small sample through the real pipeline, the way the screens do: every file is
  * checked and committed, and the last one brings the model up to date and scores the weeks.
  */
-export async function importSmallSample(dir: string): Promise<ReturnType<typeof writeSmallSample> & { orgId: string }> {
-  const files = writeSmallSample(dir);
+export async function importSmallSample(dir: string, players = 300): Promise<ReturnType<typeof writeSmallSample> & { orgId: string }> {
+  const files = writeSmallSample(dir, players);
   const { createReadStream } = await import("node:fs");
   const { Readable } = await import("node:stream");
   const { getDemoOrg, listMembers } = await import("@/db/queries/orgs");

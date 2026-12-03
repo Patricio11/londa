@@ -319,26 +319,26 @@ every-door test is green.
 
 ---
 
-## Phase 6: Results you can believe
+## Phase 6: Results you can believe (shipped 2026-12-03)
 *Goal: show whether contacting players kept them, without fooling anyone.*
 
-- [ ] Each week, a set share (default 10%) of the Keep players who are promotable goes into the
+- [x] Each week, a set share (default 10%) of the Keep players who are promotable goes into the
       **comparison group**, chosen by a deterministic hash of player code and week. They are
       visible, greyed, and cannot be contacted through Londa that week: `promotable()` refuses
       them with the reason `comparison_group`, so the every-door test covers them too.
-- [ ] The words: "comparison group" always means this. "Held back" is used only for players a
+- [x] The words: "comparison group" always means this. "Held back" is used only for players a
       promo list refused (Phase 5.3). The two are never mixed on screen.
-- [ ] Outcome: did the player place a bet within 14 days.
-- [ ] Results tab on `/keep`. The comparison is **everyone open to contact** (promotable and not
+- [x] Outcome: did the player place a bet within 14 days.
+- [x] Results tab on `/keep`. The comparison is **everyone open to contact** (promotable and not
       in the comparison group, whether or not staff reached them) against the comparison group.
       Staff choose whom to contact, so "contacted" alone is not a fair group: it is shown as a
       count inside the first group, never as the headline.
-- [ ] Two views: each week on its own, and a rolling window (default the last 8 weeks pooled),
+- [x] Two views: each week on its own, and a rolling window (default the last 8 weeks pooled),
       because one week's comparison group at a mid-sized operator is a handful of players. Under
       a minimum group size either view says "too few to say" instead of a percentage.
-- [ ] Protect results are counts of actions and time to first action only. No comparison group,
+- [x] Protect results are counts of actions and time to first action only. No comparison group,
       no "effect" claim (Rule 5).
-- [ ] The Desk's last-week line reads from these.
+- [x] The Desk's last-week line reads from these.
 
 **Done when:** on the sample set the results tab shows both groups with counts for at least
 eight past weeks and for the pooled window, a small week says "too few to say", no player in a

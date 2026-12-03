@@ -24,7 +24,8 @@ export function WorkRows({ rows, weekId, weekQuery, powers, label }: { rows: rea
         const owners = mayWork ? (row.list === "keep" ? powers.keepOwners : powers.protectOwners) : [];
         let action = null;
         if (row.list === "keep") {
-          if (row.noConsent) action = <span className="text-[13px] font-medium" data-testid="no-consent">No marketing consent</span>;
+          if (row.comparison) action = <span className="text-[13px] text-ink-2" data-testid="comparison">Comparison group</span>;
+          else if (row.noConsent) action = <span className="text-[13px] font-medium" data-testid="no-consent">No marketing consent</span>;
           else if (row.contacted) {
             action = (
               <span className="text-[13px] text-ink-2" data-testid="contacted">

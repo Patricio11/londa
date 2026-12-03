@@ -25,6 +25,7 @@ const READS_ONLY = [
   "lib/guard/standing.ts", // the loader itself
   "lib/guard/promotable.ts", // the rule itself
   "lib/guard/doors.ts", // the list of doors
+  "lib/results/keep.ts", // counts who was open to contact and who was in the comparison group: figures only, no codes leave
   "app/(app)/players/[code]/page.tsx", // one player's own page: shows the lock, and the contact button asks the action
 ];
 

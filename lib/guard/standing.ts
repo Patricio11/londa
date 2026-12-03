@@ -3,6 +3,7 @@
 // hands it to promotable() (Rule 1). Nothing else decides who may be contacted.
 
 import { sql } from "@/db/client";
+import { drawnForComparison } from "@/lib/guard/comparison";
 import { type LockReason, type PlayerStanding, promotable, UNKNOWN_STANDING } from "@/lib/guard/promotable";
 import { type LocalDay, type Week } from "@/lib/week";
 
@@ -34,7 +35,7 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
   const rows = await sql<
     Array<{
       player_code: string; marketing_opt_in: boolean; self_excluded: boolean; exclusion_applied_at: string | null; exclusion_ends_at: string | null;
-      break_until: string | null; protect_level: string | null;
+      break_until: string | null; protect_level: string | null; keep_level: string | null;
       lock_id: string | null; lock_level: string | null; lock_since: string | null; lock_last: string | null;
       review_id: string | null; review_since: string | null; review_by: string | null; review_note: string | null; review_at: string | null;
     }>
@@ -43,7 +44,7 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
       (p.self_excluded and (p.exclusion_ends_at is null or p.exclusion_ends_at > ${at}::timestamptz)) as self_excluded,
       p.exclusion_applied_at, p.exclusion_ends_at,
       case when p.break_until > ${at}::timestamptz then p.break_until end as break_until,
-      rp.protect_level,
+      rp.protect_level, rp.keep_level,
       lk.id as lock_id, lk.level as lock_level, lk.since::text as lock_since, lk.last_harm_as_of::text as lock_last,
       rv.id as review_id, rv.since::text as review_since, rv.placed_by_label as review_by, rv.place_note as review_note, rv.created_at as review_at
     from players p
@@ -66,7 +67,7 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
   for (const r of rows) {
     const runLevel = (r.protect_level ?? "none") as PlayerStanding["protectLevel"];
     const lockLevel = r.lock_id ? (r.lock_level === "act_now" ? "act_now" : "concern") : null;
-    out.set(r.player_code, {
+    const standing: Standing = {
       // An open lock outlasts the flags that raised it: the player stays at the lock's level until released.
       protectLevel: lockLevel ? (runLevel === "act_now" ? "act_now" : lockLevel) : runLevel,
       selfExcluded: r.self_excluded,
@@ -81,7 +82,13 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
       exclusionAppliedAt: r.exclusion_applied_at ? new Date(r.exclusion_applied_at) : null,
       exclusionEndsAt: r.exclusion_ends_at ? new Date(r.exclusion_ends_at) : null,
       breakUntil: r.break_until ? new Date(r.break_until) : null,
-    });
+    };
+    // The comparison group: a Keep player of that week's run who may otherwise be promoted to, and
+    // whom the hash drew. A locked or unconsented player is never in it.
+    if (r.keep_level && r.keep_level !== "none" && promotable(standing).ok && drawnForComparison(r.player_code, o.week.id)) {
+      standing.inComparisonGroup = true;
+    }
+    out.set(r.player_code, standing);
   }
   return out;
 }

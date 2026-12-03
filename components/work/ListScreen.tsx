@@ -1,5 +1,8 @@
 import { LinkButton } from "@/components/ui/Button";
+import { KeepResults } from "@/components/results/KeepResults";
+import { ProtectResults } from "@/components/results/ProtectResults";
 import { Pager } from "@/components/ui/Pager";
+import { Segmented } from "@/components/ui/Segmented";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { FilterBar, type FilterSpec } from "@/components/work/FilterBar";
 import { WorkRows } from "@/components/work/WorkRows";
@@ -18,7 +21,7 @@ import { dayFromIso, resolveWeek } from "@/lib/week";
 const PAGE_SIZE = 50;
 const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
 
-export type ListQuery = { week?: string; level?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string };
+export type ListQuery = { week?: string; level?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string; tab?: string; window?: string };
 
 const COPY = {
   keep: {
@@ -51,17 +54,39 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
   }
 
   const now = getClock().now();
+  const onResults = query.tab === "results";
+  const tabs = (
+    <Segmented
+      label={`${copy.title} views`}
+      testId="list-tabs"
+      segments={[
+        { label: "The list", href: query.week ? `${copy.path}?week=${query.week}` : copy.path, current: !onResults },
+        { label: "Results", href: `${copy.path}?tab=results`, current: onResults },
+      ]}
+    />
+  );
+  if (onResults) {
+    return (
+      <>
+        <div>{tabs}</div>
+        {list === "keep" ? <KeepResults orgId={session.org.id} now={now} windowAsked={query.window} /> : <ProtectResults orgId={session.org.id} />}
+      </>
+    );
+  }
   const week = resolveWeek(query.week, now);
   const label = weekLabel(week);
   const [view, newestWeek] = await Promise.all([buildWeek(session.org.id, roles, week, now), newestRunnableWeek(session.org.id)]);
   if (!view.run) {
     return (
+      <>
+        <div>{tabs}</div>
       <section className="rounded-panel border border-rule bg-sheet px-5 py-4" data-testid="list-no-run">
         <EmptyState action={newestWeek && newestWeek.id !== week.id ? <LinkButton href={`${copy.path}?week=${newestWeek.id}`}>Go to Week {newestWeek.week}</LinkButton> : undefined}>
           There is no {copy.title} list for {label.week}, {label.range}. A week&apos;s lists are built from the data up to the Sunday before
           it, and no import reaches that far.
         </EmptyState>
       </section>
+      </>
     );
   }
 
@@ -74,7 +99,7 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
     if (query.reason && showReasons && !r.reasons.some((x) => x.signalId === query.reason)) return false;
     if (query.owner === "none" ? r.owner !== null : query.owner ? r.owner?.id !== query.owner : false) return false;
     if (list === "keep" && query.contacted === "yes" && !r.contacted) return false;
-    if (list === "keep" && query.contacted === "no" && (r.contacted || r.noConsent)) return false;
+    if (list === "keep" && query.contacted === "no" && (r.contacted || r.noConsent || r.comparison)) return false;
     if (list === "protect" && query.status && r.status !== query.status) return false;
     return true;
   });
@@ -117,10 +142,18 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
 
   return (
     <>
+      <div>{tabs}</div>
       <p className="max-w-[720px] text-ink-2">
         {copy.intro} Lists for {label.week}, built from the data up to {formatDayWithYear(dayFromIso(view.run.asOf))}.
         {powers.current ? "" : " This is an earlier week: it can be read, and work is recorded on the newest week."}
       </p>
+      {list === "keep" && view.comparison > 0 ? (
+        <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="comparison-note">
+          <span className="font-mono text-ink">{formatCount(view.comparison)}</span> of these {view.comparison === 1 ? "players is" : "players are"} in this
+          week&apos;s comparison group. They are shown greyed and are not contacted through Londa this week, so that the results have
+          something fair to compare against.
+        </p>
+      ) : null}
 
       {all.length === 0 ? (
         <section className="rounded-panel border border-rule bg-sheet px-5 py-4" data-testid="list-empty">

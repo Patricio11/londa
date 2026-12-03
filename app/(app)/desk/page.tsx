@@ -12,6 +12,7 @@ import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
+import { resultSentence } from "@/lib/results/compare";
 import { rowPowers } from "@/lib/work/powers";
 import { buildWeek } from "@/lib/work/view";
 import { dayFromIso, resolveWeek } from "@/lib/week";
@@ -197,9 +198,26 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
       {view.lastWeek ? (
         <p className="border-t border-rule pt-4 text-ink-2" data-testid="last-week">
-          <span className="font-medium text-ink">{view.lastWeek.label}.</span> {formatCount(view.lastWeek.contacted)} of{" "}
-          {formatCount(view.lastWeek.openToContact)} players open to contact were contacted. {formatCount(view.lastWeek.actions)} Protect{" "}
-          {view.lastWeek.actions === 1 ? "action was" : "actions were"} recorded.
+          <span className="font-medium text-ink">{view.lastWeek.label}.</span>{" "}
+          {view.lastWeek.result.complete ? (
+            resultSentence(view.lastWeek.result)
+          ) : (
+            <>
+              {formatCount(view.lastWeek.result.open.contacted)} of {formatCount(view.lastWeek.result.open.players)} players open to contact were
+              contacted, and {formatCount(view.lastWeek.result.comparison.players)}{" "}
+              {view.lastWeek.result.comparison.players === 1 ? "was" : "were"} in the comparison group. Who bet again is known once the data
+              reaches {formatDayWithYear(view.lastWeek.result.endsOn)}.
+            </>
+          )}{" "}
+          {formatCount(view.lastWeek.actions)} Protect {view.lastWeek.actions === 1 ? "action was" : "actions were"} recorded.
+          {can(roles, "keep.read") ? (
+            <>
+              {" "}
+              <Link href="/keep?tab=results" className="font-medium text-blue hover:text-blue-press">
+                See the results
+              </Link>
+            </>
+          ) : null}
         </p>
       ) : null}
     </>

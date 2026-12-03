@@ -294,6 +294,11 @@ export default async function PlayerPage({
                 and {silenced.length === 1 ? "was" : "were"} held back: this player was locked or at Concern within the last {score.rules?.quietAfterHarmDays ?? 90} days.
               </p>
             ) : null}
+            {onKeep && stands.inComparisonGroup ? (
+              <p className="border-t border-rule px-5 py-3 text-[13px] font-medium" data-testid="comparison-player">
+                In this week&apos;s comparison group, so no contact is recorded through Londa this week.
+              </p>
+            ) : null}
             {onKeep && seeKeepReasons && !head.marketingOptIn ? (
               <p className="border-t border-rule px-5 py-3 text-[13px] font-medium">No marketing consent on record, so no contact is recorded through Londa.</p>
             ) : null}
@@ -329,7 +334,7 @@ export default async function PlayerPage({
               <section className={PANEL} aria-label="Lock" data-testid="lock-panel">
                 <div className={PANEL_HEAD}>
                   <h2 className="text-[15px] font-semibold">Lock</h2>
-                  <LockMoment locked={locked} reason={locked ? locks.map(lockDetail).join(". ") : null} open={head.marketingOptIn ? "Open to promotions." : "Not locked. No marketing opt-in, so not open to promotions."} />
+                  <LockMoment locked={locked} reason={locked ? locks.map(lockDetail).join(". ") : null} open={stands.inComparisonGroup ? "Not locked. In this week's comparison group, so on no promo list this week." : head.marketingOptIn ? "Open to promotions." : "Not locked. No marketing opt-in, so not open to promotions."} />
                 </div>
                 {stands.lock ? (
                   <div className="flex flex-col items-start gap-2 border-b border-rule px-5 py-3 last:border-b-0" data-testid="protect-lock">

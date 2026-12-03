@@ -24,6 +24,9 @@ export async function contactRefusal(orgId: string, weekId: string, code: string
   if (!standing) return "This player is not on the Keep list for this week.";
   const answer = promotable(standing);
   if (answer.ok) return null;
+  if (answer.reasons.length === 1 && answer.reasons[0] === "comparison_group") {
+    return "This player is in this week's comparison group, so a contact is not recorded this week.";
+  }
   return answer.reasons.includes("no_marketing_consent") && answer.reasons.length === 1
     ? "This player has no marketing consent on record, so a contact cannot be recorded."
     : "This player is locked, so a contact cannot be recorded.";

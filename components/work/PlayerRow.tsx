@@ -31,13 +31,14 @@ export function PlayerRow({
       data-testid="player-row"
       data-code={row.code}
       data-level={row.level}
-      className={cx("@container relative flex min-h-11 items-stretch border-b border-rule last:border-b-0", href && "hover:bg-sheet-2/60")}
+      data-comparison={row.comparison ? "true" : undefined}
+      className={cx("@container relative flex min-h-11 items-stretch border-b border-rule last:border-b-0", href && "hover:bg-sheet-2/60", row.comparison && "text-ink-3")}
     >
       {/* The margin: one mark for each step of the level. */}
       <div className="flex w-7 shrink-0 flex-col items-center gap-1 bg-sheet-2 pt-3.5" aria-hidden="true">
         <span className="flex gap-[3px]">
           {Array.from({ length: row.ticks }, (_, i) => (
-            <span key={i} className={cx("h-3 w-[3px] rounded-full", tone)} />
+            <span key={i} className={cx("h-3 w-[3px] rounded-full", row.comparison ? "bg-rule-strong" : tone)} />
           ))}
         </span>
         {row.overdue ? <Clock size={12} strokeWidth={2} className="text-clay" /> : null}

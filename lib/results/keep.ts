@@ -1,0 +1,79 @@
+// Keep results, read from stored records every time: who was on Keep in each scored week, which
+// of them were open to contact and which were in the comparison group, who was contacted, and
+// who placed a bet in the 14 days from the week's Monday. Nothing here is a stored figure.
+
+import { sql } from "@/db/client";
+import type { RunRecord } from "@/db/queries/work";
+import { loadStandings, refusals, standingOf } from "@/lib/guard/standing";
+import { OUTCOME_DAYS, type WeekCounts } from "@/lib/results/compare";
+import { dayFromIso, isoOfDay, type LocalDay, parseWeekId, type Week } from "@/lib/week";
+
+export interface KeepWeekResult extends WeekCounts {
+  week: Week;
+  /** The last of the 14 days. */
+  endsOn: LocalDay;
+  /** True when the data reaches the last of the 14 days. Until then the outcome is not known. */
+  complete: boolean;
+}
+
+/** Scored weeks, newest first. */
+export async function scoredWeeks(orgId: string, limit: number): Promise<Array<{ week: Week; run: RunRecord }>> {
+  const rows = await sql<Array<{ id: string; week_id: string; as_of: string; rule_set_version: number; players_scored: number }>>`
+    select id, week_id, as_of::text as as_of, rule_set_version, players_scored from runs
+    where org_id = ${orgId} order by as_of desc limit ${limit}`;
+  const out: Array<{ week: Week; run: RunRecord }> = [];
+  for (const r of rows) {
+    const week = parseWeekId(r.week_id);
+    if (week) out.push({ week, run: { id: r.id, weekId: r.week_id, asOf: r.as_of, ruleSetVersion: r.rule_set_version, playersScored: r.players_scored } });
+  }
+  return out;
+}
+
+/** The last day the files hold anything for. Null with no data. */
+export async function newestDataDay(orgId: string): Promise<string | null> {
+  const [row] = await sql<Array<{ newest: string | null }>>`select max(day)::text as newest from player_days where org_id = ${orgId}`;
+  return row?.newest ?? null;
+}
+
+export async function keepWeekResult(orgId: string, week: Week, run: RunRecord, dataTo: LocalDay | null, now: Date): Promise<KeepWeekResult> {
+  const endsOn = week.monday + OUTCOME_DAYS - 1;
+  const [onKeep, contacted, betAgain, standings] = await Promise.all([
+    sql<Array<{ player_code: string }>>`
+      select player_code from run_players where org_id = ${orgId} and run_id = ${run.id} and keep_level <> 'none'`,
+    sql<Array<{ player_code: string }>>`
+      select distinct player_code from contacts where org_id = ${orgId} and week_id = ${week.id}`,
+    sql<Array<{ player_code: string }>>`
+      select distinct player_code from player_days
+      where org_id = ${orgId} and bet_count > 0 and day >= ${isoOfDay(week.monday)}::date and day <= ${isoOfDay(endsOn)}::date`,
+    loadStandings(orgId, { week, runId: run.id, now }),
+  ]);
+  const wasContacted = new Set(contacted.map((r) => r.player_code));
+  const bet = new Set(betAgain.map((r) => r.player_code));
+  const result: KeepWeekResult = {
+    week, endsOn, complete: dataTo !== null && dataTo >= endsOn,
+    open: { players: 0, betAgain: 0, contacted: 0 },
+    comparison: { players: 0, betAgain: 0 },
+  };
+  for (const { player_code: code } of onKeep) {
+    const refused = refusals(standingOf(standings, code));
+    if (refused.length === 0) {
+      result.open.players += 1;
+      if (bet.has(code)) result.open.betAgain += 1;
+      if (wasContacted.has(code)) result.open.contacted += 1;
+    } else if (refused.length === 1 && refused[0] === "comparison_group") {
+      result.comparison.players += 1;
+      if (bet.has(code)) result.comparison.betAgain += 1;
+    }
+    // Everyone else on Keep is locked or has no consent: in neither group.
+  }
+  return result;
+}
+
+/** Every scored week's result, newest first. */
+export async function keepResults(orgId: string, now: Date, weeks: number): Promise<{ weeks: KeepWeekResult[]; dataTo: LocalDay | null }> {
+  const [scored, newest] = await Promise.all([scoredWeeks(orgId, weeks), newestDataDay(orgId)]);
+  const dataTo = newest ? dayFromIso(newest) : null;
+  const out: KeepWeekResult[] = [];
+  for (const { week, run } of scored) out.push(await keepWeekResult(orgId, week, run, dataTo, now));
+  return { weeks: out, dataTo };
+}

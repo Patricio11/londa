@@ -89,6 +89,10 @@ releasing the lock on the record, with a reason.
   exclusions with the late ones marked, history built by comparing players files, promo lists with
   the held-back panel, the audited export, and the test that tries every door
   (`lib/guard/doors.ts`). See `docs/completed/PHASE_5_COMPLETE.md`.
+- **Built:** Phase 6, results you can believe (2026-12-03). The comparison group drawn by a hash and
+  refused by the lock rule, the Results tabs on Keep and Protect, weeks pooled and on their own,
+  "too few to say" under 20 players, and the Desk's last-week line reading from the same figures.
+  See `docs/completed/PHASE_6_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -97,7 +101,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 6, results you can believe.
+- **Next:** Phase 7, the evidence pack and the audit log.
 
 ---
 
