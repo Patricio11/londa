@@ -17,7 +17,8 @@
     "db:seed": "tsx --env-file=.env db/seed.ts",
     "db:reset": "tsx --env-file=.env db/reset.ts",
     "sample:generate": "tsx --env-file=.env scripts/sample-generate.ts",
-    "sample:import": "tsx --env-file=.env scripts/sample-import.ts"
+    "sample:import": "tsx --env-file=.env scripts/sample-import.ts",
+    "model:rebuild": "tsx --env-file=.env scripts/model-rebuild.ts"
   },
   "dependencies": {
     "@fontsource-variable/source-serif-4": "^5.3.1",

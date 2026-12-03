@@ -11,6 +11,7 @@ import { getDemoOrg, listMembers } from "@/db/queries/orgs";
 import { getClock } from "@/lib/clock";
 import { receiveUpload, runCheck, runCommit, type Who } from "@/lib/import/flow";
 import { FILE_KINDS, isFileKind } from "@/lib/import/kinds";
+import { rebuildModel } from "@/lib/model/rebuild";
 
 const dirArg = process.argv.indexOf("--dir");
 const dir = dirArg >= 0 ? (process.argv[dirArg + 1] ?? "sample-data") : "sample-data";
@@ -39,7 +40,7 @@ for (const kind of FILE_KINDS) {
     console.log(`${kind}.csv`.padEnd(18), record?.status ?? "missing", record?.refusal ?? "");
     continue;
   }
-  const result = await runCommit(who, id);
+  const result = await runCommit(who, id, { rebuild: false });
   const seconds = ((clock.now().getTime() - started) / 1000).toFixed(1);
   console.log(
     `${kind}.csv`.padEnd(18),
@@ -50,4 +51,12 @@ for (const kind of FILE_KINDS) {
     `${seconds}s`,
   );
 }
+// The player model is brought up to date once, after the last file.
+const started = clock.now().getTime();
+const model = await rebuildModel(org.id);
+console.log(
+  "player model".padEnd(18),
+  `${model.playerDays} player days, ${model.players} players, ${model.marketDays} market days, ${model.baselines} baselines`,
+  ` ${((clock.now().getTime() - started) / 1000).toFixed(1)}s`,
+);
 await sql.end();

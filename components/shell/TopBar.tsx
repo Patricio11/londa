@@ -1,9 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccountMenu, type MenuMember } from "@/components/shell/AccountMenu";
 import { WeekPicker } from "@/components/shell/WeekPicker";
+import { SearchField } from "@/components/ui/SearchField";
 import { NAV } from "@/lib/nav";
 
 export function TopBar({
@@ -11,14 +12,19 @@ export function TopBar({
   freshness,
   current,
   members,
+  canSearchPlayers,
 }: {
   currentWeekId: string;
   /** The freshness line, rendered on the server. */
   freshness: ReactNode;
   current: MenuMember;
   members: MenuMember[];
+  /** Search is by player code, so it shows only to a role that may open player records. */
+  canSearchPlayers: boolean;
 }) {
   const pathname = usePathname();
+  const asked = useSearchParams().get("q") ?? "";
+  const q = pathname === "/players" ? asked : "";
   const title = NAV.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.label ?? "Londa";
 
   return (
@@ -27,6 +33,12 @@ export function TopBar({
       <WeekPicker currentWeekId={currentWeekId} />
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
         {freshness}
+        {canSearchPlayers ? (
+          // Below 821px the Players screen carries its own search box, so the bar stays short.
+          <form action="/players" role="search" className="hidden desk:block">
+            <SearchField key={q} name="q" label="Search by player code" placeholder="Player code" defaultValue={q} slashFocuses className="w-[200px]" />
+          </form>
+        ) : null}
         <AccountMenu current={current} members={members} />
       </div>
     </header>

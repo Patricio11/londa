@@ -10,7 +10,7 @@ import { BlockedState } from "@/components/ui/State";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { getClock } from "@/lib/clock";
 import { freshnessOf } from "@/lib/freshness";
-import { ROLE_LABEL } from "@/lib/guard/roles";
+import { can, ROLE_LABEL } from "@/lib/guard/roles";
 import { navFor } from "@/lib/nav";
 import { getSession, RAIL_COOKIE } from "@/lib/session";
 import type { Member } from "@/db/queries/orgs";
@@ -56,6 +56,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               freshness={<FreshnessLine freshness={freshness} />}
               current={toMenuMember(session.member)}
               members={session.members.map(toMenuMember)}
+              canSearchPlayers={can(session.member.roles, "player.open")}
             />
           </Suspense>
           <main className="flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-6 pb-[calc(24px+var(--tabbar-h))] desk:px-6">

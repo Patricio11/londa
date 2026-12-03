@@ -8,6 +8,7 @@ import { EVENT_TIME, FIELDS, type FileKind, type Mapping } from "@/lib/import/ki
 import { PiiScanner, type PiiFinding } from "@/lib/import/pii-guard";
 import { ROW_KEY, scanFile } from "@/lib/import/scan";
 import type { Row } from "@/lib/import/validate";
+import { ZONE } from "@/lib/week";
 
 const TABLE: Record<FileKind, string> = {
   players: "players",
@@ -16,6 +17,16 @@ const TABLE: Record<FileKind, string> = {
   bets: "bets",
   bonuses: "bonuses",
   limits: "limit_changes",
+};
+
+/** The times in each file that place a row on a day. A bet moves two days: placed and settled. */
+const DAY_COLUMNS: Record<FileKind, readonly string[]> = {
+  players: [],
+  deposits: ["at"],
+  withdrawals: ["requested_at", "completed_at"],
+  bets: ["placed_at", "settled_at"],
+  bonuses: ["granted_at"],
+  limits: ["at"],
 };
 
 // Postgres takes at most 65 535 parameters in one statement. 3 000 rows of 15 columns stays under it.
@@ -62,7 +73,20 @@ function upsertSql(kind: FileKind, count: number): { text: string; columns: stri
     `on conflict (${key.join(",")}) do update set ${set.map((c) => `${c} = excluded.${c}`).join(", ")} ` +
     `where (${changeable.map((c) => `t.${c}`).join(",")}) is distinct from (${changeable.map((c) => `excluded.${c}`).join(",")}) ` +
     `returning (xmax = 0) as inserted`;
-  return { text, columns };
+  const times = DAY_COLUMNS[kind];
+  if (times.length === 0) return { text, columns };
+
+  // The same statement notes which player days the rows landed on, so the model knows what to
+  // rebuild (Phase 2). A new row marks its own days. A changed row marks the whole player,
+  // because the day it used to sit on is not known. The first parameter is always the org id.
+  const marked =
+    `with up as (${text}, t.player_code as player_code, ${times.map((c, i) => `t.${c} as ts${i}`).join(", ")}), ` +
+    `mark as (insert into rollup_dirty (org_id, player_code, day) ` +
+    `select distinct $1::uuid, up.player_code, case when up.inserted then (v.ts at time zone '${ZONE}')::date end ` +
+    `from up cross join lateral (values ${times.map((_, i) => `(up.ts${i})`).join(", ")}) v(ts) where v.ts is not null ` +
+    `on conflict do nothing) ` +
+    `select inserted from up`;
+  return { text: marked, columns };
 }
 
 export async function commitFile(a: {

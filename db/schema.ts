@@ -1,7 +1,7 @@
 // Every operator-scoped table carries org_id from the first migration (Rule 10).
 // No column defaults to now(): timestamps come from the one clock (lib/clock.ts).
 
-import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -218,4 +218,140 @@ export const limitChanges = pgTable(
     importId: uuid("import_id").notNull().references(() => imports.id),
   },
   (t) => [unique("limit_changes_natural_key").on(t.orgId, t.playerCode, t.at, t.kind)],
+);
+
+// ---------------------------------------------------------------------------------------------
+// The player model (Phase 2). Everything below is rebuilt from the raw rows above and can be
+// thrown away and built again. Days are South African days.
+// ---------------------------------------------------------------------------------------------
+
+const day = (name: string) => date(name, { mode: "string" });
+
+/**
+ * What an import touched and the model has not caught up with yet. A row is written in the same
+ * transaction as the raw rows. A null day means "every day of this player": it is written when a
+ * row that already existed was changed, because the day it used to sit on is not known.
+ */
+export const rollupDirty = pgTable(
+  "rollup_dirty",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    day: day("day"),
+  },
+  (t) => [unique("rollup_dirty_key").on(t.orgId, t.playerCode, t.day).nullsNotDistinct()],
+);
+
+export type MethodTotals = Record<string, { count: number; cents: number }>;
+export type ProductTotals = Record<string, { count: number; stake: number; payout: number }>;
+export type Counts = Record<string, number>;
+
+/** One player, one day: the facts the rules read. */
+export const playerDays = pgTable(
+  "player_days",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    day: day("day").notNull(),
+    /** Successful deposits. */
+    depCount: integer("dep_count").notNull(),
+    depCents: cents("dep_cents").notNull(),
+    /** Deposits that failed or were declined. */
+    depFailedCount: integer("dep_failed_count").notNull(),
+    depByMethod: jsonb("dep_by_method").$type<MethodTotals>().notNull(),
+    /** Bets by the day they were placed. */
+    betCount: integer("bet_count").notNull(),
+    stakeCents: cents("stake_cents").notNull(),
+    payoutCents: cents("payout_cents").notNull(),
+    betsByProduct: jsonb("bets_by_product").$type<ProductTotals>().notNull(),
+    /** Bets by hour band: night (00 to 05), morning (05 to 12), afternoon (12 to 18), evening (18 to 24). */
+    betsByBand: jsonb("bets_by_band").$type<Counts>().notNull(),
+    /** Bets by market group, for the usual-market signal. */
+    betsByMarket: jsonb("bets_by_market").$type<Counts>().notNull(),
+    /** Payouts by the day the bet settled. This is what moves the balance. */
+    settledPayoutCents: cents("settled_payout_cents").notNull(),
+    wdRequestedCount: integer("wd_requested_count").notNull(),
+    wdRequestedCents: cents("wd_requested_cents").notNull(),
+    wdPaidCount: integer("wd_paid_count").notNull(),
+    wdPaidCents: cents("wd_paid_cents").notNull(),
+    /** Cancelled by the player, counted on the day it was cancelled. */
+    wdCancelledCount: integer("wd_cancelled_count").notNull(),
+    /** Money back in the balance: requests cancelled or rejected that day. */
+    wdReturnedCents: cents("wd_returned_cents").notNull(),
+    bonusCount: integer("bonus_count").notNull(),
+    bonusCents: cents("bonus_cents").notNull(),
+    limitChanges: integer("limit_changes").notNull(),
+    /** Deposit limits raised or removed. */
+    depositLimitRaises: integer("deposit_limit_raises").notNull(),
+    /** What the day did to the balance. */
+    netCents: cents("net_cents").notNull(),
+    /**
+     * Estimated, never received (Appendix A). Rebuilt from deposits, stakes, payouts, withdrawals
+     * and bonuses, taking the balance as zero before the first row seen.
+     */
+    balanceEstCents: cents("balance_est_cents").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.playerCode, t.day] }), index("player_days_day_idx").on(t.orgId, t.day)],
+);
+
+/** The market calendar: how many players bet on a league or draw each day. No fixture list is imported. */
+export const marketDays = pgTable(
+  "market_days",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    marketGroup: text("market_group").notNull(),
+    day: day("day").notNull(),
+    players: integer("players").notNull(),
+    bets: integer("bets").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.marketGroup, t.day] })],
+);
+
+/** One row per player with any activity: what the Players table shows. */
+export const playerFacts = pgTable(
+  "player_facts",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    firstActiveDay: day("first_active_day").notNull(),
+    /** The last day with a bet, a deposit attempt or a withdrawal request. */
+    lastActiveDay: day("last_active_day"),
+    lastBetDay: day("last_bet_day"),
+    lastDepositDay: day("last_deposit_day"),
+    products: text("products").array().notNull(),
+    balanceEstCents: cents("balance_est_cents").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.playerCode] }), index("player_facts_last_active_idx").on(t.orgId, t.lastActiveDay)],
+);
+
+export type MarketHabit = Record<string, { daysBet: number; rounds: number }>;
+
+/**
+ * A player's own normal, measured over a window that leaves out the 14 days before `asOf`, so
+ * recent behaviour is compared against what came before it.
+ */
+export const playerBaselines = pgTable(
+  "player_baselines",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    playerCode: text("player_code").notNull(),
+    asOf: day("as_of").notNull(),
+    windowFrom: day("window_from").notNull(),
+    windowTo: day("window_to").notNull(),
+    betDays: integer("bet_days").notNull(),
+    betCount: integer("bet_count").notNull(),
+    /** The median number of days between one betting day and the next. Null with fewer than two betting days. */
+    usualGapDays: doublePrecision("usual_gap_days"),
+    medianStakeCents: cents("median_stake_cents"),
+    depCount: integer("dep_count").notNull(),
+    depDays: integer("dep_days").notNull(),
+    depCents: cents("dep_cents").notNull(),
+    /** The average successful deposit. */
+    usualDepositCents: cents("usual_deposit_cents"),
+    products: jsonb("products").$type<Counts>().notNull(),
+    hours: jsonb("hours").$type<Counts>().notNull(),
+    /** For each market group: days the player bet on it, and days it ran (the market calendar). */
+    markets: jsonb("markets").$type<MarketHabit>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.playerCode, t.asOf] })],
 );

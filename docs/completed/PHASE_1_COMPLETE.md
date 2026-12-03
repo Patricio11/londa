@@ -118,4 +118,4 @@ takes about 5 seconds. The 20 000 player demo set generates in about 9 seconds (
 
 ## Next
 
-Phase 2: the player record and the Players screen.
+Phase 2: the player model and the Players screen.

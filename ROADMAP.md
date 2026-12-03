@@ -192,24 +192,24 @@ is refused by name, a re-import adds zero rows, and the freshness line shows the
 
 ---
 
-## Phase 2: The player model
+## Phase 2: The player model (shipped 2026-12-03)
 *Goal: raw rows become the per-player facts the rules need.*
 
-- [ ] Daily rollups per player: deposits (count, total, by method, failed), bets (count, stake,
+- [x] Daily rollups per player: deposits (count, total, by method, failed), bets (count, stake,
       payout, by product, by hour band), withdrawals (requested, paid, cancelled), bonuses, limit
       changes, and a running balance estimate.
-- [ ] **The balance is an estimate.** No file carries a balance. It is rebuilt from deposits,
+- [x] **The balance is an estimate.** No file carries a balance. It is rebuilt from deposits,
       stakes, payouts, withdrawals and bonuses, starting from an unknown opening figure (taken as
       zero at the first row seen). It is stored and shown as "estimated", and the signals that
       rest on it (K4, P3) say so in their reason line.
-- [ ] **The market calendar.** For each `market_group`, the days a round or draw took place,
+- [x] **The market calendar.** For each `market_group`, the days a round or draw took place,
       inferred from all players' bets (a day counts when at least a set number of players bet on
       that group). K6 reads this. No fixture list is imported.
-- [ ] A per-player baseline: usual gap between bets, usual deposit size and frequency, usual
+- [x] A per-player baseline: usual gap between bets, usual deposit size and frequency, usual
       products and markets, usual hours. Computed over a trailing window that excludes the last
       14 days, so recent behaviour is compared against the player's own normal.
-- [ ] Rollups rebuild only for the days an import touched.
-- [ ] `/players` table: code, registered, last active, products, lock state. Search by code.
+- [x] Rollups rebuild only for the days an import touched.
+- [x] `/players` table: code, registered, last active, products, lock state. Search by code.
 
 **Done when:** rollups for the sample set build in under a minute, a planted player's baseline
 matches the manifest, and re-running changes nothing.

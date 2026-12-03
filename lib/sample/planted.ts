@@ -23,11 +23,21 @@ export interface Expectation {
   exclusionAppliedLate?: boolean;
 }
 
+/** What the player's baseline must hold when it is measured back from the last day of data (Phase 2). */
+export interface BaselineExpectation {
+  usualGapDays?: number;
+  usualDepositCents?: number;
+  medianStakeCents?: number;
+  /** Days bet on a market group inside the baseline window. */
+  marketDaysBet?: Record<string, number>;
+}
+
 export interface Planted {
   code: string;
   pattern: string;
   description: string;
   expect: Expectation;
+  baseline?: BaselineExpectation;
 }
 
 interface Ctx {
@@ -74,11 +84,12 @@ function session(
 
 type Build = (c: Ctx) => void;
 
-const PATTERNS: Array<{ pattern: string; description: string; expect: Expectation; build: Build }> = [
+const PATTERNS: Array<{ pattern: string; description: string; expect: Expectation; baseline?: BaselineExpectation; build: Build }> = [
   {
     pattern: "keep_rhythm_break",
     description: "Bet every 4 days for months, then nothing for 16 days.",
     expect: { ...NOTHING, keep: ["K1"], keepLevel: "likely" },
+    baseline: { usualGapDays: 4, usualDepositCents: 100 * R, medianStakeCents: 50 * R, marketDaysBet: { [TEATIME]: 10 } },
     build: (c) => steady(c, c.E - 16, { every: 4, deposit: 100 * R }),
   },
   {
@@ -140,6 +151,8 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
     pattern: "keep_missed_usual",
     description: "Bet on the PSL every Saturday for months. Missed the last two Saturdays, but still plays the Wednesday draw.",
     expect: { ...NOTHING, keep: ["K6"], keepLevel: "likely" },
+    // Six Saturdays and six Wednesdays fall inside the six-week window.
+    baseline: { marketDaysBet: { PSL: 6, [TEATIME]: 6 } },
     build: (c) => {
       for (let d = c.start; d <= c.E; d++) {
         const wd = ((d % 7) + 7 + 3) % 7;
@@ -336,6 +349,7 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
     pattern: "steady_regular",
     description: "Bets every 4 days at the same size, right up to the end of data. The control: on neither list.",
     expect: NOTHING,
+    baseline: { usualGapDays: 4, usualDepositCents: 100 * R, medianStakeCents: 50 * R, marketDaysBet: { [TEATIME]: 10 } },
     build: (c) => steady(c, c.E - 1, { every: 4, deposit: 100 * R }),
   },
 ];
@@ -354,6 +368,6 @@ export function writePlanted(sink: Sink, start: LocalDay, end: LocalDay, cutoff:
     const L = new Ledger(code, sink, cutoff);
     pattern.build({ L, p, E: end, start });
     sink.player(p);
-    return { code, pattern: pattern.pattern, description: pattern.description, expect: pattern.expect };
+    return { code, pattern: pattern.pattern, description: pattern.description, expect: pattern.expect, ...(pattern.baseline ? { baseline: pattern.baseline } : {}) };
   });
 }

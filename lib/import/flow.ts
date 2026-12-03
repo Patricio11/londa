@@ -1,6 +1,7 @@
 // The four steps as the server runs them: upload, match columns, check, commit. The screens, the
 // upload route and the command line all go through here, so there is one pipeline, not three.
 
+import { rebuildModel } from "@/lib/model/rebuild";
 import { randomUUID } from "node:crypto";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import {
@@ -119,7 +120,11 @@ export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Ma
 }
 
 /** Step 4. One transaction. Saves the mapping for next week and writes the audit row. */
-export async function runCommit(who: Who, id: string): Promise<CommitResult | null> {
+/**
+ * `rebuild: false` leaves the player model for the caller to bring up to date, which a script
+ * loading several files in a row does once at the end.
+ */
+export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean } = {}): Promise<CommitResult | null> {
   const record = await staged(who, id, ["checked"]);
   if (!isFileKind(record.kind) || !record.mapping) throw new ImportError("Match the columns before committing.");
   const now = getClock().now();
@@ -139,6 +144,15 @@ export async function runCommit(who: Who, id: string): Promise<CommitResult | nu
 
   await removeStaged(record.stagedPath);
   await saveMapping(who.orgId, record.kind, record.mapping, now);
+  // The rows are safe. Bringing the player model up to date is a separate step: if it fails, the
+  // import stands, the touched days stay marked, and the next rebuild picks them up.
+  if (opts.rebuild !== false) {
+    try {
+      await rebuildModel(who.orgId);
+    } catch (error) {
+      console.error("The player model could not be rebuilt after an import.", error);
+    }
+  }
   await logAccess({
     orgId: who.orgId,
     actor: who.member,
