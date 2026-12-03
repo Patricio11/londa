@@ -1,0 +1,26 @@
+import { defineConfig } from "@playwright/test";
+
+const PORT = 3210;
+
+// The clock is fixed so the week and the freshness line are the same on every run.
+export const FIXED_NOW = "2026-12-03T08:00:00+02:00";
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: false,
+  workers: 1,
+  reporter: [["list"]],
+  globalSetup: "./tests/e2e/global-setup.ts",
+  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 800 } },
+  webServer: {
+    command: `npm run start -- -p ${PORT}`,
+    url: `http://localhost:${PORT}/desk`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      LONDA_FIXED_NOW: FIXED_NOW,
+      SAMPLE_DATA: "1",
+      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://londa:londa@localhost:5440/londa",
+    },
+  },
+});

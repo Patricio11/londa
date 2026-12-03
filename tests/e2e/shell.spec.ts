@@ -1,0 +1,139 @@
+import { expect, test } from "@playwright/test";
+import postgres from "postgres";
+
+const SHOTS = "docs/completed/phase-0";
+const DB = process.env.DATABASE_URL ?? "postgres://londa:londa@localhost:5440/londa";
+
+test("the app boots in both themes with the ribbon showing", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/desk$/);
+  await expect(page.getByTestId("sample-ribbon")).toHaveText("Sample dataThese players are not real.");
+  await expect(page.getByRole("heading", { level: 1, name: "Desk" })).toBeVisible();
+
+  // Light is the default.
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+  const lightPaper = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(lightPaper).toBe("rgb(244, 241, 234)");
+  await page.screenshot({ path: `${SHOTS}/desk-light.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const darkPaper = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(darkPaper).toBe("rgb(20, 19, 17)");
+  await expect(page.getByTestId("sample-ribbon")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/desk-dark.png`, fullPage: true });
+
+  // The choice survives a reload, and is applied before first paint.
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("the week picker moves", async ({ page }) => {
+  await page.goto("/desk");
+  const label = page.getByTestId("week-label");
+  await expect(label).toHaveText("Week 49 · 30 Nov to 6 Dec");
+  await expect(page.getByTestId("tray-keep")).toContainText("Week 49, 30 Nov to 6 Dec");
+
+  await page.getByRole("link", { name: "Previous week" }).click();
+  await expect(page).toHaveURL(/week=2026-W48/);
+  await expect(label).toHaveText("Week 48 · 23 Nov to 29 Nov");
+  await expect(page.getByTestId("tray-keep")).toContainText("Week 48, 23 Nov to 29 Nov");
+  await page.screenshot({ path: `${SHOTS}/desk-week-48.png`, fullPage: true });
+
+  await page.getByRole("link", { name: "Next week", exact: true }).click();
+  await expect(label).toHaveText("Week 49 · 30 Nov to 6 Dec");
+  // There is no way forward from the current week.
+  await expect(page.getByRole("link", { name: "Next week", exact: true })).toHaveCount(0);
+
+  // A week in the future, or nonsense, shows the current week.
+  await page.goto("/desk?week=2027-W10");
+  await expect(label).toHaveText("Week 49 · 30 Nov to 6 Dec");
+});
+
+test("an empty Desk renders from the database", async ({ page }) => {
+  await page.goto("/desk");
+  // The operator's name is read from the orgs table.
+  await expect(page.getByTestId("org-name")).toHaveText("Sample Bookmaker");
+  await expect(page.getByTestId("desk-empty")).toContainText("Sample Bookmaker has no files imported yet");
+  await expect(page.getByTestId("freshness")).toHaveText("No data imported yet");
+  await expect(page.getByTestId("tray-keep")).toBeVisible();
+  await expect(page.getByTestId("tray-protect")).toBeVisible();
+});
+
+test("the freshness line reads the newest committed import", async ({ page }) => {
+  const sql = postgres(DB, { max: 1 });
+  try {
+    const [org] = await sql`select id from orgs limit 1`;
+    await sql`
+      insert into imports (org_id, kind, file_name, file_hash, status, rows_read, data_from, data_to, created_at, committed_at)
+      values (${org!.id}, 'deposits', 'deposits.csv', 'e2e-freshness', 'committed', 10,
+              '2026-11-23T00:00:00+02:00', '2026-11-29T23:59:00+02:00', '2026-12-01T09:00:00+02:00', '2026-12-01T09:00:00+02:00')`;
+    await page.goto("/desk");
+    await expect(page.getByTestId("freshness")).toHaveText("Data to Sun 29 Nov · imported 2 days ago");
+    await expect(page.getByTestId("desk-empty")).toHaveCount(0);
+  } finally {
+    await sql`delete from imports where file_hash = 'e2e-freshness'`;
+    await sql.end();
+  }
+});
+
+test("the demo role switcher changes the rail, is refused by the server, and is audited", async ({ page }) => {
+  await page.goto("/desk");
+  await expect(page.getByTestId("current-role")).toHaveText("Operator admin");
+  await expect(page.getByRole("link", { name: "Imports", exact: true })).toBeVisible();
+
+  await page.getByTestId("account-menu").click();
+  await expect(page.getByText("Demo role switcher")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/demo-role-switcher.png` });
+  await page.getByRole("menuitemradio", { name: /Nomsa K/ }).click();
+  await expect(page.getByTestId("current-role")).toHaveText("Viewer");
+
+  // A viewer sees Desk, Evidence and Audit only. The ribbon is still there.
+  const rail = page.getByRole("navigation", { name: "Main" });
+  await expect(rail.getByRole("link")).toHaveText(["Desk", "Evidence", "Audit"]);
+  await expect(page.getByTestId("sample-ribbon")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/desk-viewer.png`, fullPage: true });
+
+  // Typing the address does not get round the rail: the server refuses.
+  await page.goto("/imports");
+  await expect(page.getByRole("heading", { name: "Imports is not part of your role" })).toBeVisible();
+
+  const sql = postgres(DB, { max: 1 });
+  try {
+    const rows = await sql`select actor_label, action, reason from audit_log order by id desc limit 1`;
+    expect(rows[0]).toMatchObject({ actor_label: "Nomsa K", action: "demo.member_switched", reason: "Demo role switcher" });
+  } finally {
+    await sql.end();
+  }
+});
+
+test("a screen that is not built says so", async ({ page }) => {
+  await page.goto("/imports");
+  await expect(page.getByRole("heading", { name: "Not built yet" })).toBeVisible();
+  await expect(page.getByText("Imports arrives in Phase 1 of the roadmap.")).toBeVisible();
+  await page.goto("/no-such-screen");
+  await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
+});
+
+test("the rail collapses, and nothing scrolls sideways at 820px or 360px", async ({ page }) => {
+  await page.goto("/desk");
+  const rail = page.getByRole("navigation", { name: "Main" });
+  expect((await rail.boundingBox())?.width).toBe(216);
+  await page.getByRole("button", { name: "Collapse the rail" }).click();
+  await expect.poll(async () => (await rail.boundingBox())?.width).toBe(60);
+  await page.reload();
+  expect((await rail.boundingBox())?.width).toBe(60); // remembered
+  await page.getByRole("button", { name: "Open the rail" }).click();
+  await expect.poll(async () => (await rail.boundingBox())?.width).toBe(216);
+
+  for (const width of [820, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/desk");
+    expect((await rail.boundingBox())?.width).toBe(60);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `sideways scroll at ${width}px`).toBe(0);
+    await page.screenshot({ path: `${SHOTS}/desk-${width}.png`, fullPage: true });
+  }
+});

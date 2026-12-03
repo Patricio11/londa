@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: londa
+          POSTGRES_PASSWORD: londa
+          POSTGRES_DB: londa
+        ports: ["5440:5432"]
+        options: >-
+          --health-cmd "pg_isready -U londa -d londa"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://londa:londa@localhost:5440/londa
+      SAMPLE_DATA: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: cp .env.example .env
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run db:reset
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

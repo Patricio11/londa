@@ -1,0 +1,218 @@
+# TO START EVERY SESSION
+
+Paste this file at the top of every build session. It is the always-on context and the rules that
+do not bend. Read it with:
+
+- `ROADMAP.md` - what to build, in what order, and how each phase is proven done.
+- `DESIGN.md` - how it looks, how it behaves, screen by screen.
+
+---
+
+## 1. What we are building
+
+**Londa** is a weekly working tool for mid-sized South African bookmakers. Every week it tells a
+small team three things:
+
+1. **Who is about to leave** (the Keep list), and why.
+2. **Who is showing signs of harm** (the Protect list), and why.
+3. **Who must not be promoted to** (the promo lock), enforced, not advised.
+
+And once a month it hands the operator an **evidence pack**: a document they can put in front of
+their provincial gambling board that shows the controls exist and were used.
+
+> **Name:** *Londa* is a working name (isiZulu, to keep safe, to look after). It fits both halves of
+> the product: keep the player, keep the player safe. Before it goes on anything public, check the
+> meaning with a first-language speaker, and check trademark and domain. It is used everywhere in
+> these docs so a rename is one find-and-replace.
+
+**Who it is for:** the 25 or so licensed operators outside the two market leaders. They have a
+betting platform, a marketing person or two, one compliance officer, and no data team.
+
+**Who it is not for:** the two largest operators (they build their own), unlicensed or offshore
+sites (we do not sell to them, ever), and players (this is an operator tool, there is no player app).
+
+**Our edge is four things only:**
+
+- **Works from a file export.** Value in the first week, no integration project.
+- **One system for retention and protection.** A player flagged for harm drops out of every
+  promotion automatically. Two separate tools cannot promise that.
+- **Built on how South Africans actually bet.** Vouchers, instant EFT, payday rhythm, lucky
+  numbers draws, the PSL calendar.
+- **Evidence a board can read.** Plain documents, not dashboards.
+
+**What we are not:** a betting platform, a games supplier, a payment processor, a bulk-messaging
+tool, or a way to squeeze more money out of people who are in trouble.
+
+---
+
+## 2. People who use it
+
+| Role | Who they are | What they do here |
+|------|--------------|-------------------|
+| **Retention lead** | CRM or marketing manager at the operator | Works the Keep list, builds promo lists, reads results |
+| **Protection officer** | Compliance or responsible-gambling officer | Works the Protect list, records what was done, releases locks, signs the evidence pack |
+| **Operator admin** | Head of operations or the owner | Team, imports, settings, sees everything |
+| **Viewer** | Director, auditor, board contact | Read-only: the Desk, evidence packs, audit log |
+| **Platform admin** | Us | Operators, plans, rule defaults, platform audit |
+
+One person often holds two roles at a small operator. The promo lock still applies to them: a
+retention lead who is also the protection officer cannot promote to a locked player without
+releasing the lock on the record, with a reason.
+
+---
+
+## 3. Current state
+
+*Update this block every time a phase ships.*
+
+- **Built:** Phase 0, Foundations (2026-12-03). The project, the database with `org_id` and the
+  audit log, the clock, weeks in South African time, the promo guard, roles, the shell (rail, top
+  bar, week picker, freshness line, sample ribbon, both themes), the first custom components, and
+  an empty Desk read from the database. See `docs/completed/PHASE_0_COMPLETE.md`.
+- **Look approved:** the design preview (identity and screens) on 2026-12-03.
+- **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440.
+- **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
+- **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
+- **Real player data in the system:** none, and none allowed until the Legal gate is passed.
+- **Next:** Phase 1, the sample bookmaker and the import.
+
+---
+
+## 4. Technical stack
+
+- **Framework:** Next.js (latest stable, App Router, no `src` directory), React Server Components
+  and Server Actions.
+- **Language:** TypeScript, strict, `noUncheckedIndexedAccess`.
+- **Styling:** Tailwind CSS v4 with all tokens in `app/globals.css` via `@theme`. No component
+  library theme left at its defaults. Radix primitives for dialogs, menus and popovers.
+- **Database:** Postgres with Drizzle ORM. Local Postgres in Docker from Phase 0. The product is a
+  data tool, so it runs on a real database from the first day. There is no mock provider.
+- **Tenancy:** shared database, `org_id` on every operator-scoped row from the first migration,
+  enforced by Postgres Row-Level Security in Part B.
+- **The engine:** `lib/engine/` holds pure TypeScript functions. No database imports, no network,
+  no `Date.now()`. It takes rows and a clock and returns scores with reasons. This is what makes it
+  testable and what lets a compliance officer trust it.
+- **Imports:** streaming CSV parse (`csv-parse`), validated with Zod, staged then committed.
+- **Jobs:** `pg-boss` (a queue that lives in Postgres). No Redis.
+- **Auth (Part B):** Better Auth, email and password, TOTP 2FA required for protection officers,
+  operator admins and platform admins.
+- **Documents:** the evidence pack is an HTML document with a print stylesheet first, then
+  `pdf-lib` for a stored, hashed PDF in Part B.
+- **Charts:** hand-written inline SVG. No chart library.
+- **Tests:** Vitest for the engine and rules, Playwright for the flows.
+- **Time:** one zone, `Africa/Johannesburg`, for every week, day and hour band. ISO weeks, Monday
+  to Sunday. One injectable clock (`lib/clock.ts`).
+- **Hosting (Part B):** a South African region. Player data does not leave the country.
+- **AI:** off by default. When on, it only does two jobs (see Rule 11).
+- **Language:** English in the interface. Player-facing message drafts may be in other languages
+  only after a first-language reviewer has approved the template (Rule 12).
+- **No em-dash, anywhere.** Not in copy, comments, docs or commit messages. Use a hyphen, a comma
+  or a full stop. A unit test fails the build on a single one.
+
+If you would rather write the engine in Python, only `lib/engine/` and the job runner change. The
+rest of this plan holds.
+
+---
+
+## 5. Rules that do not bend
+
+1. **The lock wins.** A player who is on the Protect list at Concern or Act now, self-excluded,
+   on a cooling-off break, or under review never appears on any promotion list, export or message
+   draft. This is enforced in one server-side function that every list passes through, and proven
+   by a test that tries every door. If a clever feature conflicts with the lock, the lock wins.
+
+2. **Every flag explains itself.** A score is never shown without the observed behaviour behind
+   it, in plain words with real numbers and dates: "Deposited 6 times on Sat 28 Nov. Usual is 1."
+   No black box. Rules are versioned, and every flag records which version raised it.
+
+3. **A person decides.** Londa recommends. It never restricts an account, never closes one, never
+   sends a message on its own, never marks a case resolved. Every action is taken by a named
+   member of staff and recorded.
+
+4. **Player codes, not people.** We do not hold names, ID numbers, phone numbers, emails or
+   addresses. The operator replaces them with a player code before the file reaches us and keeps
+   the key. The importer refuses any file with a column that looks like personal contact detail.
+
+5. **Harm signals are never used to sell.** Not for targeting, not for timing an offer, not for
+   "win-back" of a player who stopped because they were in trouble. No feature may read a harm
+   signal and produce a marketing action. There is no control group on the Protect list: nobody is
+   left without attention to measure an effect. A player who was locked or at Concern in the last
+   90 days raises no Keep signal, so going quiet after harm never reads as a player to win back.
+
+6. **Consent before contact.** A player with no recorded opt-in to marketing is not contactable.
+   An opt-out is never treated as consent. The consent ledger is the source and it is checked in
+   the same function as the lock.
+
+7. **No diagnosis, no labels.** Londa never calls a player an addict or a problem gambler. The
+   words are "showing risk markers" and the specific behaviour. Copy shown to staff is as careful
+   as copy shown to a player.
+
+8. **Honest numbers.** Every result shows how many players it rests on. Retention results come
+   from a comparison group or they are not called results, and they compare everyone open to
+   contact with that group, not only the players staff chose to reach. Small groups say "too few
+   to say". Anything estimated (the balance) is labelled estimated. The data freshness line is
+   always visible: "Data to Sun 29 Nov. Imported 2 days ago."
+
+9. **Sample data says so.** Any screen running on generated data carries a "Sample data" ribbon.
+   No screenshot, demo or deck presents generated results as a real operator's.
+
+10. **Tenant isolation.** Every query is bounded by `org_id`. No query crosses operators. Platform
+    admin access to an operator's data is audited and visible to that operator.
+
+11. **AI is narrow and labelled.** It may (a) turn a plain-language question into a filter, which
+    is shown to the user before it runs, and (b) draft message wording from a template and a list
+    type. It never sees a player row, never scores anyone, never decides anything, and its output
+    is marked "AI draft" until a person edits and approves it.
+
+12. **Words in someone's language are checked by someone who speaks it.** No isiZulu, isiXhosa,
+    Sesotho or Afrikaans template ships on a machine translation alone.
+
+13. **Audit everything that matters.** Opening a player page, exporting a list, releasing a lock,
+    changing a rule, generating a pack: each writes an audit row with who, when and why.
+
+14. **Licensed operators only.** Onboarding records the operator's provincial licence. No licence,
+    no account.
+
+15. **The Legal gate.** No real player data enters any environment until the four attorney
+    questions in `ROADMAP.md` are answered in writing and a data-processing agreement is signed.
+
+When a "wow" idea conflicts with Rule 1, 3, 5 or 7, the rule wins every time.
+
+---
+
+## 6. How we work
+
+- **One phase at a time.** I name a phase from `ROADMAP.md`. You build it, respecting every rule
+  above, pulling screen detail from `DESIGN.md`.
+- **Proven, not claimed.** A phase is done when its "Done when" line is demonstrated on a
+  production build (`npm run build && npm run start`) with screenshots, and the tests are green.
+- **When a phase ships:**
+  1. Write `docs/completed/PHASE_N_COMPLETE.md` (what shipped, how it was proven).
+  2. Tick the phase in `ROADMAP.md` with the date.
+  3. Update section 3 of this file.
+  4. Commit as `Phase N complete`.
+- **Migrations** are additive, re-runnable, and land with their journal entry in the same commit.
+- **Nothing default.** Every control is our own component from `components/ui/`. No browser
+  default look anywhere, no raw form element outside that folder (`DESIGN.md` 6.1). The design
+  preview approved on 2026-12-03 is the reference for the look.
+- **Never ship a decorative control.** A switch that saves nothing, a button that only toasts, a
+  chart of invented numbers: none of these. If it is not wired, it says "Not built yet".
+- **Say what you could not prove.** If a step cannot be tested on this machine, write that down
+  in the phase document instead of implying it passed.
+- **Ask before inventing a business fact.** Prices, operator names, regulator requirements and
+  thresholds presented as industry standards all come from me or from a cited source, not from
+  a guess.
+
+---
+
+## 7. What good looks like
+
+A protection officer opens Londa on Monday morning. In under a minute they know who needs a call
+this week and why, in words they could read aloud to the board. A retention lead builds a list for
+the weekend fixtures and can see, without asking anyone, which players were held back and for what
+reason. At month end one click produces a document nobody has to explain.
+
+It should feel like a well-kept ledger on a tidy desk: quiet, exact, and plainly made by people
+who care what happens to the players in it.
+
+*Londa (working name) · South Africa · Next.js · Postgres · Drizzle · Better Auth*

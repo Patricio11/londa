@@ -1,0 +1,38 @@
+import {
+  Ban,
+  BookOpen,
+  FileText,
+  ListChecks,
+  MailCheck,
+  ScrollText,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  Upload,
+  UserCheck,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+const ICONS: Record<string, LucideIcon> = {
+  desk: BookOpen,
+  keep: UserCheck,
+  protect: Shield,
+  lists: ListChecks,
+  players: Users,
+  consent: MailCheck,
+  exclusions: Ban,
+  evidence: FileText,
+  audit: ScrollText,
+  imports: Upload,
+  rules: SlidersHorizontal,
+  team: UserCog,
+  settings: Settings,
+};
+
+/** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */
+export function NavIcon({ id }: { id: string }) {
+  const Icon = ICONS[id] ?? BookOpen;
+  return <Icon size={18} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />;
+}

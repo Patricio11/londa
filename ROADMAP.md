@@ -1,0 +1,703 @@
+# LONDA - ROADMAP (v0.2)
+
+> Read with `TO_START_EVERY_SESSION.md` (rules and stack) and `DESIGN.md` (look, behaviour,
+> screens). *Londa* is a working name.
+>
+> **The shape of this plan:**
+>
+> - **Validation track** runs alongside everything, starting today. It decides what gets built
+>   after the demo.
+> - **Part A (Phases 0 to 9)** builds the whole product on generated sample data: one demo
+>   operator, no sign-in, every screen working, the real engine doing the real work.
+> - **The Legal gate** sits between A and B. Nothing real crosses it unanswered.
+> - **Part B (Phases 10 to 16)** makes it safe for a real operator: accounts, isolation, security,
+>   a pilot on real data, scheduled imports, billing, launch.
+> - **Part C** is a list of things we build only when a paying operator asks.
+
+---
+
+## Summary
+
+Londa is a weekly working tool for mid-sized South African bookmakers. From a file export it
+produces two lists (players about to leave, players showing signs of harm), enforces a lock so
+the second list can never be promoted to, and writes a monthly evidence pack for the operator's
+provincial board.
+
+### The rules in one table
+
+| Rule | In short |
+|------|----------|
+| The lock wins | Locked players never reach a promotion list, export or draft |
+| Every flag explains itself | Behaviour, numbers and dates beside every score; rules versioned |
+| A person decides | Londa never restricts, closes, sends or resolves on its own |
+| Player codes, not people | No names, IDs, phones or emails are held |
+| Harm signals never sell | No marketing use, no comparison group on Protect, no win-back after harm |
+| Consent before contact | Opt-in required; opt-out is not consent |
+| No diagnosis, no labels | "Showing risk markers", never a label |
+| Honest numbers | Counts, comparison groups, "too few to say", data freshness |
+| Sample data says so | The ribbon is on every generated screen |
+| Tenant isolation | `org_id` everywhere; platform access audited |
+| AI is narrow and labelled | Filters and wording only; never sees a player row |
+| Languages are checked by speakers | No machine-only translation ships |
+| Audit what matters | Opens, exports, releases, rule changes, packs |
+| Licensed operators only | Licence recorded at onboarding |
+| The Legal gate | No real data until the four answers and a signed agreement |
+
+### Roles
+
+`retention_lead` · `protection_officer` · `operator_admin` · `viewer` · `platform_admin`.
+A user may hold more than one role at one operator.
+
+---
+
+## Validation track (starts now, never stops)
+
+*Goal: find out whether operators will pay for this before more than a demo is built.*
+
+- [ ] Send the "Ask for 20 minutes" email to seven mid-sized operators.
+- [ ] Message the CRM, retention and compliance heads at the same operators on LinkedIn.
+- [ ] Hold five conversations. Ask the same questions each time:
+  - [ ] What do you use today for CRM and for at-risk player checks?
+  - [ ] Who decides which players get a bonus, and how long does it take?
+  - [ ] Has your board asked for evidence of responsible-gambling controls?
+  - [ ] Could you export deposits, bets and withdrawals as files without personal details?
+  - [ ] What would a weekly list that kept 5% more players be worth to you each month?
+- [ ] Write up each conversation the same day in `docs/validation/`.
+- [ ] After five, write `docs/validation/DECISION.md`: the one problem at least three operators
+      described without prompting, or the plain statement that there was none.
+
+**Stop rule:** if five conversations produce no problem anyone would pay to fix, stop after
+Phase 9 and do not start Part B.
+
+**Feeds back into the plan:** which platform exports exist (Phase 1 and 13), which signals matter
+(Phase 3), what the board actually asks for (Phase 7), and price (Phase 15).
+
+---
+
+# PART A - THE WHOLE PRODUCT ON SAMPLE DATA (Phases 0 to 9)
+
+*Goal: a working product a stranger can click through, running the real engine on a generated
+bookmaker, honest about being a demo.*
+
+---
+
+## Phase 0: Foundations (shipped 2026-12-03)
+*Goal: a correct skeleton with the rules already in it.*
+
+### 0.1 Project
+- [x] Next.js (App Router, no `src`), TypeScript strict with `noUncheckedIndexedAccess`.
+- [x] Tailwind v4, tokens from `DESIGN.md` section 2 in `app/globals.css`, both themes, no flash.
+- [x] The three faces self-hosted (Plex Sans, Plex Mono, Source Serif 4).
+- [x] A base reset that removes every browser default, the first `components/ui/` primitives
+      (button, input, menu, dialog, tooltip), and a lint rule that refuses a raw form element
+      outside `components/ui/` (`DESIGN.md` 6.1).
+- [x] Folder layout:
+  ```
+  app/            routes: (marketing) (app) (platform) (auth)
+  components/     ui/ (primitives) + feature folders
+  db/             drizzle schema, client, queries, migrations, rls/
+  lib/engine/     pure scoring: signals, rules, reasons, lock  (no db, no network, no Date.now)
+  lib/import/     parse, map, validate, pii-guard, commit
+  lib/sample/     the generator
+  lib/guard/      promotable(), consent, roles
+  lib/audit/      logAccess()
+  lib/format.ts   money, dates, counts
+  lib/clock.ts    the one injectable clock
+  docs/           completed/, validation/, compliance/
+  ```
+- [x] Postgres in Docker, Drizzle client, first migration, `npm run db:reset`.
+- [x] Vitest and Playwright wired, CI runs typecheck, tests and build.
+- [x] `git init` with a `.gitignore` that keeps secrets and generated files out. Phases commit
+      here.
+- [x] `tests/unit/no-em-dash.test.ts` fails the build on a single em-dash.
+
+### 0.2 The spine (build now, even for sample data)
+- [x] `org_id` on every operator-scoped table from the first migration.
+- [x] `audit_log` table and `logAccess()` called from every player page open and every export,
+      and later from every release, review, rule change and pack (Rule 13). Rendering a list is
+      not audited row by row: that would bury the entries that matter.
+- [x] `lib/guard/promotable.ts`: the single function every list, export and draft must pass
+      through. Stub the inputs now; the test that tries every door arrives in Phase 5.
+- [x] `lib/clock.ts` and a rule that nothing else reads the time.
+- [x] One time zone: every week, day and hour band is computed in `Africa/Johannesburg`, whatever
+      offset a file carries. Weeks are ISO weeks, Monday to Sunday.
+- [x] `SAMPLE_DATA=1` environment flag that turns on the ribbon and cannot be hidden by a role.
+
+### 0.3 The shell
+- [x] Rail, top bar, week picker, freshness line, sample ribbon, theme switch (`DESIGN.md` 5).
+- [x] A demo role switcher in place of sign-in (Part A only), clearly labelled.
+
+**Done when:** the app boots in both themes with the ribbon showing, the week picker moves, an
+empty Desk renders from the database, and CI is green.
+
+**Proven:** `docs/completed/PHASE_0_COMPLETE.md`. CI is written but has not run on a server yet:
+the same steps pass on this machine.
+
+---
+
+## Phase 1: The sample bookmaker and the import
+*Goal: a believable operator's files exist, and the real import pipeline reads them.*
+
+### 1.1 The generator (`lib/sample/`)
+- [ ] Deterministic from a seed. Same seed, same bookmaker.
+- [ ] Default size: 5 000 players and 26 weeks for development; a 20 000 player set for the demo.
+- [ ] Writes the five files in the format of the Appendix: players, deposits, withdrawals, bets,
+      bonuses, plus limits.
+- [ ] Realistic shape: most players small and occasional; a weekend football rhythm; daily lucky
+      numbers regulars; month-end and mid-month deposit bumps; vouchers and instant EFT as the
+      main deposit methods; a share of failed deposits.
+- [ ] **Planted players**, each a named pattern with a known answer, so the engine can be checked:
+  - [ ] Weekend bettor going quiet (Keep).
+  - [ ] New player with one deposit and nothing since (Keep).
+  - [ ] Big win withdrawn in full, then silence (Keep).
+  - [ ] Deposits climbing three weeks running (Protect).
+  - [ ] Many deposits in one night after losses (Protect).
+  - [ ] Repeated cancelled withdrawals (Protect).
+  - [ ] Declined card followed by vouchers (Protect).
+  - [ ] Average deposit halved against the prior six weeks (Keep, K2).
+  - [ ] Two failed deposits and no success since (Keep, K3).
+  - [ ] Bonus wagering met, then no deposit (Keep, K5).
+  - [ ] Missed the usual draw twice running (Keep, K6).
+  - [ ] Mostly betting between midnight and 05:00 (Protect, P5).
+  - [ ] Median stake doubled (Protect, P7).
+  - [ ] Deposit limit raised twice in a month (Protect, P8).
+  - [ ] Self-excluded player (locked).
+  - [ ] Player on a cooling-off break (locked).
+  - [ ] Exclusion applied the day after it was requested (marked late on `/exclusions`).
+  - [ ] Keep signal but no marketing opt-in (on Keep, not contactable).
+  - [ ] On both lists at once: a Keep signal and Protect at Watch (promotable, shown on both).
+  - [ ] Went quiet while at Concern (locked, and silent on Keep: the win-back case, Rule 5).
+  - [ ] Steady regular with no flags (neither list: the control for false alarms).
+- [ ] Every signal that is switched on has at least one planted player. P9 and P10 are off and
+      have none.
+- [ ] A manifest file listing every planted player code and what it should trigger.
+
+### 1.2 The import pipeline (`lib/import/`)
+- [ ] Streaming parse, no file loaded whole into memory.
+- [ ] Column matching with a saved mapping per operator.
+- [ ] Validation with Zod: types, ranges, dates in order, known enums. Bad rows are set aside
+      with a reason, never silently dropped, never allowed to stop the good rows.
+- [ ] **PII guard:** refuse the file if any column looks like a name, a 13-digit SA ID number, a
+      phone number or an email address. Name the column in the refusal.
+- [ ] Staged then committed in one transaction per file. Re-importing the same file changes
+      nothing (idempotent on the row ids).
+- [ ] An `imports` record: who, when, file hash, rows read, rows set aside, date range covered.
+
+### 1.3 Imports screens
+- [ ] `/imports` history and `/imports/new` four-step flow (`DESIGN.md` 8).
+- [ ] The freshness line reads from the newest committed import.
+
+**Done when:** the generated files import through the screens, a file with a phone-number column
+is refused by name, a re-import adds zero rows, and the freshness line shows the right date.
+
+---
+
+## Phase 2: The player model
+*Goal: raw rows become the per-player facts the rules need.*
+
+- [ ] Daily rollups per player: deposits (count, total, by method, failed), bets (count, stake,
+      payout, by product, by hour band), withdrawals (requested, paid, cancelled), bonuses, limit
+      changes, and a running balance estimate.
+- [ ] **The balance is an estimate.** No file carries a balance. It is rebuilt from deposits,
+      stakes, payouts, withdrawals and bonuses, starting from an unknown opening figure (taken as
+      zero at the first row seen). It is stored and shown as "estimated", and the signals that
+      rest on it (K4, P3) say so in their reason line.
+- [ ] **The market calendar.** For each `market_group`, the days a round or draw took place,
+      inferred from all players' bets (a day counts when at least a set number of players bet on
+      that group). K6 reads this. No fixture list is imported.
+- [ ] A per-player baseline: usual gap between bets, usual deposit size and frequency, usual
+      products and markets, usual hours. Computed over a trailing window that excludes the last
+      14 days, so recent behaviour is compared against the player's own normal.
+- [ ] Rollups rebuild only for the days an import touched.
+- [ ] `/players` table: code, registered, last active, products, lock state. Search by code.
+
+**Done when:** rollups for the sample set build in under a minute, a planted player's baseline
+matches the manifest, and re-running changes nothing.
+
+---
+
+## Phase 3: The engine
+*Goal: signals, levels and reasons, all pure, all tested, all versioned.*
+
+- [ ] Each signal in the Appendix is one pure function: `(facts, baseline, thresholds, clock)`
+      returns either nothing or `{ signalId, values, observedOn }`.
+- [ ] Reason templates turn a result into a sentence with real numbers and dates.
+- [ ] A **rule set** is a versioned document: which signals are on and their thresholds. Stored in
+      the database, defaults shipped in code.
+- [ ] Level logic:
+  - Keep: Likely (one signal), Very likely (two or more).
+  - Protect: Watch (one signal), Concern (two or more, or any one marked serious),
+    Act now (three or more including one marked serious).
+- [ ] A weekly **run**: for a given week, score every active player, store flags with the rule
+      set version, and store nothing that cannot be regenerated.
+- [ ] Unit tests for every signal: fires on its planted player, stays silent on the steady
+      regular, and behaves at the threshold edges.
+- [ ] A **check against the manifest**: the run must flag every planted player correctly and
+      report how many unplanted players it flagged, by signal. That second number is the false
+      alarm estimate and it goes in the phase document.
+- [ ] **Quiet after harm.** A player who was locked, or on Protect at Concern or Act now, at any
+      time in the last 90 days (a rule set value) raises no Keep signal. Someone who stopped
+      betting while in trouble is never listed as a player to win back (Rule 5). The run records
+      how many players this silenced. A test proves it on the planted player.
+- [ ] Signals that are off exist in code and the run records that they were skipped and why:
+      P10 (needs legal review) and P9 (needs session data, which no file in Appendix A carries).
+
+**Done when:** all planted players land on the right list at the right level, the steady regular
+is on neither, every flag carries a readable reason and a rule version, and the suite is green.
+
+---
+
+## Phase 4: The Desk, the two lists, the player page
+*Goal: the daily work, on screen.*
+
+- [ ] Player row, reason line, level marks, the margin, lock tag (`DESIGN.md` 6). Built once,
+      used everywhere.
+- [ ] `/desk` with the ledger line, both trays, Locked this week, Overdue, last week's line.
+- [ ] `/keep` and `/protect` with their filters, sorting and the differences `DESIGN.md` 8 sets
+      out (no offer field and no comparison group on Protect).
+- [ ] `/players/[code]`: the trace with flags in the margin, reasons expandable to their rule,
+      the rhythm chart, the action log. Opening it writes an audit row.
+- [ ] Assign an owner to a row. Mark a Keep player contacted (channel, offer). Record an action
+      on a Protect player (the fixed action list plus a required note).
+- [ ] The week picker moves every one of these screens to an earlier run.
+- [ ] **Locked players are not on the Keep list.** They appear in Locked this week on the Desk
+      and on `/players` with the lock tag. A Keep player with no marketing opt-in stays on the
+      list, marked "No marketing consent", with no contact action.
+- [ ] **What each role sees** (Appendix F), enforced on the server:
+  - Retention lead: Protect rows show the code, the level and the lock tag, with no reason line.
+    For a player locked for a Protect reason, under review, excluded or on a break, the player
+    page is reduced to the head and the lock reason category: no trace, no chart, no reasons.
+    For any other player the trace shows without Protect annotations.
+  - Viewer: rows on the Desk are not links, and the player page is refused.
+
+**Done when:** a user goes Desk to a Protect row to the player page, sees the exact rows that
+raised the flag, records an action, and the Desk reflects it without a reload.
+
+---
+
+## Phase 5: The lock, consent and exclusions
+*Goal: the feature that justifies one system instead of two.*
+
+### 5.1 The lock
+- [ ] `promotable(player, week)` returns yes, or no with a reason from a fixed list: on Protect at
+      Concern or Act now, self-excluded, on a break, under review, no marketing consent, in that
+      week's comparison group (Phase 6).
+- [ ] **Under review** is a recorded act: a protection officer places a player under review with
+      a required note, and ends the review with another. Both are audited. Nothing else creates
+      or ends this lock.
+- [ ] A lock is created by the weekly run and by imports that carry an exclusion or a break.
+- [ ] **Release** is a recorded act by a protection officer with a required note, and only after
+      the player has been clear of Concern-level flags for the set period (default 30 days).
+      Self-exclusion and breaks cannot be released here at all: they end when the operator's own
+      record says they end.
+- [ ] The lock moment in the interface (`DESIGN.md` 4).
+
+### 5.2 Consent and exclusions
+- [ ] Consent ledger from the players file: opted in or not, channel, date, source import.
+- [ ] The players file is a snapshot. History (when consent changed, when an exclusion appeared
+      or ended) is built by comparing each import with the one before, and each change keeps the
+      import it was first seen in.
+- [ ] `/consent` and `/exclusions` screens. Exclusions not applied on the day requested are marked.
+      The file does not say who applied an exclusion, so the screen does not claim to.
+
+### 5.3 Promo lists
+- [ ] `/lists/new`: the builder with the held-back panel that cannot be collapsed. The panel
+      counts every `promotable()` refusal by reason, the comparison group included.
+- [ ] Saved lists, with their filter sentence and counts.
+- [ ] Export: player codes only, stamped with the import date, refused if the import is stale,
+      audited.
+
+### 5.4 The test that tries every door
+- [ ] One integration test enumerates every route and action that can output a set of players
+      for contact (list preview, list export, Keep export, message draft, any future one) and
+      asserts that no locked or unconsented player code appears in any of them. Adding a new
+      door without adding it to this test fails CI.
+
+**Done when:** a planted Protect player cannot be put on a promo list by any path, the held-back
+panel names them and why, a release requires a note and appears in the audit log, and the
+every-door test is green.
+
+---
+
+## Phase 6: Results you can believe
+*Goal: show whether contacting players kept them, without fooling anyone.*
+
+- [ ] Each week, a set share (default 10%) of the Keep players who are promotable goes into the
+      **comparison group**, chosen by a deterministic hash of player code and week. They are
+      visible, greyed, and cannot be contacted through Londa that week: `promotable()` refuses
+      them with the reason `comparison_group`, so the every-door test covers them too.
+- [ ] The words: "comparison group" always means this. "Held back" is used only for players a
+      promo list refused (Phase 5.3). The two are never mixed on screen.
+- [ ] Outcome: did the player place a bet within 14 days.
+- [ ] Results tab on `/keep`. The comparison is **everyone open to contact** (promotable and not
+      in the comparison group, whether or not staff reached them) against the comparison group.
+      Staff choose whom to contact, so "contacted" alone is not a fair group: it is shown as a
+      count inside the first group, never as the headline.
+- [ ] Two views: each week on its own, and a rolling window (default the last 8 weeks pooled),
+      because one week's comparison group at a mid-sized operator is a handful of players. Under
+      a minimum group size either view says "too few to say" instead of a percentage.
+- [ ] Protect results are counts of actions and time to first action only. No comparison group,
+      no "effect" claim (Rule 5).
+- [ ] The Desk's last-week line reads from these.
+
+**Done when:** on the sample set the results tab shows both groups with counts for at least
+eight past weeks and for the pooled window, a small week says "too few to say", no player in a
+comparison group appears in any promo list or export, and no locked player is ever in one.
+
+---
+
+## Phase 7: The evidence pack and the audit log
+*Goal: the document an operator hands to its board.*
+
+- [ ] `/evidence/[month]` as a document sheet: operator name and licence number, period, players
+      flagged by level, time from flag to first action (median and longest), actions by type,
+      exclusions and breaks handled and whether same-day, promotions withheld by the lock, rule
+      set versions in force, imports covering the period, a signature block.
+- [ ] Every figure in the pack is a query over stored records, not a stored number.
+- [ ] Generate, review, **sign** (named protection officer, timestamp). A signed pack is frozen:
+      the HTML and its hash are stored and later data changes do not alter it.
+- [ ] Clean print in black on white with the level marks intact. The sample ribbon prints.
+- [ ] `/audit`: who opened, exported, released, changed or generated what, filterable, exportable
+      (and that export is itself audited).
+
+**Done when:** a month's pack generates from the sample data, prints to four clean pages, can be
+signed, and stays byte-identical after a later import.
+
+---
+
+## Phase 8: Rules screen, message drafts, plain-language filters
+*Goal: the three things that make it pleasant, built last because none of them proves the core.*
+
+### 8.1 Rules
+- [ ] `/rules`: every signal with its definition, threshold, on or off, and this week's count.
+- [ ] Changing a threshold within its permitted range shows a preview: how last week's lists
+      would have differed. Saving creates a new rule set version, audited. The next run uses it.
+
+### 8.2 Message drafts
+- [ ] Templates per Keep reason, in English, with tokens. Staff copy the text into their own
+      sending tool. Londa sends nothing.
+- [ ] Other languages are empty slots marked "Awaiting review by a first-language speaker" until
+      a reviewer is named and has approved the wording.
+- [ ] No template exists for any Protect reason except the safer-gambling message, whose wording
+      is fixed and carries the national helpline (verify the number at build).
+
+### 8.3 Plain-language filters (AI, off by default)
+- [ ] An adapter that turns a question into a filter object from the list builder's own schema.
+      It is given the schema and the question. It is never given a row.
+- [ ] The result is shown as an editable filter sentence before anything runs.
+- [ ] Off unless the environment has a key and the operator admin has switched it on.
+
+**Done when:** a threshold change previews and versions correctly, an English draft copies with
+its tokens filled, an unreviewed language cannot be used, and with AI off the product is whole.
+
+---
+
+## Phase 9: States, small screens, print, the demo gate
+*Goal: a stranger can walk the whole product with nothing broken.*
+
+- [ ] Loading, empty, stale, blocked, error and read-only states on every screen (`DESIGN.md` 9).
+- [ ] 360px and 820px passes, measured by a test that walks every route and fails on sideways
+      scroll, not judged by eye.
+- [ ] Dark theme pass. Print pass on the pack, a player page and a list.
+- [ ] Keyboard pass and an automated accessibility sweep.
+- [ ] The landing page, built from real screens with the ribbon showing.
+- [ ] A written demo script in `docs/DEMO.md`: seven minutes, Desk to pack.
+- [ ] `docs/completed/PART_A_COMPLETE.md` including the false-alarm numbers from Phase 3.
+
+**Done when:** someone who has never seen it follows the demo script unaided on a laptop and a
+phone, in either theme, and reaches the signed pack with no dead end. **This is the Part A gate.**
+
+---
+
+# THE LEGAL GATE
+
+*Nothing in Part B touches real player data until every box here is ticked in writing.*
+
+- [ ] A South African gambling attorney has answered:
+  - [ ] Does a tool that only reads player data need a manufacturer licence or board approval?
+  - [ ] Are the February 2026 exclusion-register amendments in force, and what must operators do?
+  - [ ] What must our data-processing agreement contain under POPIA?
+  - [ ] Do POPIA's automated-decision rules apply to harm flags that a person reviews?
+- [ ] The attorney has reviewed the signals marked "needs legal review" and said which may be
+      switched on.
+- [ ] A data-processing agreement template exists and the first pilot operator has signed it.
+- [ ] `docs/compliance/` holds: the data map, the retention schedule, the breach procedure, and
+      the list of every sub-processor.
+- [ ] The Validation track's `DECISION.md` names a problem worth building Part B for.
+
+---
+
+# PART B - SAFE FOR A REAL OPERATOR (Phases 10 to 16)
+
+*Goal: the same product, behind real accounts and real isolation, proven on one operator's data.*
+
+---
+
+## Phase 10: Accounts, operators, roles
+- [ ] Better Auth: email and password, verification, reset. The demo role switcher is removed
+      from every non-sample environment.
+- [ ] Operators (`orgs`) with profile, province, licence number and licensing board.
+- [ ] Membership with the five roles; invite and activate; one user, several roles.
+- [ ] TOTP 2FA, required for protection officers, operator admins and platform admins.
+- [ ] Route guards and server-action guards per role. Viewers get absent actions, not disabled.
+- [ ] Platform console: create an operator, record the licence check, suspend.
+
+**Done when:** each role signs in to the right view, a retention lead is refused a lock release
+by the server and not just the screen, and a second operator's user sees none of the first's data.
+
+---
+
+## Phase 11: Isolation and scale
+- [ ] Row-Level Security on every operator-scoped table, forced, with the request path running as
+      a role that cannot bypass it. A test connects as that role and proves: no context means no
+      rows, operator A cannot read or write operator B, platform access works only with the
+      audited flag.
+- [ ] Imports and weekly runs move to background jobs (`pg-boss`) with progress on screen.
+- [ ] Load test with a file set ten times the demo size. Record import time and run time. Add the
+      indexes the query plans ask for, not ones guessed in advance.
+- [ ] Rollups and runs resume cleanly after being interrupted.
+
+**Done when:** the isolation test is green as the restricted role, and a ten-times data set
+imports and scores within a time written down in the phase document.
+
+---
+
+## Phase 12: Security and data handling
+- [ ] Hosting in a South African region. Encrypted disks and backups. A restore drill, timed.
+- [ ] Security headers, rate limits on sign-in and import, upload size and type limits.
+- [ ] Secrets out of the repository; integration credentials encrypted at rest.
+- [ ] Retention: raw rows kept for a set period agreed in the DPA, then pruned by a job that
+      reports before it deletes. Signed evidence packs are kept.
+- [ ] **Operator exit:** one action exports an operator's records and deletes their data, with a
+      certificate of what was removed.
+- [ ] A breach register and a drafted notice.
+- [ ] An outside security review before the pilot. Fix what it finds; list what it could not test.
+
+**Done when:** a restore from backup has been done and timed, the exit action has been proven on
+a throwaway operator, and the review's findings are closed or written down as accepted risks.
+
+---
+
+## Phase 13: The pilot
+*Goal: one real operator, real files, real lists, for 60 days.*
+
+- [ ] Onboard the pilot operator. Record the licence. Sign the DPA.
+- [ ] Build their column mapping from a real export. Write down which platform it came from and
+      keep the mapping as a reusable template.
+- [ ] Confirm with them, on a sample of their own file, that no personal contact detail is present.
+- [ ] First run on real data. Sit with their protection officer and go through the Protect list
+      row by row: which flags are right, which are noise. Record every verdict.
+- [ ] Tune thresholds from those verdicts. Version the rule set. Repeat for three weeks.
+- [ ] Agree what "kept" means for them and run the comparison group for at least six weeks.
+- [ ] Produce the first two monthly packs. Ask what their board would want that is missing.
+- [ ] Write `docs/completed/PILOT_REPORT.md`: flag accuracy as judged by their officer, retention
+      result with counts, hours it saved, what they would pay.
+
+**Done when:** the pilot operator has used the lists for 60 days, the report exists with real
+numbers, and they have said yes or no to paying.
+
+---
+
+## Phase 14: Scheduled imports and the weekly rhythm
+- [ ] A drop location per operator (SFTP or an object-store bucket) that is polled; new files
+      import with the saved mapping.
+- [ ] The weekly run starts automatically after the import lands.
+- [ ] A Monday email to each role: counts and a link, never a player code in the email body.
+- [ ] An alert to the operator admin when an expected file has not arrived.
+
+**Done when:** a file dropped on Sunday night produces Monday's lists and email with no one
+touching anything, and a missing file produces the alert instead.
+
+---
+
+## Phase 15: Plans and billing
+- [ ] Plans in a table the platform admin edits. Price comes from the Validation track and the
+      pilot, not from a guess in this document.
+- [ ] Billing by invoice and EFT first. Card billing only when there are enough operators to
+      justify it.
+- [ ] A trial that ends in read-only, never in deletion.
+
+**Done when:** a second operator can be onboarded, invoiced and paid without any code change.
+
+---
+
+## Phase 16: Launch readiness
+- [ ] Monitoring, uptime checks, error reporting with player codes scrubbed.
+- [ ] A runbook: deploy, roll back, restore, rotate secrets, handle a breach.
+- [ ] Support path and response times written down and shown in the product.
+- [ ] The landing page updated with what is now true (a real result, with the operator's
+      permission, or none).
+- [ ] The name decided: meaning checked with a first-language speaker, trademark and domain clear.
+
+**Done when:** three operators are live, paying, and using it weekly.
+
+---
+
+# PART C - ONLY WHEN A PAYING OPERATOR ASKS
+
+- [ ] **Live platform integration** in place of files, one platform at a time.
+- [ ] **Sending messages** through the operator's own WhatsApp or SMS account, under their
+      consent records, with the lock in the send path.
+- [ ] **A free-to-play prediction game** inside the retention side, after legal confirmation.
+- [ ] **Cross-operator benchmarks**, anonymised, only with every operator's agreement.
+- [ ] **National excluded-persons register** checks, if and when operators are given a way to
+      query it.
+- [ ] **Other African markets**, each with its own rule defaults and legal review.
+- [ ] **A learned model** beside the rules, only once there is enough reviewed real data, only as
+      a second opinion a person can see, and never replacing the reasons.
+
+---
+
+# APPENDIX
+
+## A. File formats (what the operator exports)
+
+All times ISO 8601 with offset. All money in ZAR cents as integers. `player_code` is the
+operator's own stable code for the player and is the only identifier we receive.
+
+**players.csv**
+`player_code, registered_at, status (active|closed|suspended), marketing_opt_in (true|false),
+opt_in_channel (sms|whatsapp|email|app|none), opt_in_at, self_excluded (true|false),
+exclusion_requested_at, exclusion_applied_at, exclusion_ends_at, break_until,
+deposit_limit_daily_cents, deposit_limit_monthly_cents`
+
+**deposits.csv**
+`deposit_id, player_code, at, amount_cents,
+method (card|instant_eft|voucher|bank_transfer|wallet|branch_cash|other),
+status (success|failed|declined)`
+
+**withdrawals.csv**
+`withdrawal_id, player_code, requested_at, amount_cents,
+status (paid|cancelled_by_player|rejected|pending), completed_at`
+
+**bets.csv**
+`bet_id, player_code, placed_at, product (sports|lucky_numbers|other), market_group,
+stake_cents, payout_cents, settled_at, funded_by_bonus (true|false)`
+(`market_group` is a league or a draw name, for example "PSL" or "UK 49s Teatime".)
+
+**bonuses.csv**
+`bonus_id, player_code, granted_at, kind, amount_cents, wagering_met_at`
+
+**limits.csv** (optional)
+`player_code, at, kind (deposit_daily|deposit_monthly|stake|session), old_value, new_value`
+
+The importer refuses any file with a column that looks like a name, an ID number, a phone number
+or an email address.
+
+What the files do not carry, and what follows from it:
+
+- **No balance.** It is estimated (Phase 2). K4 and P3 rest on the estimate and say so.
+- **No sessions.** P9 stays off until an operator can export them.
+- **No fixture list.** The market calendar is inferred from the bets themselves (Phase 2).
+- **No history in players.csv.** It is a snapshot, so changes are found by comparing imports.
+- **No staff names.** Who applied an exclusion at the operator is not known to Londa.
+
+## B. Signals (rule set v1 defaults)
+
+These thresholds are starting points reasoned from first principles. They are not industry
+standards and have not been tested on real data. Phase 13 exists to correct them.
+
+**Keep signals**
+
+| Id | Name | Fires when |
+|----|------|------------|
+| K1 | Rhythm break | Days since last bet is more than twice the player's usual gap, and at least 5 |
+| K2 | Deposits shrinking | Average deposit over 14 days is under half the prior 6-week average |
+| K3 | Failed deposits | 2 or more failed deposits in 7 days with no success since |
+| K4 | Win and gone | Withdrew at least 90% of estimated balance after a win, no bet for 3 or more days |
+| K5 | Bonus and gone | Bonus wagering met, no deposit within 7 days |
+| K6 | Missed the usual | No bet on the player's usual league round or draw, twice running (market calendar) |
+| K7 | New and stalled | Registered within 30 days, one deposit, no second within 10 days |
+
+No Keep signal fires for a player who was locked, or on Protect at Concern or Act now, in the
+last 90 days (quiet after harm, Phase 3). Like every figure here, the 90 days is a starting
+point for Phase 13 to correct.
+
+**Protect signals** (those marked serious raise the level on their own)
+
+| Id | Name | Fires when | Serious |
+|----|------|------------|---------|
+| P1 | Deposits climbing | Weekly deposit total up 50% or more, three weeks running | yes |
+| P2 | Deposit burst | 5 or more deposits in a day, and at least 3 times the player's daily norm | |
+| P3 | Depositing after losses | Deposit within 30 minutes of estimated balance reaching near zero, 3 or more times in 7 days | yes |
+| P4 | Withdrawal reversed | 2 or more withdrawals cancelled by the player in 14 days | yes |
+| P5 | Night play | 40% or more of bets between 00:00 and 05:00 over 14 days, with at least 20 bets | |
+| P6 | Method switch after decline | Declined card or EFT followed by a voucher deposit within an hour, twice in 14 days | |
+| P7 | Stakes climbing | Median stake at least double the prior 6-week median over 14 days | |
+| P8 | Limit raised | Deposit limit raised or removed twice in 30 days | |
+| P9 | Long sessions | Sessions over 4 hours, 3 or more times in 7 days | **off: needs session data** |
+| P10 | Payday concentration | Most of the month's deposits in the 3 days after payday, balance emptied within 48 hours | **off: needs legal review** |
+
+P10 is off because inferring pay or grant dates from deposits may amount to inferring something
+sensitive about a person. It stays off until the attorney says otherwise.
+
+P9 is off because no file in Appendix A carries sessions. It is switched on per operator only
+when that operator can export them.
+
+P8 needs the optional `limits.csv`. Without it the signal is skipped and the run says so.
+
+## C. Lock reasons
+
+`protect_concern` · `protect_act_now` · `self_excluded` · `on_break` · `under_review` ·
+`no_marketing_consent` · `comparison_group`.
+
+- `protect_concern` and `protect_act_now` are created by the weekly run and can be released by a
+  protection officer after the clear period, with a note.
+- `self_excluded` and `on_break` come from the players file and end only when the operator's own
+  record ends them.
+- `under_review` is placed and ended by a protection officer, each time with a note.
+- `no_marketing_consent` and `comparison_group` are not locks in the interface (no lock tag), but
+  they are refused by the same function and counted in the held-back panel. `comparison_group`
+  lasts one week.
+
+## D. Recorded actions (Protect)
+
+`checked_in_by_phone` · `sent_safer_gambling_message` · `limit_offered` · `limit_set` ·
+`break_applied` · `referred_to_helpline` · `reviewed_no_action_needed`. Each requires a note.
+
+## E. Core tables
+
+`orgs` · `org_members` · `imports` · `import_rejects` · `players` · `deposits` · `withdrawals` ·
+`bets` · `bonuses` · `limit_changes` · `player_days` (rollups) · `player_baselines` ·
+`market_days` (the inferred calendar) · `rule_sets` ·
+`runs` · `flags` · `locks` · `lock_releases` · `consents` · `exclusions` · `assignments` ·
+`contacts` (Keep) · `actions` (Protect) · `holdouts` · `promo_lists` · `list_exports` ·
+`evidence_packs` · `audit_log`. Every one carries `org_id` except platform-level tables.
+
+## F. Who can do what
+
+| | Retention lead | Protection officer | Operator admin | Viewer |
+|---|---|---|---|---|
+| See the Desk | yes | yes | yes | yes |
+| Work the Keep list | yes | read | yes | no |
+| Work the Protect list | read (code, level and lock only) | yes | yes | no |
+| Open a player page | yes (audited, reduced if locked) | yes (audited) | yes (audited) | no |
+| Place or end a review | no | yes | no | no |
+| Read consent | yes | yes | yes | no |
+| Read exclusions | no | yes | yes | no |
+| Team and settings | no | no | yes | no |
+| Build and export promo lists | yes | no | yes | no |
+| Release a lock | no | yes | no | no |
+| Change rules | no | yes | yes | no |
+| Sign an evidence pack | no | yes | no | no |
+| Import files | no | no | yes | no |
+| Read evidence packs and audit | no | yes | yes | yes |
+
+A retention lead sees that a player is locked and the lock reason category, not the detailed harm
+signals. They need to know not to contact the player. They do not need to know why in detail.
+The trace would give the detail away, so for a locked player their player page is reduced to the
+head and the lock category (Phase 4). A viewer sees player codes and reasons on the Desk but the
+rows do not open. Someone holding two roles gets the wider view of the two.
+
+## G. What we know about the field (December 2026)
+
+- Global retention platforms and global player-protection vendors both exist, and at least two
+  are active in South Africa. Londa's claim is fit and price for mid-sized operators, not a new
+  category. Ask every operator what they use.
+- Online casino-style games remain legally contested in South Africa. Londa reads whatever
+  products are in the operator's file for protection purposes, and builds retention features
+  around sports and lucky numbers only.
+- A 20% national tax on online betting revenue has been proposed. If it passes, operator budgets
+  tighten. Price with that in mind.
+
+*Last updated: 2026-12-03 · v0.2 · Londa (working name)*
