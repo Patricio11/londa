@@ -429,3 +429,56 @@ export const flags = pgTable(
   },
   (t) => [unique("flags_run_player_signal").on(t.runId, t.playerCode, t.signalId), index("flags_player_idx").on(t.orgId, t.playerCode)],
 );
+
+// ---------------------------------------------------------------------------------------------
+// The daily work (Phase 4): who owns a row, who was contacted, what was done.
+// ---------------------------------------------------------------------------------------------
+
+/** The member of staff who owns a player on a list for a week. */
+export const assignments = pgTable(
+  "assignments",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekId: text("week_id").notNull(),
+    list: text("list").notNull(),
+    playerCode: text("player_code").notNull(),
+    ownerMemberId: uuid("owner_member_id").notNull().references(() => orgMembers.id),
+    assignedByMemberId: uuid("assigned_by_member_id").notNull().references(() => orgMembers.id),
+    assignedAt: at("assigned_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.weekId, t.list, t.playerCode] })],
+);
+
+/** A Keep player was contacted. Entries are never edited, only followed by another. */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekId: text("week_id").notNull(),
+    playerCode: text("player_code").notNull(),
+    channel: text("channel").notNull(),
+    offer: text("offer").notNull(),
+    byMemberId: uuid("by_member_id").notNull().references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("contacts_week_idx").on(t.orgId, t.weekId, t.playerCode), index("contacts_player_idx").on(t.orgId, t.playerCode)],
+);
+
+/** What staff did about a Protect player (Appendix D). The note is required. Entries are never edited. */
+export const actions = pgTable(
+  "actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekId: text("week_id").notNull(),
+    playerCode: text("player_code").notNull(),
+    action: text("action").notNull(),
+    note: text("note").notNull(),
+    byMemberId: uuid("by_member_id").notNull().references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("actions_week_idx").on(t.orgId, t.weekId, t.playerCode), index("actions_player_idx").on(t.orgId, t.playerCode)],
+);

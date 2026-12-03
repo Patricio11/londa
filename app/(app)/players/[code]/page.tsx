@@ -1,0 +1,381 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { getBalanceBefore, getDepositDays, getPlayerHead, getPlayerLog, getPlayerScore, getTraceEvents, type PlayerScore } from "@/db/queries/player";
+import { getRun } from "@/db/queries/work";
+import { RhythmChart } from "@/components/players/RhythmChart";
+import { Trace } from "@/components/players/Trace";
+import { LinkButton } from "@/components/ui/Button";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { LockTag } from "@/components/ui/LockTag";
+import { Segmented } from "@/components/ui/Segmented";
+import { BlockedState } from "@/components/ui/State";
+import { MarkContactedButton, RecordActionButton } from "@/components/work/RowActions";
+import { logAccess } from "@/lib/audit/logAccess";
+import { getClock } from "@/lib/clock";
+import { cx } from "@/lib/cx";
+import { isSerious, reasonFor, thresholdFor } from "@/lib/engine/reasons";
+import { SIGNAL_NAME } from "@/lib/engine/rules";
+import type { SignalId, SignalResult } from "@/lib/engine/types";
+import { formatDateTime, formatDay, formatDayShort, formatDaysAgo, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
+import { LOCK_REASON_LABEL, promotable, type LockReason } from "@/lib/guard/promotable";
+import { can } from "@/lib/guard/roles";
+import { newestRunnableWeek } from "@/lib/run/run";
+import { getSession } from "@/lib/session";
+import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
+import { buildTrace, weeklyTotals } from "@/lib/work/trace";
+import { dayFromIso, isoOfDay, localDayOf, parseWeekId, resolveWeek, startOfLocalDay, weekAt } from "@/lib/week";
+
+const RANGES = [30, 90, 180] as const;
+const CHART_WEEKS = 12;
+const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
+const CHANNEL_LABEL: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "email", app: "the app" };
+const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
+const PANEL_HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
+
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  return { title: decodeURIComponent((await params).code) };
+}
+
+const NO_SCORE: PlayerScore = { keepLevel: "none", protectLevel: "none", flags: [], rules: null };
+
+export default async function PlayerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ week?: string; range?: string }>;
+}) {
+  const session = await getSession();
+  if (!session) return null;
+  const roles = session.member.roles;
+  const code = decodeURIComponent((await params).code);
+
+  // A viewer never opens a player record (Appendix F). The server refuses, whatever the address says.
+  if (!can(roles, "player.open")) {
+    return (
+      <BlockedState title="Player records are not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
+        {session.member.displayName} is signed in to this demo in a role that does not open player records. Nothing about this
+        player was loaded, and nothing was written to the audit log.
+      </BlockedState>
+    );
+  }
+
+  const now = getClock().now();
+  const orgId = session.org.id;
+  const asked = await searchParams;
+  const week = resolveWeek(asked.week, now);
+  const range = RANGES.find((r) => String(r) === asked.range) ?? 30;
+
+  const head = await getPlayerHead(orgId, code, now);
+  if (!head) {
+    return (
+      <BlockedState title="No player has this code" action={<LinkButton href="/players">Go to Players</LinkButton>}>
+        The players file holds no code <span className="font-mono font-medium text-ink">{code}</span>. Check the code, or search
+        for part of it on the Players screen.
+      </BlockedState>
+    );
+  }
+
+  const [run, newestWeek] = await Promise.all([getRun(orgId, week.id), newestRunnableWeek(orgId)]);
+  const score = run ? await getPlayerScore(orgId, run, code) : NO_SCORE;
+
+  // The lock, by the same reasons every list goes by.
+  const standing = promotable({
+    protectLevel: score.protectLevel as "none" | "watch" | "concern" | "act_now",
+    selfExcluded: head.selfExcluded,
+    onBreak: head.breakUntil !== null,
+    underReview: false,
+    marketingOptIn: head.marketingOptIn,
+    inComparisonGroup: false,
+  });
+  const refused: readonly LockReason[] = standing.ok ? [] : standing.reasons;
+  const locks = refused.filter((r) => r !== "no_marketing_consent" && r !== "comparison_group");
+  const locked = locks.length > 0;
+  const lockDetail = (reason: LockReason): string => {
+    if (reason === "self_excluded" && head.exclusionAppliedAt) return `${LOCK_REASON_LABEL[reason]} since ${formatDayWithYear(localDayOf(head.exclusionAppliedAt))}`;
+    if (reason === "on_break" && head.breakUntil) return `${LOCK_REASON_LABEL[reason]} until ${formatDayWithYear(localDayOf(head.breakUntil))}`;
+    return LOCK_REASON_LABEL[reason];
+  };
+
+  // A retention lead does not read a locked player's record: the head and the kind of lock, no more.
+  const reduced = locked && !can(roles, "player.open_locked_in_full");
+  const seeKeepReasons = can(roles, "keep.read");
+  const seeProtectReasons = can(roles, "protect.reasons");
+
+  // Rule 13: opening a player page is audited. The render that follows a saved action is the same visit, so it is not written twice.
+  if (!(await headers()).has("next-action")) {
+    await logAccess({ orgId, actor: session.member, action: "player.opened", subject: { type: "player", id: code }, meta: { weekId: week.id, reduced } });
+  }
+
+  const today = localDayOf(now);
+  const label = weekLabel(week);
+  const weekQuery = asked.week && parseWeekId(asked.week)?.id === week.id ? `week=${week.id}` : "";
+  const hrefFor = (days: number) => {
+    const parts = [weekQuery, days === 30 ? "" : `range=${days}`].filter(Boolean).join("&");
+    return `/players/${encodeURIComponent(code)}${parts ? `?${parts}` : ""}`;
+  };
+  const lastActive = head.lastActiveDay ? dayFromIso(head.lastActiveDay) : null;
+
+  const headPanel = (
+    <section className={cx(PANEL, "flex flex-col gap-3 px-5 py-4")} aria-label="Player" data-testid="player-head">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="font-mono text-[22px] leading-tight font-medium" data-testid="player-code">{head.playerCode}</h2>
+        {locked ? <LockTag reason={locks.map(lockDetail).join(". ")} side="bottom" /> : null}
+        {head.status !== "active" ? <span className="text-[13px] font-medium">Account {head.status}</span> : null}
+      </div>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-x-6 gap-y-3 text-[13px]">
+        <div>
+          <dt className="text-ink-3">Registered</dt>
+          <dd className="font-mono">{formatDayWithYear(localDayOf(head.registeredAt))}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-3">Last active</dt>
+          <dd>{lastActive === null ? "Nothing in the files" : `${formatDay(lastActive)}, ${formatDaysAgo(today - lastActive)}`}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-3">Products</dt>
+          <dd>{head.products.length > 0 ? head.products.map((p) => PRODUCT_LABEL[p] ?? p).join(", ") : "None in the files"}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-3">Marketing consent</dt>
+          <dd data-testid="consent-state" className={head.marketingOptIn ? "" : "font-medium"}>
+            {head.marketingOptIn
+              ? `Opted in${CHANNEL_LABEL[head.optInChannel] ? ` by ${CHANNEL_LABEL[head.optInChannel]}` : ""}${head.optInAt ? `, ${formatDayWithYear(localDayOf(head.optInAt))}` : ""}`
+              : "No marketing consent on record"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-ink-3">{label.week}</dt>
+          <dd data-testid="player-levels">
+            {score.protectLevel !== "none" ? `Protect: ${PROTECT_LEVEL_LABEL[score.protectLevel as keyof typeof PROTECT_LEVEL_LABEL]}` : null}
+            {score.protectLevel !== "none" && score.keepLevel !== "none" && seeKeepReasons ? ". " : null}
+            {score.keepLevel !== "none" && seeKeepReasons ? `Keep: ${KEEP_LEVEL_LABEL[score.keepLevel as keyof typeof KEEP_LEVEL_LABEL]}` : null}
+            {score.protectLevel === "none" && (score.keepLevel === "none" || !seeKeepReasons) ? (run ? "On neither list" : "No lists for this week") : null}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+
+  const foot = (
+    <p className="border-t border-rule pt-4 text-[13px] text-ink-3" data-testid="audit-foot">
+      Opening this page was written to the audit log: {session.member.displayName}, {formatDateTime(now)}.
+    </p>
+  );
+
+  if (reduced) {
+    return (
+      <>
+        {headPanel}
+        <section className={cx(PANEL, "flex flex-col gap-2 px-5 py-4")} data-testid="player-reduced">
+          <h2 className="text-[15px] font-semibold">This player is locked</h2>
+          <ul className="flex flex-col gap-1">
+            {locks.map((r) => (
+              <li key={r} className="font-medium">{LOCK_REASON_LABEL[r]}</li>
+            ))}
+          </ul>
+          <p className="max-w-[640px] text-ink-2">
+            The rest of this record is for the protection officer. A locked player is held back from every list and export, so
+            there is nothing here for retention to act on. The activity, the reasons and the action log are not shown.
+          </p>
+        </section>
+        {foot}
+      </>
+    );
+  }
+
+  // The trace ends where the week's knowledge ends: the Sunday before an earlier week, today for this one.
+  const asOf = week.monday - 1;
+  const toDay = week.id === weekAt(now).id ? today : asOf;
+  const fromDay = toDay - range + 1;
+  const chartFrom = asOf - CHART_WEEKS * 7 + 1;
+  const [events, opening, deposits, log] = await Promise.all([
+    getTraceEvents(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
+    getBalanceBefore(orgId, code, isoOfDay(fromDay)),
+    getDepositDays(orgId, code, isoOfDay(Math.min(chartFrom, asOf - 14 - 41)), isoOfDay(asOf), isoOfDay(asOf)),
+    getPlayerLog(orgId, code, { actions: seeProtectReasons, contacts: seeKeepReasons }),
+  ]);
+
+  const shownFlags = score.flags.filter((f) => !f.silenced && (f.list === "keep" ? seeKeepReasons : seeProtectReasons));
+  const silenced = seeProtectReasons ? score.flags.filter((f) => f.silenced) : [];
+  const trace = buildTrace({ events, openingCents: opening, flags: shownFlags, rules: score.rules, asOf, fromDay, toDay });
+
+  const depositDays = deposits.days.map((d) => ({ day: dayFromIso(d.day), cents: d.cents }));
+  const weeks = weeklyTotals(depositDays, asOf, CHART_WEEKS);
+  let band: { lowCents: number; highCents: number } | null = null;
+  if (deposits.window) {
+    const usual = weeklyTotals(depositDays, dayFromIso(deposits.window.to), 6).map((w) => w.cents);
+    band = { lowCents: Math.min(...usual), highCents: Math.max(...usual) };
+  }
+
+  const current = newestWeek?.id === week.id;
+  const contactedThisWeek = log.some((e) => e.kind === "contact" && e.weekId === week.id);
+  const onKeep = score.keepLevel !== "none";
+  const onProtect = score.protectLevel !== "none";
+  const mayRecord = current && onProtect && can(roles, "protect.work");
+  const mayContact = current && onKeep && standing.ok && !contactedThisWeek && can(roles, "keep.work");
+
+  return (
+    <>
+      {headPanel}
+
+      {!current && run ? (
+        <p className="text-[13px] text-ink-3">
+          This is the record as {label.week} saw it, from the data up to {formatDayWithYear(asOf)}. Work is recorded on the newest week.
+        </p>
+      ) : null}
+
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-6 @[900px]:grid-cols-[minmax(0,1fr)_340px] @[900px]:grid-rows-[auto_1fr]">
+          <section className={cx(PANEL, "@[900px]:col-start-2")} aria-label="Reasons" data-testid="player-reasons">
+            <div className={cx(PANEL_HEAD, "flex flex-wrap items-center justify-between gap-3")}>
+              <div>
+                <h2 className="text-[15px] font-semibold">Reasons for {label.week}</h2>
+                <p className="text-[13px] text-ink-2">Why this player is on a list. Open one to see its rule.</p>
+              </div>
+              {mayRecord ? <RecordActionButton weekId={week.id} code={code} variant="primary" /> : null}
+              {mayContact ? <MarkContactedButton weekId={week.id} code={code} /> : null}
+            </div>
+            {shownFlags.length === 0 ? (
+              <p className="px-5 py-4 text-ink-2">
+                {!run
+                  ? `There are no lists for ${label.week}.`
+                  : onProtect && !seeProtectReasons
+                    ? "This player is on the Protect list. The reasons are for the protection officer."
+                    : `No rule raised this player for ${label.week}.`}
+              </p>
+            ) : (
+              <ul className="flex flex-col">
+                {shownFlags.map((f) => (
+                  <li key={f.signalId} className="flex gap-3 border-b border-rule px-5 pt-3 pb-1 last:border-b-0" data-testid="reason" data-signal={f.signalId}>
+                    <span aria-hidden="true" className={cx("mt-1 h-3 w-[3px] shrink-0 rounded-full", f.list === "keep" ? "bg-ochre" : "bg-clay")} />
+                    <div className="min-w-0 flex-1">
+                      <p className="leading-[1.45]">{reasonFor({ signalId: f.signalId, values: f.values, observedOn: dayFromIso(f.observedOn) } as SignalResult)}</p>
+                      <Disclosure summary={`Rule ${f.signalId}`} testId="reason-rule">
+                        <dl className="flex flex-col gap-1.5">
+                          <div>
+                            <dt className="sr-only">Rule</dt>
+                            <dd className="font-medium text-ink">
+                              <span className="font-mono">{f.signalId}</span> {SIGNAL_NAME[f.signalId as SignalId] ?? ""}, rule set version{" "}
+                              <span className="font-mono">{run?.ruleSetVersion}</span>
+                              {score.rules && isSerious(f.signalId, score.rules) ? ". Marked serious: one alone means Concern." : "."}
+                            </dd>
+                          </div>
+                          {score.rules ? (
+                            <div>
+                              <dt className="text-ink-3">Threshold</dt>
+                              <dd>{thresholdFor(f.signalId, score.rules)}</dd>
+                            </div>
+                          ) : null}
+                          <div>
+                            <dt className="text-ink-3">Seen on</dt>
+                            <dd>{formatDayWithYear(dayFromIso(f.observedOn))}</dd>
+                          </div>
+                        </dl>
+                      </Disclosure>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {onProtect && !seeProtectReasons && shownFlags.length > 0 ? (
+              <p className="border-t border-rule px-5 py-3 text-[13px] text-ink-2">
+                This player is also on the Protect list. Those reasons are for the protection officer.
+              </p>
+            ) : null}
+            {silenced.length > 0 ? (
+              <p className="border-t border-rule px-5 py-3 text-[13px] text-ink-2" data-testid="silenced-note">
+                {silenced.length === 1 ? "One Keep rule" : `${silenced.length} Keep rules`} also fired ({silenced.map((f) => SIGNAL_NAME[f.signalId as SignalId] ?? f.signalId).join(", ")})
+                and {silenced.length === 1 ? "was" : "were"} held back: this player was locked or at Concern within the last {score.rules?.quietAfterHarmDays ?? 90} days.
+              </p>
+            ) : null}
+            {onKeep && seeKeepReasons && !head.marketingOptIn ? (
+              <p className="border-t border-rule px-5 py-3 text-[13px] font-medium">No marketing consent on record, so no contact is recorded through Londa.</p>
+            ) : null}
+          </section>
+
+          <section className={cx(PANEL, "@[900px]:col-start-1 @[900px]:row-span-2 @[900px]:row-start-1")} aria-label="Trace">
+            <div className={cx(PANEL_HEAD, "flex flex-wrap items-center justify-between gap-3")}>
+              <div>
+                <h2 className="text-[15px] font-semibold">Trace</h2>
+                <p className="text-[13px] text-ink-2">
+                  Everything in the files from {formatDay(fromDay)} to {formatDayWithYear(toDay)}, newest first. The balance is an estimate.
+                </p>
+              </div>
+              <Segmented label="Days shown" testId="trace-range" segments={RANGES.map((r) => ({ label: `${r} days`, href: hrefFor(r), current: r === range }))} />
+            </div>
+            {trace.unseen.length > 0 && trace.rows.length > 0 ? (
+              <p className="border-b border-rule px-5 py-2.5 text-[13px] text-ink-2" data-testid="trace-unseen">
+                {trace.unseen.map((m) => SIGNAL_NAME[m.signalId as SignalId] ?? m.signalId).join(", ")}: no row in these {range} days sits behind{" "}
+                {trace.unseen.length === 1 ? "this flag" : "these flags"}.{range < 180 ? " A longer range may show it." : ""}
+              </p>
+            ) : null}
+            {trace.rows.length === 0 ? (
+              <p className="px-5 py-4 text-ink-2" data-testid="trace-empty">
+                The files hold nothing for this player in these {range} days.{range < 180 ? " Try a longer range." : ""}
+              </p>
+            ) : (
+              <Trace rows={trace.rows} />
+            )}
+          </section>
+
+          <div className="flex flex-col gap-6 @[900px]:col-start-2">
+            <section className={PANEL} aria-label="Action log" data-testid="action-log">
+              <div className={PANEL_HEAD}>
+                <h2 className="text-[15px] font-semibold">Action log</h2>
+                <p className="text-[13px] text-ink-2">What staff did, newest first. An entry is never edited, only followed by another.</p>
+              </div>
+              {log.length === 0 ? (
+                <p className="px-5 py-4 text-ink-2">Nothing has been recorded about this player yet.</p>
+              ) : (
+                <ol className="flex flex-col">
+                  {log.map((e, i) => (
+                    <li key={`${e.at.getTime()}-${i}`} className="flex flex-col gap-0.5 border-b border-rule px-5 py-3 last:border-b-0" data-testid="log-entry">
+                      <p className="font-medium">
+                        {e.kind === "action"
+                          ? (PROTECT_ACTION_LABEL[e.what as ProtectAction] ?? e.what)
+                          : `Contacted by ${CONTACT_CHANNEL_LABEL[e.what as ContactChannel] ?? e.what}`}
+                      </p>
+                      {e.note ? <p className="text-ink-2">{e.kind === "contact" ? `Offer: ${e.note}` : e.note}</p> : null}
+                      <p className="text-[12px] text-ink-3">
+                        {e.by}, {formatDateTime(e.at)}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+
+            <section className={PANEL} aria-label="Deposits per week">
+              <div className={PANEL_HEAD}>
+                <h2 className="text-[15px] font-semibold">Deposits per week</h2>
+                <p className="text-[13px] text-ink-2">
+                  The {CHART_WEEKS} weeks to {formatDayWithYear(asOf)}.
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 px-5 py-4">
+                <RhythmChart
+                  weeks={weeks.map((w) => ({ label: formatDayShort(w.monday), amount: formatRands(w.cents), cents: w.cents }))}
+                  band={band}
+                />
+                <p className="text-[13px] text-ink-2" data-testid="rhythm-usual">
+                  {band && deposits.window
+                    ? `The band is this player's own usual range: ${formatRands(band.lowCents)} to ${formatRands(band.highCents)} a week, over the six weeks to ${formatDay(dayFromIso(deposits.window.to))}.`
+                    : "There is no usual range yet: the six weeks before hold nothing to measure."}
+                </p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-[13px] text-ink-3">
+        <Link href="/players" className="font-medium text-blue hover:text-blue-press">
+          Every player
+        </Link>
+      </p>
+      {foot}
+    </>
+  );
+}

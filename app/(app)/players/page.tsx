@@ -160,7 +160,9 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                 return (
                   <tr key={r.playerCode} data-code={r.playerCode} data-locked={reason ? "true" : "false"}>
                     <td data-lead>
-                      <span className="font-mono font-medium">{r.playerCode}</span>
+                      <Link href={`/players/${encodeURIComponent(r.playerCode)}`} prefetch={false} className="font-mono font-medium hover:text-blue" data-testid="player-link">
+                        {r.playerCode}
+                      </Link>
                       {r.status !== "active" ? <span className="ml-2 text-[12px] text-ink-3">Account {r.status}</span> : null}
                     </td>
                     <td data-label="Registered" className="font-mono text-[13px]">{formatDayWithYear(localDayOf(r.registeredAt))}</td>
@@ -187,8 +189,8 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
       {list.total > 0 ? <Pager page={page} pageSize={PAGE_SIZE} total={list.total} noun="players" nounOne="player" hrefFor={(n) => href({ page: n })} /> : null}
 
       <p className="max-w-[720px] text-[13px] text-ink-3">
-        A lock shown here comes from the players file: a self-exclusion or a cooling-off break. Locks raised by the Protect
-        list are added in Phase 3 of the roadmap, and the player page with the full trace in Phase 4.
+        A lock shown here comes from the players file: a self-exclusion or a cooling-off break. A lock raised by the Protect
+        list shows on the Desk, on the Protect list and on the player&apos;s own page.
         {counts.unknownCodes > 0
           ? ` ${formatCount(counts.unknownCodes)} ${counts.unknownCodes === 1 ? "code appears" : "codes appear"} in the activity files but not in the players file, and ${counts.unknownCodes === 1 ? "is" : "are"} not listed.`
           : ""}

@@ -247,23 +247,23 @@ is on neither, every flag carries a readable reason and a rule version, and the 
 
 ---
 
-## Phase 4: The Desk, the two lists, the player page
+## Phase 4: The Desk, the two lists, the player page (shipped 2026-12-03)
 *Goal: the daily work, on screen.*
 
-- [ ] Player row, reason line, level marks, the margin, lock tag (`DESIGN.md` 6). Built once,
+- [x] Player row, reason line, level marks, the margin, lock tag (`DESIGN.md` 6). Built once,
       used everywhere.
-- [ ] `/desk` with the ledger line, both trays, Locked this week, Overdue, last week's line.
-- [ ] `/keep` and `/protect` with their filters, sorting and the differences `DESIGN.md` 8 sets
+- [x] `/desk` with the ledger line, both trays, Locked this week, Overdue, last week's line.
+- [x] `/keep` and `/protect` with their filters, sorting and the differences `DESIGN.md` 8 sets
       out (no offer field and no comparison group on Protect).
-- [ ] `/players/[code]`: the trace with flags in the margin, reasons expandable to their rule,
+- [x] `/players/[code]`: the trace with flags in the margin, reasons expandable to their rule,
       the rhythm chart, the action log. Opening it writes an audit row.
-- [ ] Assign an owner to a row. Mark a Keep player contacted (channel, offer). Record an action
+- [x] Assign an owner to a row. Mark a Keep player contacted (channel, offer). Record an action
       on a Protect player (the fixed action list plus a required note).
-- [ ] The week picker moves every one of these screens to an earlier run.
-- [ ] **Locked players are not on the Keep list.** They appear in Locked this week on the Desk
+- [x] The week picker moves every one of these screens to an earlier run.
+- [x] **Locked players are not on the Keep list.** They appear in Locked this week on the Desk
       and on `/players` with the lock tag. A Keep player with no marketing opt-in stays on the
       list, marked "No marketing consent", with no contact action.
-- [ ] **What each role sees** (Appendix F), enforced on the server:
+- [x] **What each role sees** (Appendix F), enforced on the server:
   - Retention lead: Protect rows show the code, the level and the lock tag, with no reason line.
     For a player locked for a Protect reason, under review, excluded or on a break, the player
     page is reduced to the head and the lock reason category: no trace, no chart, no reasons.

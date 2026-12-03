@@ -2,6 +2,7 @@
 // always specific, never a judgement (DESIGN.md). K4 and P3 rest on the balance estimate and
 // say so.
 
+import type { RuleSet } from "@/lib/engine/rules";
 import type { SignalResult } from "@/lib/engine/types";
 import { formatCount, formatDay, formatRands } from "@/lib/format";
 
@@ -60,4 +61,49 @@ export function reasonFor(result: SignalResult): string {
     case "P10":
       return "This signal is switched off.";
   }
+}
+
+/** The threshold a signal crossed, in words, from the rule set the run used. Shown when a reason is expanded. */
+export function thresholdFor(signalId: string, rules: RuleSet): string {
+  const pct = (share: number) => `${Math.round(share * 100)}%`;
+  switch (signalId) {
+    case "K1":
+      return `Days since the last bet are more than ${rules.K1.gapMultiple} times the usual gap, and at least ${rules.K1.minDays}. The player needs ${rules.K1.minBetDays} betting days in the six weeks before${rules.K1.beyondLongestGap ? ", and the silence must be longer than any gap in those weeks" : ""}.`;
+    case "K2":
+      return `The average deposit over ${days(rules.K2.days)} is under ${pct(rules.K2.ratio)} of the average of the six weeks before, with at least ${rules.K2.minRecentDeposits} deposits now and ${rules.K2.minBaselineDeposits} before.`;
+    case "K3":
+      return `${rules.K3.minFailed} or more failed deposits in ${days(rules.K3.days)}, with no successful deposit since.`;
+    case "K4":
+      return `A withdrawal of at least ${pct(rules.K4.share)} of the estimated balance within ${rules.K4.winWithinHours} hours of a win, and no bet for ${days(rules.K4.quietDays)} or more.`;
+    case "K5":
+      return `Bonus wagering met, and no deposit in the ${days(rules.K5.noDepositDays)} after.`;
+    case "K6":
+      return `The same league or draw on the same weekday in at least ${rules.K6.minHabitDays} of the six weeks before, and no bet on it the last two times it ran.`;
+    case "K7":
+      return `Registered within ${days(rules.K7.registeredWithinDays)}, one deposit, and no second deposit within ${days(rules.K7.noSecondWithinDays)}.`;
+    case "P1":
+      return `The weekly deposit total up ${pct(rules.P1.growth - 1)} or more, ${rules.P1.weeks} weeks running, from at least ${formatRands(rules.P1.minWeeklyCents)} in the first week.`;
+    case "P2":
+      return `${rules.P2.minDeposits} or more deposits in one day, and at least ${rules.P2.normMultiple} times the player's usual number, within ${days(rules.P2.days)}.`;
+    case "P3":
+      return `A deposit within ${rules.P3.withinMinutes} minutes of the estimated balance reaching ${formatRands(rules.P3.nearZeroCents)} or less, ${rules.P3.times} or more times in ${days(rules.P3.days)}.`;
+    case "P4":
+      return `${rules.P4.times} or more withdrawals cancelled by the player in ${days(rules.P4.days)}.`;
+    case "P5":
+      return `${pct(rules.P5.share)} or more of bets placed between midnight and 05:00 over ${days(rules.P5.days)}, with at least ${rules.P5.minBets} bets.`;
+    case "P6":
+      return `A declined card or instant EFT deposit followed by a voucher deposit within ${rules.P6.withinMinutes} minutes, ${rules.P6.times} or more times in ${days(rules.P6.days)}.`;
+    case "P7":
+      return `The median stake over ${days(rules.P7.days)} at least ${rules.P7.multiple} times the median of the six weeks before, with at least ${rules.P7.minRecentBets} bets now and ${rules.P7.minBaselineBets} before.`;
+    case "P8":
+      return `A deposit limit raised or removed ${rules.P8.times} or more times in ${days(rules.P8.days)}.`;
+    default:
+      return "This signal is switched off.";
+  }
+}
+
+/** True for a signal the rule set marks serious: one alone puts a player at Concern. */
+export function isSerious(signalId: string, rules: RuleSet): boolean {
+  const rule = (rules as unknown as Record<string, { serious?: boolean } | undefined>)[signalId];
+  return rule?.serious === true;
 }

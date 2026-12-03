@@ -80,6 +80,10 @@ releasing the lock on the record, with a reason.
   reason lines, a versioned rule set, weekly runs that see only what was known then, quiet after
   harm, and the check against the manifest (21 of 21 planted players correct). See
   `docs/completed/PHASE_3_COMPLETE.md`, which also holds the false alarm estimate.
+- **Built:** Phase 4, the Desk, the two lists and the player page (2026-12-03). The player row, the
+  Desk, Keep and Protect with filters, the player page with the trace and the flags in its margin,
+  owners, contacts and recorded actions, the week picker on every one of them, and what each role
+  sees decided on the server. See `docs/completed/PHASE_4_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -88,7 +92,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 4, the Desk, the two lists and the player page.
+- **Next:** Phase 5, the lock, consent and exclusions.
 
 ---
 

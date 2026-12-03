@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { Clock } from "lucide-react";
+import type { ReactNode } from "react";
+import { LockTag } from "@/components/ui/LockTag";
+import { cx } from "@/lib/cx";
+import type { RowView } from "@/lib/work/view";
+
+/**
+ * The core unit (DESIGN.md 6). From the left: the margin with its marks, the player code, the
+ * reason line, the level word, last active, and what can be done. The whole row opens the
+ * player page, except for someone who may not open one: for them it is plain text.
+ */
+export function PlayerRow({
+  row,
+  href,
+  owner,
+  action,
+}: {
+  row: RowView;
+  /** Where the row leads. Null for a role that may not open player pages. */
+  href: string | null;
+  owner?: ReactNode;
+  action?: ReactNode;
+}) {
+  const first = row.reasons[0];
+  const more = row.reasons.length - 1;
+  const tone = row.list === "keep" ? "bg-ochre" : "bg-clay";
+  const code = <span className="font-mono text-[13px] font-medium">{row.code}</span>;
+  return (
+    <li
+      data-testid="player-row"
+      data-code={row.code}
+      data-level={row.level}
+      className={cx("@container relative flex min-h-11 items-stretch border-b border-rule last:border-b-0", href && "hover:bg-sheet-2/60")}
+    >
+      {/* The margin: one mark for each step of the level. */}
+      <div className="flex w-7 shrink-0 flex-col items-center gap-1 bg-sheet-2 pt-3.5" aria-hidden="true">
+        <span className="flex gap-[3px]">
+          {Array.from({ length: row.ticks }, (_, i) => (
+            <span key={i} className={cx("h-3 w-[3px] rounded-full", tone)} />
+          ))}
+        </span>
+        {row.overdue ? <Clock size={12} strokeWidth={2} className="text-clay" /> : null}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 px-4 py-2.5 @[720px]:flex-row @[720px]:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 @[720px]:flex-row @[720px]:items-baseline">
+          <div className="flex shrink-0 items-center gap-2 @[720px]:w-[88px]">
+            {href ? (
+              // The link is stretched over the row. Buttons sit above it.
+              <Link href={href} prefetch={false} className="after:absolute after:inset-0 hover:text-blue">
+                {code}
+              </Link>
+            ) : (
+              code
+            )}
+          </div>
+          <p className="min-w-0 flex-1 leading-[1.45]" data-testid="reason-line">
+            {first ? (
+              <>
+                {first.text}
+                {more > 0 ? <span className="ml-2 text-[12px] whitespace-nowrap text-ink-3">+{more} more</span> : null}
+              </>
+            ) : row.list === "protect" ? (
+              <span className="text-ink-3">The reasons are for the protection officer.</span>
+            ) : null}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+          <span className="font-medium @[720px]:w-[78px]" data-testid="level-word">
+            {row.levelLabel}
+            {row.overdue ? <span className="ml-1.5 font-semibold text-clay">Overdue</span> : null}
+          </span>
+          {row.locked ? <span className="relative z-10"><LockTag reason={`On Protect at ${row.levelLabel}`} /></span> : null}
+          {row.lastActive ? <span className="text-ink-3 @[720px]:w-[150px]">Last active {row.lastActive}</span> : null}
+          {owner ? <span className="relative z-10">{owner}</span> : null}
+          {action ? <span className="relative z-10 flex items-center @[720px]:min-w-[132px] @[720px]:justify-end">{action}</span> : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function RowList({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-col">
+      {children}
+    </ul>
+  );
+}

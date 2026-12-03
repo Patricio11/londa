@@ -37,12 +37,12 @@ test("the week picker moves", async ({ page }) => {
   await page.goto("/desk");
   const label = page.getByTestId("week-label");
   await expect(label).toHaveText("Week 49 · 30 Nov to 6 Dec");
-  await expect(page.getByTestId("tray-keep")).toContainText("Week 49, 30 Nov to 6 Dec");
+  await expect(page.getByTestId("desk-empty")).toContainText("lists for Week 49 appear here");
 
   await page.getByRole("link", { name: "Previous week" }).click();
   await expect(page).toHaveURL(/week=2026-W48/);
   await expect(label).toHaveText("Week 48 · 23 Nov to 29 Nov");
-  await expect(page.getByTestId("tray-keep")).toContainText("Week 48, 23 Nov to 29 Nov");
+  await expect(page.getByTestId("desk-empty")).toContainText("lists for Week 48 appear here");
   await page.screenshot({ path: `${SHOTS}/desk-week-48.png`, fullPage: true });
 
   await page.getByRole("link", { name: "Next week", exact: true }).click();
@@ -61,8 +61,6 @@ test("an empty Desk renders from the database", async ({ page }) => {
   await expect(page.getByTestId("org-name")).toHaveText("Sample Bookmaker");
   await expect(page.getByTestId("desk-empty")).toContainText("Sample Bookmaker has no files imported yet");
   await expect(page.getByTestId("freshness")).toHaveText("No data imported yet");
-  await expect(page.getByTestId("tray-keep")).toBeVisible();
-  await expect(page.getByTestId("tray-protect")).toBeVisible();
 });
 
 test("the freshness line reads the newest committed import", async ({ page }) => {

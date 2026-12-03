@@ -35,3 +35,27 @@ export function writeSmallSample(dir: string): Record<SampleFile, { path: string
   ) as Record<SampleFile, { path: string; rows: number }>;
   return { ...files, manifest };
 }
+
+/**
+ * Imports the small sample through the real pipeline, the way the screens do: every file is
+ * checked and committed, and the last one brings the model up to date and scores the weeks.
+ */
+export async function importSmallSample(dir: string): Promise<ReturnType<typeof writeSmallSample> & { orgId: string }> {
+  const files = writeSmallSample(dir);
+  const { createReadStream } = await import("node:fs");
+  const { Readable } = await import("node:stream");
+  const { getDemoOrg, listMembers } = await import("@/db/queries/orgs");
+  const flow = await import("@/lib/import/flow");
+  const { getImport } = await import("@/db/queries/imports");
+  const { isFileKind } = await import("@/lib/import/kinds");
+  const org = (await getDemoOrg())!;
+  const who = { orgId: org.id, member: (await listMembers(org.id)).find((m) => m.roles.includes("operator_admin"))! };
+  for (const kind of SAMPLE_FILES) {
+    const stream = Readable.toWeb(createReadStream(files[kind].path)) as Parameters<typeof flow.receiveUpload>[3];
+    const id = await flow.receiveUpload(who, `${kind}.csv`, kind, stream);
+    const record = await getImport(org.id, id);
+    if (record?.status === "uploaded" && isFileKind(record.kind) && record.mapping) await flow.runCheck(who, id, record.kind, record.mapping);
+    await flow.runCommit(who, id, { rebuild: kind === SAMPLE_FILES.at(-1) });
+  }
+  return { ...files, orgId: org.id };
+}

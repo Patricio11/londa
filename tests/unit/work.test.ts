@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { thresholdFor } from "@/lib/engine/reasons";
+import { DEFAULT_RULE_SET } from "@/lib/engine/rules";
+import { isOverdue, protectStatus } from "@/lib/work/kinds";
+import { buildTrace, weeklyTotals, type TraceEvent } from "@/lib/work/trace";
+import { dayFromIso } from "@/lib/week";
+
+const at = (iso: string) => new Date(iso).getTime();
+const day = dayFromIso;
+
+describe("overdue", () => {
+  const monday = day("2026-11-30");
+  const on = (iso: string, o: { level?: string; hasAction?: boolean } = {}) =>
+    isOverdue({ level: o.level ?? "act_now", hasAction: o.hasAction ?? false, monday, today: day(iso) });
+
+  it("starts on the third working day: Monday and Tuesday are the two days to act", () => {
+    expect(on("2026-11-30")).toBe(false);
+    expect(on("2026-12-01")).toBe(false);
+    expect(on("2026-12-02")).toBe(true);
+    expect(on("2026-12-06")).toBe(true);
+  });
+
+  it("is only for Act now, and ends when an action is recorded", () => {
+    expect(on("2026-12-03", { level: "concern" })).toBe(false);
+    expect(on("2026-12-03", { level: "watch" })).toBe(false);
+    expect(on("2026-12-03", { hasAction: true })).toBe(false);
+  });
+
+  it("does not count a weekend as working days", () => {
+    // Lists ready on a Saturday: Monday and Tuesday are still the two days.
+    const saturday = day("2026-12-05");
+    const check = (iso: string) => isOverdue({ level: "act_now", hasAction: false, monday: saturday, today: day(iso) });
+    expect(check("2026-12-08")).toBe(false);
+    expect(check("2026-12-09")).toBe(true);
+  });
+});
+
+describe("where a Protect row stands", () => {
+  it("is open, in hand, or reviewed", () => {
+    expect(protectStatus(null)).toBe("open");
+    expect(protectStatus("limit_offered")).toBe("in_hand");
+    expect(protectStatus("reviewed_no_action_needed")).toBe("reviewed");
+  });
+});
+
+describe("the trace", () => {
+  const asOf = day("2026-11-29");
+  const base = { rules: DEFAULT_RULE_SET, asOf, fromDay: asOf - 29, toDay: asOf };
+  const e = (iso: string, kind: TraceEvent["kind"], cents: number | null, a: string | null = null, b: string | null = null, cents2: number | null = null): TraceEvent => ({
+    at: at(iso), kind, a, b, cents, cents2,
+  });
+
+  it("keeps a running estimate: money leaves on a stake and a withdrawal request, and comes back when one is cancelled", () => {
+    const { rows } = buildTrace({
+      ...base,
+      openingCents: 5_000,
+      flags: [],
+      events: [
+        e("2026-11-20T10:00:00+02:00", "deposit", 20_000, "voucher", "success"),
+        e("2026-11-20T10:05:00+02:00", "deposit", 9_000, "card", "declined"),
+        e("2026-11-20T11:00:00+02:00", "bet", 10_000, "sports", "PSL", 30_000),
+        e("2026-11-21T17:00:00+02:00", "payout", 30_000, "sports", "PSL"),
+        e("2026-11-22T09:00:00+02:00", "withdrawal", 40_000),
+        e("2026-11-23T09:00:00+02:00", "wd_cancelled", 40_000),
+        e("2026-11-24T09:00:00+02:00", "withdrawal", 40_000),
+        e("2026-11-25T09:00:00+02:00", "wd_paid", 40_000),
+        e("2026-11-26T09:00:00+02:00", "bonus", 2_500, "free_bet"),
+        e("2026-11-27T09:00:00+02:00", "limit", 50_000, "deposit_daily", null, 100_000),
+      ],
+    });
+    expect(rows.map((r) => r.balanceCents)).toEqual([25_000, 25_000, 15_000, 45_000, 5_000, 45_000, 5_000, 5_000, 7_500, 7_500]);
+    expect(rows.map((r) => r.moveCents)).toEqual([20_000, 0, -10_000, 30_000, -40_000, 40_000, -40_000, 0, 2_500, 0]);
+  });
+
+  it("puts a withdrawal-reversed flag beside the cancellations, and nothing else", () => {
+    const { rows, unseen } = buildTrace({
+      ...base,
+      openingCents: 100_000,
+      flags: [{ list: "protect", signalId: "P4", values: { times: 2, days: 14, cancelledDays: [day("2026-11-20"), day("2026-11-26")] } }],
+      events: [
+        e("2026-11-10T08:00:00+02:00", "wd_cancelled", 10_000), // outside the days the flag names
+        e("2026-11-19T21:00:00+02:00", "withdrawal", 70_000),
+        e("2026-11-20T08:00:00+02:00", "wd_cancelled", 70_000),
+        e("2026-11-25T21:00:00+02:00", "withdrawal", 70_000),
+        e("2026-11-26T08:00:00+02:00", "wd_cancelled", 70_000),
+        e("2026-11-26T12:00:00+02:00", "bet", 20_000, "lucky_numbers", "UK 49s Teatime", 0),
+      ],
+    });
+    expect(rows.filter((r) => r.marks.length > 0).map((r) => [r.kind, r.day])).toEqual([
+      ["wd_cancelled", day("2026-11-20")],
+      ["wd_cancelled", day("2026-11-26")],
+    ]);
+    expect(unseen).toEqual([]);
+  });
+
+  it("writes in the days a usual market was missed, so the flag has a row to sit beside", () => {
+    const missed = [day("2026-11-18"), day("2026-11-25")];
+    const { rows } = buildTrace({
+      ...base,
+      openingCents: 0,
+      flags: [{ list: "keep", signalId: "K6", values: { market: "PSL", weekday: 2, missedDays: missed, habitDays: 6 } }],
+      events: [e("2026-11-11T18:00:00+02:00", "bet", 5_000, "sports", "PSL", 0)],
+    });
+    const written = rows.filter((r) => r.kind === "missed");
+    expect(written.map((r) => r.day)).toEqual(missed);
+    expect(written.every((r) => r.marks[0]?.signalId === "K6" && r.moveCents === 0)).toBe(true);
+  });
+
+  it("marks night bets, a declined deposit with the voucher that followed, and the last bet before a silence", () => {
+    const { rows } = buildTrace({
+      ...base,
+      openingCents: 100_000,
+      flags: [
+        { list: "protect", signalId: "P5", values: { nightBets: 1, bets: 2, days: 14 } },
+        { list: "protect", signalId: "P6", values: { times: 1, days: 14, declinedMethod: "card" } },
+        { list: "keep", signalId: "K1", values: { daysSince: 6, usualGapDays: 2, lastBetDay: day("2026-11-23") } },
+      ],
+      events: [
+        e("2026-11-22T02:30:00+02:00", "bet", 1_000, "sports", "PSL", 0),
+        e("2026-11-22T19:00:00+02:00", "deposit", 5_000, "card", "declined"),
+        e("2026-11-22T19:20:00+02:00", "deposit", 5_000, "voucher", "success"),
+        e("2026-11-23T14:00:00+02:00", "bet", 1_000, "sports", "PSL", 0),
+        e("2026-11-23T15:00:00+02:00", "bet", 1_000, "sports", "PSL", 0),
+      ],
+    });
+    expect(rows.map((r) => r.marks.map((m) => m.signalId).join("+"))).toEqual(["P5", "P6", "P6", "", "K1"]);
+  });
+
+  it("says when no row in the range sits behind a flag", () => {
+    const { unseen } = buildTrace({ ...base, openingCents: 0, events: [], flags: [{ list: "keep", signalId: "K7", values: { registeredDay: 1, depositDay: 2, daysSince: 12 } }] });
+    expect(unseen).toEqual([{ list: "keep", signalId: "K7" }]);
+  });
+});
+
+describe("deposits per week", () => {
+  it("adds up Monday to Sunday, oldest week first, with empty weeks as zero", () => {
+    const sunday = day("2026-11-29");
+    const weeks = weeklyTotals([{ day: day("2026-11-16"), cents: 100 }, { day: day("2026-11-22"), cents: 50 }, { day: day("2026-11-29"), cents: 7 }], sunday, 3);
+    expect(weeks).toEqual([
+      { monday: day("2026-11-09"), cents: 0 },
+      { monday: day("2026-11-16"), cents: 150 },
+      { monday: day("2026-11-23"), cents: 7 },
+    ]);
+  });
+});
+
+describe("the threshold behind a reason", () => {
+  it("is written from the rule set, for every signal that is on", () => {
+    expect(thresholdFor("P4", DEFAULT_RULE_SET)).toBe("2 or more withdrawals cancelled by the player in 14 days.");
+    expect(thresholdFor("K3", DEFAULT_RULE_SET)).toBe("2 or more failed deposits in 7 days, with no successful deposit since.");
+    expect(thresholdFor("P1", DEFAULT_RULE_SET)).toContain("up 50% or more, 3 weeks running");
+    for (const id of ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]) {
+      expect(thresholdFor(id, DEFAULT_RULE_SET), id).toMatch(/^[A-Z0-9].+\.$/);
+      expect(thresholdFor(id, DEFAULT_RULE_SET), id).not.toContain("undefined");
+    }
+  });
+});

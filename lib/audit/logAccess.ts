@@ -17,7 +17,10 @@ export type AuditAction =
   | "pack.signed"
   | "audit.exported"
   | "import.committed"
-  | "import.refused";
+  | "import.refused"
+  | "owner.assigned"
+  | "keep.contacted"
+  | "protect.action_recorded";
 
 export interface AuditEntry {
   orgId: string;
