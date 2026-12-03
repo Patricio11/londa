@@ -233,3 +233,30 @@ test("the history lists every file, and every screen holds at 1280px, 820px and 
     }
   }
 });
+
+test("a file dragged from the desktop and dropped on the area is uploaded", async ({ page }) => {
+  await page.goto("/imports/new");
+  const drop = page.getByTestId("file-drop");
+  await expect(drop).toHaveAttribute("data-dragging", "no");
+  await expect(drop).toContainText("Drag this week's files here");
+
+  // What the browser hands over when a file is dragged in: built in the page, as a drop is.
+  const text = readFileSync(files.limits.path, "utf8");
+  const data = await page.evaluateHandle((csv) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([csv], "limits-dropped.csv", { type: "text/csv" }));
+    return transfer;
+  }, text);
+
+  // Dragging anywhere over the window wakes the area up, and over the area it says to let go.
+  await page.dispatchEvent("body", "dragenter", { dataTransfer: data });
+  await expect(drop).toHaveAttribute("data-dragging", "near");
+  await drop.dispatchEvent("dragover", { dataTransfer: data });
+  await expect(drop).toHaveAttribute("data-dragging", "over");
+  await expect(drop).toContainText("Let go to upload");
+  await page.screenshot({ path: `${SHOTS}/11-dragging-a-file.png`, fullPage: true });
+
+  await drop.dispatchEvent("drop", { dataTransfer: data });
+  await page.waitForURL(/\/imports\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("limits-dropped.csv").first()).toBeVisible();
+});

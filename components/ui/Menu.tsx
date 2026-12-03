@@ -16,7 +16,7 @@ export function MenuContent({ className, children, ...rest }: ComponentProps<typ
         sideOffset={8}
         align="end"
         className={cx(
-          "z-50 min-w-[240px] rounded-panel border border-rule bg-sheet p-1 text-[14px] text-ink shadow-float",
+          "z-50 min-w-[240px] rounded-panel border border-rule-strong bg-sheet p-1 text-[14px] text-ink shadow-float",
           className,
         )}
         {...rest}

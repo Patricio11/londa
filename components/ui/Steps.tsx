@@ -17,7 +17,7 @@ export function Steps({ steps, current, stopped }: { steps: readonly string[]; c
             <span
               className={cx(
                 "flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[12px]",
-                here && !stopped && "border-blue bg-blue text-on-blue",
+                here && !stopped && "border-action bg-action text-on-action",
                 here && stopped && "border-ink bg-sheet text-ink",
                 done && "border-rule-strong bg-sheet-2 text-ink-2",
                 !here && !done && "border-rule-strong text-ink-3",

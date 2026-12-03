@@ -79,15 +79,32 @@ There is deliberately no bright red and no bright green. This is not a win/lose 
 
 | Token | Hex |
 |-------|-----|
-| `--paper` | `#141311` |
-| `--sheet` | `#1C1A17` |
-| `--sheet-2` | `#23211D` |
-| `--rule` / `--rule-strong` | `#302D28` / `#403C35` |
-| `--ink` / `--ink-2` / `--ink-3` | `#ECE8DF` / `#A8A297` / `#958F84` (lightened from `#777167` to pass AA) |
-| `--blue` / `--blue-soft` | `#8FB0DC` / `rgba(143,176,220,.14)` |
-| `--ochre` / `--ochre-soft` | `#D9A24E` / `rgba(217,162,78,.14)` |
-| `--clay` / `--clay-soft` | `#E08A76` / `rgba(224,138,118,.14)` |
-| `--lock` / `--lock-soft` | `#7FBDB1` / `rgba(127,189,177,.14)` |
+| `--paper` | `#131210` |
+| `--sheet` | `#1F1D1A` |
+| `--sheet-2` | `#2A2723` |
+| `--rule` / `--rule-strong` | `#38342E` / `#524C43` |
+| `--ink` / `--ink-2` / `--ink-3` | `#F0ECE3` / `#B8B2A6` / `#9C968A` |
+| `--blue` / `--blue-soft` | `#9DBBE3` / `rgba(157,187,227,.18)` |
+| `--action` / `--action-press` / `--on-action` | `#3A6AAE` / `#406FB3` / `#FBFAF6` |
+| `--ochre` / `--ochre-soft` | `#E0AA55` / `rgba(224,170,85,.18)` |
+| `--clay` / `--clay-soft` | `#E8927D` / `rgba(232,146,125,.18)` |
+| `--lock` / `--lock-soft` | `#86C4B8` / `rgba(134,196,184,.18)` |
+| `--ribbon` / `--on-ribbon` | `#3B372F` / `#F0ECE3` |
+| `--scrim` | `rgba(0,0,0,.62)` |
+
+Revised 2026-12-03 after the first dark pass looked flat. Four rules came out of it:
+
+- **A filled button has its own tokens** (`--action`, `--on-action`). In light they equal
+  `--blue`. In dark the fill stays a deep blue with light text: the pale link blue as a fill
+  reads as washed out.
+- **The scrim behind a dialog is its own colour**, dark in both themes. It is never built from
+  `--ink`, which is light in the dark theme and fogs the page.
+- **The sample ribbon in dark is a band lighter than the page**, not an inverted white bar.
+- Things that float (menus, dialogs) take a `--rule-strong` border, and in dark a heavier shadow,
+  so they lift off a panel of the same colour.
+
+`tests/unit/theme.test.ts` reads both palettes from the stylesheet and fails the build if a text
+pairing drops under AA or two layers become too close to tell apart.
 
 Two themes, light by default, set before first paint so there is no flash. Check every text and
 tint pairing for WCAG AA at build and adjust the hex, not the rule. Meaning is never carried by

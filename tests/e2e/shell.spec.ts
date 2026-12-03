@@ -22,7 +22,7 @@ test("the app boots in both themes with the ribbon showing", async ({ page }) =>
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const darkPaper = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  expect(darkPaper).toBe("rgb(20, 19, 17)");
+  expect(darkPaper).toBe("rgb(19, 18, 16)");
   await expect(page.getByTestId("sample-ribbon")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/desk-dark.png`, fullPage: true });
 

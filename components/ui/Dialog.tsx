@@ -21,8 +21,8 @@ export function DialogContent({
 }) {
   return (
     <Radix.Portal>
-      <Radix.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-      <Radix.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-panel border border-rule bg-sheet p-5 shadow-float">
+      <Radix.Overlay className="fixed inset-0 z-40 bg-scrim" />
+      <Radix.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-panel border border-rule-strong bg-sheet p-5 shadow-float">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <Radix.Title className="text-[15px] font-semibold">{title}</Radix.Title>

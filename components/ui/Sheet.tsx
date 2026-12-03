@@ -11,7 +11,7 @@ export const SheetClose = Radix.Close;
 export function SheetContent({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Radix.Portal>
-      <Radix.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+      <Radix.Overlay className="fixed inset-0 z-40 bg-scrim" />
       <Radix.Content
         aria-describedby={undefined}
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col gap-3 overflow-y-auto rounded-t-[8px] border-t border-rule bg-sheet px-3 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-float"

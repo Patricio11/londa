@@ -14,7 +14,9 @@
   --blue: #1f3a5f;
   --blue-press: #182e4c;
   --blue-soft: #e3e9f1;
-  --on-blue: #fbfaf6;
+  --action: #1f3a5f;
+  --action-press: #182e4c;
+  --on-action: #fbfaf6;
   --ochre: #8f5712;
   --ochre-soft: #f3e6cf;
   --clay: #a8432f;
@@ -23,30 +25,39 @@
   --lock-soft: #dce9e5;
   --ribbon: #1c1b19;
   --on-ribbon: #f4f1ea;
+  --float: 0 8px 24px -12px rgba(28, 27, 25, 0.28);
+  /* What dims the page behind a dialog. Its own colour: ink is light in the dark theme. */
+  --scrim: rgba(28, 27, 25, 0.4);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --paper: #141311;
-  --sheet: #1c1a17;
-  --sheet-2: #23211d;
-  --rule: #302d28;
-  --rule-strong: #403c35;
-  --ink: #ece8df;
-  --ink-2: #a8a297;
-  --ink-3: #958f84;
-  --blue: #8fb0dc;
-  --blue-press: #a9c3e6;
-  --blue-soft: rgba(143, 176, 220, 0.14);
-  --on-blue: #141311;
-  --ochre: #d9a24e;
-  --ochre-soft: rgba(217, 162, 78, 0.14);
-  --clay: #e08a76;
-  --clay-soft: rgba(224, 138, 118, 0.14);
-  --lock: #7fbdb1;
-  --lock-soft: rgba(127, 189, 177, 0.14);
-  --ribbon: #ece8df;
-  --on-ribbon: #141311;
+  --paper: #131210;
+  --sheet: #1f1d1a;
+  --sheet-2: #2a2723;
+  --rule: #38342e;
+  --rule-strong: #524c43;
+  --ink: #f0ece3;
+  --ink-2: #b8b2a6;
+  --ink-3: #9c968a;
+  --blue: #9dbbe3;
+  --blue-press: #b8cfee;
+  --blue-soft: rgba(157, 187, 227, 0.18);
+  /* A filled button keeps a deep blue with light text. The pale link blue as a fill reads as washed out. */
+  --action: #3a6aae;
+  --action-press: #406fb3;
+  --on-action: #fbfaf6;
+  --ochre: #e0aa55;
+  --ochre-soft: rgba(224, 170, 85, 0.18);
+  --clay: #e8927d;
+  --clay-soft: rgba(232, 146, 125, 0.18);
+  --lock: #86c4b8;
+  --lock-soft: rgba(134, 196, 184, 0.18);
+  /* A band lighter than anything else on a dark screen, not an inverted white bar. */
+  --ribbon: #3b372f;
+  --on-ribbon: #f0ece3;
+  --float: 0 14px 36px -12px rgba(0, 0, 0, 0.75);
+  --scrim: rgba(0, 0, 0, 0.62);
   color-scheme: dark;
 }
 
@@ -68,7 +79,9 @@
   --color-blue: var(--blue);
   --color-blue-press: var(--blue-press);
   --color-blue-soft: var(--blue-soft);
-  --color-on-blue: var(--on-blue);
+  --color-action: var(--action);
+  --color-action-press: var(--action-press);
+  --color-on-action: var(--on-action);
   --color-ochre: var(--ochre);
   --color-ochre-soft: var(--ochre-soft);
   --color-clay: var(--clay);
@@ -77,6 +90,7 @@
   --color-lock-soft: var(--lock-soft);
   --color-ribbon: var(--ribbon);
   --color-on-ribbon: var(--on-ribbon);
+  --color-scrim: var(--scrim);
 
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -87,7 +101,7 @@
   --radius-full: 9999px;
 
   /* Exactly one shadow, for things that float. */
-  --shadow-float: 0 8px 24px -12px rgba(28, 27, 25, 0.28);
+  --shadow-float: var(--float);
 
   /* Three widths. Phone (640px and below): a tab bar on the bottom edge, no rail.
      `rail:` (641px and up): the rail shows, as icons. `desk:` (821px and up): the full rail. */

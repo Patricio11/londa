@@ -10,7 +10,7 @@ const BASE =
   "transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "border-blue bg-blue text-on-blue hover:border-blue-press hover:bg-blue-press",
+  primary: "border-action bg-action text-on-action hover:border-action-press hover:bg-action-press",
   secondary: "border-rule-strong bg-sheet text-blue hover:bg-blue-soft",
   quiet: "border-transparent bg-transparent text-ink-2 hover:bg-sheet-2 hover:text-ink",
 };

@@ -61,7 +61,7 @@ export function Select({
           <Radix.Content
             position="popper"
             sideOffset={4}
-            className="z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-panel border border-rule bg-sheet text-[14px] text-ink shadow-float"
+            className="z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-panel border border-rule-strong bg-sheet text-[14px] text-ink shadow-float"
           >
             <Radix.Viewport className="p-1">
               {options.map((o) => (
