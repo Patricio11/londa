@@ -2,6 +2,7 @@
 // All of it is arithmetic in the database, in one transaction, and all of it can be thrown away
 // and built again from the raw rows. Only the player days an import touched are rebuilt.
 
+import type { TransactionSql } from "postgres";
 import { sql } from "@/db/client";
 import { ZONE } from "@/lib/week";
 
@@ -292,13 +293,23 @@ export async function rebuildModel(orgId: string, opts: { full?: boolean } = {})
     const [newest] = await tx<Array<{ day: string | null }>>`select max(day)::text as day from player_days where org_id = ${orgId}`;
     const asOf = newest?.day ?? null;
     await tx`delete from player_baselines where org_id = ${orgId}`;
-    let baselines = 0;
-    if (asOf) {
-      const { from, to } = baselineWindow(asOf);
-      const written = await tx`
+    const baselines = asOf ? await writeBaselines(tx, orgId, asOf) : 0;
+
+    return { playerDays: span.days, players: span.players, marketDays: market.count, baselines, asOf };
+  }) as Promise<RebuildResult>;
+}
+
+/**
+ * Writes every player's baseline as measured back from `asOf`. The weekly run calls this for the
+ * week it is scoring, so a past week is judged against what was normal then.
+ */
+export async function writeBaselines(tx: TransactionSql, orgId: string, asOf: string): Promise<number> {
+  const { from, to } = baselineWindow(asOf);
+  await tx`delete from player_baselines where org_id = ${orgId} and as_of = ${asOf}::date`;
+  const written = await tx`
         insert into player_baselines (
-          org_id, player_code, as_of, window_from, window_to, bet_days, bet_count, usual_gap_days, median_stake_cents,
-          dep_count, dep_days, dep_cents, usual_deposit_cents, products, hours, markets)
+          org_id, player_code, as_of, window_from, window_to, bet_days, bet_count, usual_gap_days, longest_gap_days, median_stake_cents,
+          dep_count, dep_days, dep_cents, usual_deposit_cents, products, hours, markets, market_weekdays)
         with
         w as materialized (select * from player_days where org_id = ${orgId} and day between ${from}::date and ${to}::date),
         agg as (
@@ -308,7 +319,7 @@ export async function rebuildModel(orgId: string, opts: { full?: boolean } = {})
           from w group by 1
         ),
         gaps as (
-          select player_code, percentile_cont(0.5) within group (order by gap) as gap
+          select player_code, percentile_cont(0.5) within group (order by gap) as gap, max(gap)::int as longest
           from (select player_code, day - lag(day) over (partition by player_code order by day) as gap from w where bet_count > 0) x
           where gap is not null
           group by 1
@@ -341,24 +352,33 @@ export async function rebuildModel(orgId: string, opts: { full?: boolean } = {})
           from (select w.player_code, e.key as k, count(*)::int as d from w, jsonb_object_keys(w.bets_by_market) e(key) group by 1, 2) x
           left join cal on cal.market_group = x.k
           group by 1
+        ),
+        mkw as (
+          select player_code, jsonb_object_agg(k, j) as j
+          from (
+            select player_code, k, jsonb_object_agg(weekday, d) as j
+            from (
+              select w.player_code, e.key as k, (extract(isodow from w.day)::int - 1)::text as weekday, count(*)::int as d
+              from w, jsonb_object_keys(w.bets_by_market) e(key) group by 1, 2, 3
+            ) per_day
+            group by 1, 2
+          ) per_market
+          group by 1
         )
         select ${orgId}::uuid, agg.player_code, ${asOf}::date, ${from}::date, ${to}::date,
-          agg.bet_days, agg.bet_count, gaps.gap, stake.median,
+          agg.bet_days, agg.bet_count, gaps.gap, gaps.longest, stake.median,
           agg.dep_count, agg.dep_days, agg.dep_cents,
           case when agg.dep_count > 0 then round(agg.dep_cents::numeric / agg.dep_count)::bigint end,
-          coalesce(prod.j, '{}'::jsonb), coalesce(hrs.j, '{}'::jsonb), coalesce(mk.j, '{}'::jsonb)
+          coalesce(prod.j, '{}'::jsonb), coalesce(hrs.j, '{}'::jsonb), coalesce(mk.j, '{}'::jsonb), coalesce(mkw.j, '{}'::jsonb)
         from agg
         left join gaps using (player_code)
         left join stake using (player_code)
         left join prod using (player_code)
         left join hrs using (player_code)
         left join mk using (player_code)
+        left join mkw using (player_code)
         where agg.bet_count > 0 or agg.dep_count > 0`;
-      baselines = written.count;
-    }
-
-    return { playerDays: span.days, players: span.players, marketDays: market.count, baselines, asOf };
-  }) as Promise<RebuildResult>;
+  return written.count;
 }
 
 /** True when an import has landed that the model has not caught up with. */

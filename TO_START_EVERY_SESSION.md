@@ -76,7 +76,11 @@ releasing the lock on the record, with a reason.
 - **Built:** Phase 2, the player model (2026-12-03). Daily rollups per player, the estimated
   balance, the market calendar, baselines, a rebuild that touches only the days an import
   touched, and the Players screen with search by code. See `docs/completed/PHASE_2_COMPLETE.md`.
-- **Sample data:** `npm run sample:generate`, then `npm run sample:import` (or upload the files
+- **Built:** Phase 3, the engine (2026-12-03). Fifteen signals as pure functions, levels,
+  reason lines, a versioned rule set, weekly runs that see only what was known then, quiet after
+  harm, and the check against the manifest (21 of 21 planted players correct). See
+  `docs/completed/PHASE_3_COMPLETE.md`, which also holds the false alarm estimate.
+- **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
 - **Look approved:** the design preview (identity and screens) on 2026-12-03.
@@ -84,7 +88,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 3, the engine.
+- **Next:** Phase 4, the Desk, the two lists and the player page.
 
 ---
 

@@ -2,6 +2,7 @@
 // upload route and the command line all go through here, so there is one pipeline, not three.
 
 import { rebuildModel } from "@/lib/model/rebuild";
+import { runRecentWeeks } from "@/lib/run/run";
 import { randomUUID } from "node:crypto";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import {
@@ -121,7 +122,7 @@ export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Ma
 
 /** Step 4. One transaction. Saves the mapping for next week and writes the audit row. */
 /**
- * `rebuild: false` leaves the player model for the caller to bring up to date, which a script
+ * `rebuild: false` leaves the player model and the weekly runs for the caller to bring up to date, which a script
  * loading several files in a row does once at the end.
  */
 export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean } = {}): Promise<CommitResult | null> {
@@ -149,8 +150,10 @@ export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean 
   if (opts.rebuild !== false) {
     try {
       await rebuildModel(who.orgId);
+      // New data can change what any recent week says, so the recent weeks are scored again.
+      await runRecentWeeks(who.orgId, now);
     } catch (error) {
-      console.error("The player model could not be rebuilt after an import.", error);
+      console.error("The player model or the weekly runs could not be brought up to date after an import.", error);
     }
   }
   await logAccess({

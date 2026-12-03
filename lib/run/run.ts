@@ -1,0 +1,154 @@
+// The weekly run (ROADMAP.md Phase 3): for one week, score every active player and store the
+// flags with the rule set version. A week's lists are built from the data up to the Sunday
+// before it. Running a week again replaces what was stored for it.
+
+import { sql } from "@/db/client";
+import { DEFAULT_RULE_SET, type RuleSet } from "@/lib/engine/rules";
+import { scorePlayer, skippedSignals } from "@/lib/engine/score";
+import type { SignalId } from "@/lib/engine/types";
+import { writeBaselines } from "@/lib/model/rebuild";
+import { loadFacts } from "@/lib/run/facts";
+import { dayFromIso, isoOfDay, type LocalDay, parseWeekId, shiftWeek, type Week, weekOfDay } from "@/lib/week";
+
+/** Weeks scored behind the newest one: enough to cover the 90 days quiet after harm looks back. */
+export const BACKFILL_WEEKS = 13;
+
+export interface RunStats {
+  flaggedBySignal: Partial<Record<SignalId, number>>;
+  keep: { likely: number; very_likely: number };
+  protect: { watch: number; concern: number; act_now: number };
+  /** Players with a Keep signal that quiet after harm silenced (Rule 5). */
+  silencedPlayers: number;
+  skipped: Array<{ signalId: SignalId; why: string }>;
+}
+
+export interface RunSummary {
+  runId: string;
+  weekId: string;
+  asOf: string;
+  ruleSetVersion: number;
+  playersScored: number;
+  stats: RunStats;
+}
+
+/** The newest rule set of the operator. The shipped defaults are stored as version 1 the first time. */
+async function currentRuleSet(tx: typeof sql, orgId: string, now: Date): Promise<{ id: string; rules: RuleSet }> {
+  const [found] = await tx<Array<{ id: string; document: RuleSet }>>`
+    select id, document from rule_sets where org_id = ${orgId} order by version desc limit 1`;
+  if (found) return { id: found.id, rules: found.document };
+  const [made] = await tx<Array<{ id: string }>>`
+    insert into rule_sets (org_id, version, document, note, created_at)
+    values (${orgId}, ${DEFAULT_RULE_SET.version}, ${JSON.stringify(DEFAULT_RULE_SET)}::jsonb, 'The defaults shipped with Londa.', ${now.toISOString()}::timestamptz)
+    returning id`;
+  return { id: made!.id, rules: DEFAULT_RULE_SET };
+}
+
+/** The day a week's lists are built from: the Sunday before its Monday. */
+export function asOfFor(week: Week): LocalDay {
+  return week.monday - 1;
+}
+
+export async function runWeek(orgId: string, week: Week, now: Date): Promise<RunSummary> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`londa.run.${orgId}`}))`;
+    const { id: ruleSetId, rules } = await currentRuleSet(tx as unknown as typeof sql, orgId, now);
+    const asOf = asOfFor(week);
+    const asOfIso = isoOfDay(asOf);
+
+    const [have] = await tx<Array<{ n: number }>>`select count(*)::int as n from player_baselines where org_id = ${orgId} and as_of = ${asOfIso}::date`;
+    if (!have || have.n === 0) await writeBaselines(tx, orgId, asOfIso);
+
+    const loaded = await loadFacts(tx, orgId, asOf, rules.quietAfterHarmDays);
+
+    // Harm in earlier runs: at Concern or Act now in any week inside the quiet-after-harm period.
+    const harmed = new Set(
+      (
+        await tx<Array<{ player_code: string }>>`
+          select distinct rp.player_code
+          from run_players rp join runs r on r.id = rp.run_id
+          where rp.org_id = ${orgId} and rp.protect_level in ('concern', 'act_now')
+            and r.as_of < ${asOfIso}::date and r.as_of > ${asOfIso}::date - ${rules.quietAfterHarmDays}::int`
+      ).map((r) => r.player_code),
+    );
+
+    const stats: RunStats = {
+      flaggedBySignal: {},
+      keep: { likely: 0, very_likely: 0 },
+      protect: { watch: 0, concern: 0, act_now: 0 },
+      silencedPlayers: 0,
+      skipped: skippedSignals(rules, loaded.hasLimitsFile),
+    };
+    const playerRows: Array<{ player_code: string; keep_level: string; protect_level: string; keep_silenced: boolean }> = [];
+    const flagRows: Array<{ player_code: string; list: string; signal_id: string; values: string; observed_on: string; silenced: boolean }> = [];
+
+    for (const [code, facts] of loaded.facts) {
+      const withinPeriod = harmed.has(code) || (loaded.snapshots.get(code)?.lockedWithin ?? false);
+      const score = scorePlayer(facts, rules, loaded.context, { withinPeriod });
+      if (score.keep.length + score.protect.length + score.silenced.length === 0) continue;
+      playerRows.push({ player_code: code, keep_level: score.keepLevel, protect_level: score.protectLevel, keep_silenced: score.silenced.length > 0 });
+      if (score.keepLevel !== "none") stats.keep[score.keepLevel] += 1;
+      if (score.protectLevel !== "none") stats.protect[score.protectLevel] += 1;
+      if (score.silenced.length > 0) stats.silencedPlayers += 1;
+      const add = (list: string, silenced: boolean) => (r: (typeof score.keep)[number]) => {
+        flagRows.push({ player_code: code, list, signal_id: r.signalId, values: JSON.stringify(r.values), observed_on: isoOfDay(r.observedOn), silenced });
+        if (!silenced) stats.flaggedBySignal[r.signalId] = (stats.flaggedBySignal[r.signalId] ?? 0) + 1;
+      };
+      score.keep.forEach(add("keep", false));
+      score.protect.forEach(add("protect", false));
+      score.silenced.forEach(add("keep", true));
+    }
+
+    const [run] = await tx<Array<{ id: string }>>`
+      insert into runs (org_id, week_id, as_of, rule_set_id, rule_set_version, players_scored, stats, ran_at)
+      values (${orgId}, ${week.id}, ${asOfIso}::date, ${ruleSetId}, ${rules.version}, ${loaded.facts.size}, ${JSON.stringify(stats)}::jsonb, ${now.toISOString()}::timestamptz)
+      on conflict (org_id, week_id) do update set
+        as_of = excluded.as_of, rule_set_id = excluded.rule_set_id, rule_set_version = excluded.rule_set_version,
+        players_scored = excluded.players_scored, stats = excluded.stats, ran_at = excluded.ran_at
+      returning id`;
+    const runId = run!.id;
+    await tx`delete from flags where run_id = ${runId}`;
+    await tx`delete from run_players where run_id = ${runId}`;
+
+    for (let i = 0; i < playerRows.length; i += 2000) {
+      const batch = playerRows.slice(i, i + 2000).map((r) => ({ ...r, org_id: orgId, run_id: runId }));
+      await tx`insert into run_players ${tx(batch, "org_id", "run_id", "player_code", "keep_level", "protect_level", "keep_silenced")}`;
+    }
+    for (let i = 0; i < flagRows.length; i += 2000) {
+      const batch = flagRows.slice(i, i + 2000).map((r) => ({ ...r, org_id: orgId, run_id: runId }));
+      await tx`insert into flags ${tx(batch, "org_id", "run_id", "player_code", "list", "signal_id", "values", "observed_on", "silenced")}`;
+    }
+
+    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored: loaded.facts.size, stats };
+  }) as Promise<RunSummary>;
+}
+
+/** The newest week that can be scored: the one whose Sunday-before the data has reached. Null with no data. */
+export async function newestRunnableWeek(orgId: string): Promise<Week | null> {
+  const [row] = await sql<Array<{ newest: string | null }>>`select max(day)::text as newest from player_days where org_id = ${orgId}`;
+  if (!row?.newest) return null;
+  return weekOfDay(dayFromIso(row.newest) + 1);
+}
+
+/**
+ * Scores the newest week and the weeks behind it, oldest first, so each week can see the harm
+ * recorded in the weeks before it. Weeks from before the data begins are left out.
+ */
+export async function runRecentWeeks(orgId: string, now: Date, weeks = BACKFILL_WEEKS): Promise<RunSummary[]> {
+  const newest = await newestRunnableWeek(orgId);
+  if (!newest) return [];
+  const [row] = await sql<Array<{ oldest: string }>>`select min(day)::text as oldest from player_days where org_id = ${orgId}`;
+  const oldest = dayFromIso(row!.oldest);
+  const out: RunSummary[] = [];
+  for (let back = weeks; back >= 0; back--) {
+    const week = shiftWeek(newest, -back);
+    if (asOfFor(week) < oldest) continue;
+    out.push(await runWeek(orgId, week, now));
+  }
+  return out;
+}
+
+export function weekFromId(id: string): Week {
+  const week = parseWeekId(id);
+  if (!week) throw new Error(`"${id}" is not a week. Write it like 2026-W49.`);
+  return week;
+}

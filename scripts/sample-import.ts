@@ -12,6 +12,7 @@ import { getClock } from "@/lib/clock";
 import { receiveUpload, runCheck, runCommit, type Who } from "@/lib/import/flow";
 import { FILE_KINDS, isFileKind } from "@/lib/import/kinds";
 import { rebuildModel } from "@/lib/model/rebuild";
+import { runRecentWeeks } from "@/lib/run/run";
 
 const dirArg = process.argv.indexOf("--dir");
 const dir = dirArg >= 0 ? (process.argv[dirArg + 1] ?? "sample-data") : "sample-data";
@@ -59,4 +60,7 @@ console.log(
   `${model.playerDays} player days, ${model.players} players, ${model.marketDays} market days, ${model.baselines} baselines`,
   ` ${((clock.now().getTime() - started) / 1000).toFixed(1)}s`,
 );
+const scoring = clock.now().getTime();
+const runs = await runRecentWeeks(org.id, clock.now());
+console.log("weekly runs".padEnd(18), `${runs.length} weeks scored`, ` ${((clock.now().getTime() - scoring) / 1000).toFixed(1)}s`);
 await sql.end();

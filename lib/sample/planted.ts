@@ -138,13 +138,13 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
   },
   {
     pattern: "keep_bonus_and_gone",
-    description: "Met the wagering on a reload bonus 10 days ago and has not deposited since.",
+    description: "Met the wagering on a reload bonus 9 days ago, on their usual day, and has not deposited since.",
     expect: { ...NOTHING, keep: ["K5"], keepLevel: "likely" },
     build: (c) => {
       steady(c, c.E - 23, { every: 7, deposit: 100 * R });
-      c.L.bonus(atLocal(c.E - 16, 12, 0), "reload", 100 * R, atLocal(c.E - 10, 19, 30));
+      c.L.bonus(atLocal(c.E - 16, 12, 0), "reload", 100 * R, atLocal(c.E - 9, 19, 30));
       c.L.bet(atLocal(c.E - 16, 18, 10), "lucky_numbers", TEATIME, 50 * R, 0, { settleAfterMin: 60, bonus: true });
-      c.L.bet(atLocal(c.E - 10, 18, 10), "lucky_numbers", TEATIME, 50 * R, 0, { settleAfterMin: 60, bonus: true });
+      c.L.bet(atLocal(c.E - 9, 18, 10), "lucky_numbers", TEATIME, 50 * R, 0, { settleAfterMin: 60, bonus: true });
     },
   },
   {
@@ -218,7 +218,8 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
     description: "Asked for a withdrawal twice in the last 14 days and cancelled both, then played the money.",
     expect: { ...NOTHING, protect: ["P4"], protectLevel: "concern", refusedBecause: ["protect_concern"] },
     build: (c) => {
-      steady(c, c.E - 17, { every: 7, deposit: 200 * R });
+      // One R 200 bet a session, so the stakes after the cancelled withdrawals are no bigger than usual.
+      steady(c, c.E - 17, { every: 7, deposit: 200 * R, bets: 1 });
       for (const back of [10, 4]) {
         c.L.deposit(atLocal(c.E - back, 18, 0), 200 * R, "voucher");
         c.L.bet(atLocal(c.E - back, 18, 10), "lucky_numbers", TEATIME, 200 * R, 800 * R, { settleAfterMin: 60 });
@@ -332,7 +333,7 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
     description: "Cancelled two withdrawals about five weeks ago (Concern, locked), then went quiet 30 days ago. Not a player to win back.",
     expect: { ...NOTHING, refusedBecause: ["protect_concern"], silencedByQuietAfterHarm: true },
     build: (c) => {
-      steady(c, c.E - 44, { every: 4, deposit: 200 * R });
+      steady(c, c.E - 44, { every: 4, deposit: 200 * R, bets: 1 });
       for (const back of [40, 36]) {
         c.L.deposit(atLocal(c.E - back, 18, 0), 200 * R, "voucher");
         c.L.bet(atLocal(c.E - back, 18, 10), "lucky_numbers", TEATIME, 200 * R, 800 * R, { settleAfterMin: 60 });

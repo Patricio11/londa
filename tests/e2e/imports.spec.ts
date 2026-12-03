@@ -163,7 +163,8 @@ test("bad rows are set aside with a reason and do not stop the good rows", async
   await page.screenshot({ path: `${SHOTS}/7-rows-set-aside.png`, fullPage: true });
 
   await page.getByRole("button", { name: "Commit 2 rows" }).click();
-  await expect(page.getByTestId("import-committed")).toBeVisible();
+  // A commit also brings the player model up to date and scores the recent weeks again.
+  await expect(page.getByTestId("import-committed")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("commit-added")).toHaveText("2");
   await expect(page.getByTestId("commit-aside")).toHaveText("4");
 

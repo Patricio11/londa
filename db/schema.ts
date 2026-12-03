@@ -342,6 +342,8 @@ export const playerBaselines = pgTable(
     betCount: integer("bet_count").notNull(),
     /** The median number of days between one betting day and the next. Null with fewer than two betting days. */
     usualGapDays: doublePrecision("usual_gap_days"),
+    /** The longest the player went between betting days inside the window. */
+    longestGapDays: integer("longest_gap_days"),
     medianStakeCents: cents("median_stake_cents"),
     depCount: integer("dep_count").notNull(),
     depDays: integer("dep_days").notNull(),
@@ -352,6 +354,78 @@ export const playerBaselines = pgTable(
     hours: jsonb("hours").$type<Counts>().notNull(),
     /** For each market group: days the player bet on it, and days it ran (the market calendar). */
     markets: jsonb("markets").$type<MarketHabit>().notNull(),
+    /** For each market group, days bet on each weekday (0 is Monday) inside the window. */
+    marketWeekdays: jsonb("market_weekdays").$type<Record<string, Record<string, number>>>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.playerCode, t.asOf] })],
+);
+
+// ---------------------------------------------------------------------------------------------
+// The engine's record (Phase 3). A run can always be regenerated from the raw rows and its rule set.
+// ---------------------------------------------------------------------------------------------
+
+/** A rule set is a versioned document: which signals are on, and their thresholds. */
+export const ruleSets = pgTable(
+  "rule_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    version: integer("version").notNull(),
+    document: jsonb("document").notNull(),
+    note: text("note").notNull(),
+    createdBy: uuid("created_by").references(() => orgMembers.id),
+    createdAt: at("created_at").notNull(),
+  },
+  (t) => [unique("rule_sets_org_version").on(t.orgId, t.version)],
+);
+
+/** One scoring of one week. The week's lists are built from the data up to `asOf`, the Sunday before it. */
+export const runs = pgTable(
+  "runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekId: text("week_id").notNull(),
+    asOf: day("as_of").notNull(),
+    ruleSetId: uuid("rule_set_id").notNull().references(() => ruleSets.id),
+    ruleSetVersion: integer("rule_set_version").notNull(),
+    playersScored: integer("players_scored").notNull(),
+    /** Counts by signal and level, how many players quiet-after-harm silenced, and the signals skipped with why. */
+    stats: jsonb("stats").notNull(),
+    ranAt: at("ran_at").notNull(),
+  },
+  (t) => [unique("runs_org_week").on(t.orgId, t.weekId)],
+);
+
+/** A player with at least one signal in a run, and where that leaves them. */
+export const runPlayers = pgTable(
+  "run_players",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    runId: uuid("run_id").notNull().references(() => runs.id, { onDelete: "cascade" }),
+    playerCode: text("player_code").notNull(),
+    keepLevel: text("keep_level").notNull(),
+    protectLevel: text("protect_level").notNull(),
+    /** True when a Keep signal fired and was silenced by quiet after harm (Rule 5). */
+    keepSilenced: boolean("keep_silenced").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.playerCode] }), index("run_players_player_idx").on(t.orgId, t.playerCode)],
+);
+
+/** One signal raised for one player in one run. The reason line is written from `values`. */
+export const flags = pgTable(
+  "flags",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    runId: uuid("run_id").notNull().references(() => runs.id, { onDelete: "cascade" }),
+    playerCode: text("player_code").notNull(),
+    list: text("list").notNull(),
+    signalId: text("signal_id").notNull(),
+    values: jsonb("values").notNull(),
+    observedOn: day("observed_on").notNull(),
+    /** A Keep signal that fired but is not shown, because of harm in the recent past. */
+    silenced: boolean("silenced").notNull(),
+  },
+  (t) => [unique("flags_run_player_signal").on(t.runId, t.playerCode, t.signalId), index("flags_player_idx").on(t.orgId, t.playerCode)],
 );

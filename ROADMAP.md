@@ -216,30 +216,30 @@ matches the manifest, and re-running changes nothing.
 
 ---
 
-## Phase 3: The engine
+## Phase 3: The engine (shipped 2026-12-03)
 *Goal: signals, levels and reasons, all pure, all tested, all versioned.*
 
-- [ ] Each signal in the Appendix is one pure function: `(facts, baseline, thresholds, clock)`
+- [x] Each signal in the Appendix is one pure function: `(facts, baseline, thresholds, clock)`
       returns either nothing or `{ signalId, values, observedOn }`.
-- [ ] Reason templates turn a result into a sentence with real numbers and dates.
-- [ ] A **rule set** is a versioned document: which signals are on and their thresholds. Stored in
+- [x] Reason templates turn a result into a sentence with real numbers and dates.
+- [x] A **rule set** is a versioned document: which signals are on and their thresholds. Stored in
       the database, defaults shipped in code.
-- [ ] Level logic:
+- [x] Level logic:
   - Keep: Likely (one signal), Very likely (two or more).
   - Protect: Watch (one signal), Concern (two or more, or any one marked serious),
     Act now (three or more including one marked serious).
-- [ ] A weekly **run**: for a given week, score every active player, store flags with the rule
+- [x] A weekly **run**: for a given week, score every active player, store flags with the rule
       set version, and store nothing that cannot be regenerated.
-- [ ] Unit tests for every signal: fires on its planted player, stays silent on the steady
+- [x] Unit tests for every signal: fires on its planted player, stays silent on the steady
       regular, and behaves at the threshold edges.
-- [ ] A **check against the manifest**: the run must flag every planted player correctly and
+- [x] A **check against the manifest**: the run must flag every planted player correctly and
       report how many unplanted players it flagged, by signal. That second number is the false
       alarm estimate and it goes in the phase document.
-- [ ] **Quiet after harm.** A player who was locked, or on Protect at Concern or Act now, at any
+- [x] **Quiet after harm.** A player who was locked, or on Protect at Concern or Act now, at any
       time in the last 90 days (a rule set value) raises no Keep signal. Someone who stopped
       betting while in trouble is never listed as a player to win back (Rule 5). The run records
       how many players this silenced. A test proves it on the planted player.
-- [ ] Signals that are off exist in code and the run records that they were skipped and why:
+- [x] Signals that are off exist in code and the run records that they were skipped and why:
       P10 (needs legal review) and P9 (needs session data, which no file in Appendix A carries).
 
 **Done when:** all planted players land on the right list at the right level, the steady regular

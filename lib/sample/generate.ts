@@ -5,7 +5,7 @@ import { atLocal, basePlayer, Ledger, type DepositMethod, type Ms, type Product,
 import { PLANTED_COUNT, writePlanted, type Planted } from "@/lib/sample/planted";
 import { makeRng, mix, type Rng } from "@/lib/sample/rng";
 import { formatDayWithYear } from "@/lib/format";
-import { type LocalDay, weekdayOf, ymdOf } from "@/lib/week";
+import { isoOfDay, type LocalDay, weekdayOf, ymdOf } from "@/lib/week";
 
 export interface GenOptions {
   seed: number;
@@ -25,6 +25,12 @@ export interface Manifest {
   dataFrom: string;
   dataTo: string;
   planted: Planted[];
+  /**
+   * Generated players whose activity the generator ended before the last day of data, with the
+   * last day they could be active. A Keep flag on one of these is a true catch. A Keep flag on
+   * anyone else nobody planted is a false alarm.
+   */
+  stopped: Record<string, string>;
 }
 
 const R = 100;
@@ -95,7 +101,8 @@ function paydayBump(day: LocalDay): number {
   return 1;
 }
 
-function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink: Sink): void {
+/** Writes one generated player. Returns the last day they were allowed to be active. */
+function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink: Sink): { code: string; lastActive: LocalDay } {
   const rng = makeRng(mix(o.seed, index));
   const code = `P-${String(10000 + index)}`;
   const archetype = rng.weighted(ARCHETYPES);
@@ -233,6 +240,7 @@ function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink
   }
 
   sink.player(p);
+  return { code, lastActive };
 }
 
 export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
@@ -245,7 +253,11 @@ export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
   const cutoff = atLocal(o.end, 23, 59) + 59_000;
 
   const planted = writePlanted(sink, start, o.end, cutoff);
-  for (let i = 0; i < o.players - PLANTED_COUNT; i++) regular(i, o, start, cutoff, sink);
+  const stopped: Record<string, string> = {};
+  for (let i = 0; i < o.players - PLANTED_COUNT; i++) {
+    const made = regular(i, o, start, cutoff, sink);
+    if (made.lastActive < o.end) stopped[made.code] = isoOfDay(made.lastActive);
+  }
 
   return {
     generator: "londa-sample",
@@ -256,6 +268,7 @@ export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
     dataFrom: formatDayWithYear(start),
     dataTo: formatDayWithYear(o.end),
     planted,
+    stopped,
   };
 }
 

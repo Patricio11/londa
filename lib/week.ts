@@ -100,3 +100,15 @@ export function resolveWeek(asked: string | undefined | null, now: Date): Week {
   if (!parsed || parsed.monday > current.monday) return current;
   return parsed;
 }
+
+/** "2026-11-29" to a day number. */
+export function dayFromIso(iso: string): LocalDay {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return dayOfYmd(y, m, d);
+}
+
+/** A day number to "2026-11-29". */
+export function isoOfDay(day: LocalDay): string {
+  const p = ymdOf(day);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
