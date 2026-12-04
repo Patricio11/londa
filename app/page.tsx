@@ -41,7 +41,7 @@ export default async function Landing() {
   const session = await getSession();
   // The platform owner reads no operator's lists: the demo opens on their requests.
   const demo = session && can(session.member.roles, "platform.requests") && !can(session.member.roles, "desk.see") ? "/requests" : "/desk";
-  const contact = process.env.LONDA_CONTACT_EMAIL?.trim();
+  const contact = process.env.LONDA_CONTACT_EMAIL?.trim() || "info@londaza.com";
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-14 px-5 pt-8 pb-20 desk:px-10" data-testid="landing">
@@ -133,17 +133,13 @@ export default async function Landing() {
         </div>
         <div className="flex flex-col gap-2" data-testid="contact">
           <h2 className="text-[17px] font-semibold">Get in touch</h2>
-          {contact ? (
-            <p className="text-ink-2">
-              Write to{" "}
-              <a href={`mailto:${contact}`} className="font-medium text-blue underline underline-offset-2">
-                {contact}
-              </a>
-              .
-            </p>
-          ) : (
-            <p className="text-ink-2">Not built yet. The address to write to is set before launch.</p>
-          )}
+          <p className="text-ink-2">
+            Write to{" "}
+            <a href={`mailto:${contact}`} className="font-medium text-blue underline underline-offset-2">
+              {contact}
+            </a>
+            .
+          </p>
         </div>
       </section>
     </main>

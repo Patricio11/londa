@@ -11,6 +11,7 @@ test("the app boots in both themes with the ribbon showing", async ({ page }) =>
   // The landing page, with the ribbon, opens the demo on the Desk.
   await page.goto("/");
   await expect(page.getByTestId("landing")).toBeVisible();
+  await expect(page.getByTestId("contact").getByRole("link", { name: "info@londaza.com" })).toHaveAttribute("href", "mailto:info@londaza.com");
   await expect(page.getByTestId("sample-ribbon")).toHaveText("Sample dataThese players are not real.");
   await page.getByTestId("open-demo").click();
   await expect(page).toHaveURL(/\/desk$/);

@@ -196,9 +196,9 @@ On the production build (`npm run build`, then the tests' own `next start`), 202
 - The full sample (5 000 players) was imported with its seventh file, and the check was read
   against the manifest: 8 of 8.
 
-## Choices made here, for the owner to confirm
+## Choices made here, confirmed by the owner on 2026-12-04
 
-These are business facts chosen so the phase could be built:
+These are business facts chosen so the phase could be built. The owner confirmed them all:
 
 - **When a lock starts for the check:** the Monday of the week its list was for. Londa built the
   list from the data to the Sunday before. The operator may only have seen it later that Monday.
@@ -208,8 +208,8 @@ These are business facts chosen so the phase could be built:
   so a message cannot be placed inside one.
 - **Who sees Messages sent:** those who read the evidence. Not the retention lead, who runs the
   campaigns.
-- **The landing page's words.** The contact line says "Not built yet" until an address is set in
-  `LONDA_CONTACT_EMAIL`. Which address?
+- **The landing page's contact:** info@londaza.com (londaza.com is the domain). `LONDA_CONTACT_EMAIL`
+  can override it.
 
 ## What could not be proven
 

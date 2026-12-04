@@ -126,8 +126,8 @@ releasing the lock on the record, with a reason.
   consent when each message went out, and the pack counts the breaches. The landing page at `/` is built
   from real screens (`scripts/landing-shots.mjs`). `docs/DEMO.md` is the seven-minute demo, followed by
   `tests/e2e/demo.spec.ts` on a laptop and a phone in both themes. See `docs/completed/PHASE_9_COMPLETE.md`
-  and `docs/completed/PART_A_COMPLETE.md`. Still open: a person to follow the demo unaided, and the
-  landing page's contact address (`LONDA_CONTACT_EMAIL`).
+  and `docs/completed/PART_A_COMPLETE.md`. Still open: a person to follow the demo unaided. The landing
+  page offers info@londaza.com (londaza.com is the domain). The owner confirmed the sent-check rules on 2026-12-04.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
