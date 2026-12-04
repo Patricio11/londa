@@ -62,6 +62,10 @@ A user may hold more than one role at one operator.
   - [ ] Has your board asked for evidence of responsible-gambling controls?
   - [ ] Could you export deposits, bets and withdrawals as files without personal details?
   - [ ] What would a weekly list that kept 5% more players be worth to you each month?
+  - [ ] What is your net revenue per active player each month, after winnings and bonuses?
+  - [ ] How many players placed a bet in the last 30 days?
+  - [ ] What do you pay today for CRM and compliance, in tools and in staff?
+  - [ ] At what monthly price would this be an easy yes, and at what price a no?
 - [ ] Write up each conversation the same day in `docs/validation/`.
 - [ ] After five, write `docs/validation/DECISION.md`: the one problem at least three operators
       described without prompting, or the plain statement that there was none.
@@ -561,6 +565,28 @@ touching anything, and a missing file produces the alert instead.
 ## Phase 15: Plans and billing
 - [ ] Plans in a table the platform admin edits. Price comes from the Validation track and the
       pilot, not from a guess in this document.
+- [ ] **The starting guess to test** (agreed with the owner, 2026-12-04). Not the price: the
+      operator calls and the pilot set that.
+
+      | Tier | Active players | Monthly, excluding VAT |
+      |---|---|---|
+      | Starter | up to 20,000 | R15,000, and test about R10,000 in the calls |
+      | Standard | 20,000 to 75,000 | R28,000 |
+      | Large | 75,000 and up | R45,000 |
+
+  - **Active players:** placed a bet in the last 30 days, counted from the operator's own
+    imported files, averaged over three months, so a tier does not jump on one busy month.
+  - **Flat monthly fee.** Never per message and never per flag: harm is not a revenue line.
+  - **Pilot:** 60 days free (Phase 13). The first three operators then pay a founding price,
+    about 40% off for a year, for feedback and a reference.
+  - **Setup fee** of R10,000 to R20,000 for rule tuning and onboarding, from the fourth
+    operator. The pilot operators pay none.
+  - **The case rests on two legs.** Compliance first: the evidence pack, the sealed audit log
+    and the locks, for less than a second compliance hire. Retention second: priced on the
+    operator's net revenue per active player (not deposits), and checked against their own
+    Results tab at the end of the pilot, not against an assumed 1%.
+  - **Comparison:** one source put Optimove at $10,000 or more a month. Check it before it goes
+    in a pitch.
 - [ ] Billing by invoice and EFT first. Card billing only when there are enough operators to
       justify it.
 - [ ] A trial that ends in read-only, never in deletion.
