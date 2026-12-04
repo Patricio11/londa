@@ -19,6 +19,8 @@ export default defineConfig({
     env: {
       LONDA_FIXED_NOW: FIXED_NOW,
       SAMPLE_DATA: "1",
+      // A stand-in for the assistant, so plain-language filters are tested without a key or a network (lib/ai/filters.ts).
+      LONDA_AI_FAKE: "1",
       DATABASE_URL: process.env.DATABASE_URL ?? "postgres://londa:londa@localhost:5440/londa",
     },
   },

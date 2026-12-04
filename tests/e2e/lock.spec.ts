@@ -517,7 +517,7 @@ test("every door: no locked or unconsented player comes out of any of them", asy
   const whys = new Set(forbiddenRows.map((r) => r.why as string));
   for (const why of ["no opt-in", "self-excluded", "under review", "Protect lock", "at Concern"]) expect(whys, why).toContain(why);
 
-  expect(DOORS.map((d) => d.id)).toEqual(["keep.rows", "keep.mark_contacted", "lists.preview", "lists.export"]);
+  expect(DOORS.map((d) => d.id)).toEqual(["keep.rows", "keep.mark_contacted", "lists.preview", "lists.export", "messages.draft"]);
   for (const door of DOORS) {
     const out = await door.codes(orgId, week, run, now);
     expect(out.length, `${door.id} lets nobody out, so it proves nothing`).toBeGreaterThan(0);

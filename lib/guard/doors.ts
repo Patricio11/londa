@@ -7,6 +7,7 @@ import { sql } from "@/db/client";
 import type { RunRecord } from "@/db/queries/work";
 import { buildList, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES } from "@/lib/lists/build";
 import { exportList, listSaved } from "@/lib/lists/saved";
+import { keepDraftsFor } from "@/lib/messages/draft";
 import { contactRefusal } from "@/lib/work/contact";
 import { buildWeek } from "@/lib/work/view";
 import type { Week } from "@/lib/week";
@@ -68,6 +69,19 @@ export const DOORS: readonly Door[] = [
         if (file.ok) for (const code of file.codes) out.add(code);
       }
       return [...out];
+    },
+  },
+  {
+    id: "messages.draft",
+    what: "The Keep message drafts on a player's page, asked about every player the operator has",
+    files: ["lib/messages/draft.ts"],
+    codes: async (orgId, week, _run, now) => {
+      const players = await sql<Array<{ code: string }>>`
+        select player_code as code from players where org_id = ${orgId}
+        union select player_code from run_players where org_id = ${orgId}`;
+      const out: string[] = [];
+      for (const p of players) if ((await keepDraftsFor(orgId, week.id, p.code, "Door test", now)).length > 0) out.push(p.code);
+      return out;
     },
   },
 ];

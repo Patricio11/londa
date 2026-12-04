@@ -1,0 +1,1 @@
+ALTER TABLE "orgs" ADD COLUMN "ai_filters_on" boolean DEFAULT false NOT NULL;

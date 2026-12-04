@@ -15,6 +15,8 @@ export const orgs = pgTable("orgs", {
   licenceNumber: text("licence_number"),
   /** True for a generated operator. Its screens always carry the sample ribbon. */
   isSample: boolean("is_sample").notNull().default(false),
+  /** Plain-language filters in the list builder. Off unless an operator admin switches it on, and only works with a key in the environment. */
+  aiFiltersOn: boolean("ai_filters_on").notNull().default(false),
   createdAt: at("created_at").notNull(),
 });
 

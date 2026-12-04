@@ -111,9 +111,9 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
 });
 
 test("a screen that is not built says so", async ({ page }) => {
-  await page.goto("/rules");
+  await page.goto("/team");
   await expect(page.getByRole("heading", { name: "Not built yet" })).toBeVisible();
-  await expect(page.getByText("Rules arrives in Phase 8 of the roadmap.")).toBeVisible();
+  await expect(page.getByText("Team arrives in Phase 10 of the roadmap.")).toBeVisible();
   await page.goto("/no-such-screen");
   await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
 });
@@ -174,8 +174,8 @@ test("on a phone the menu is a bottom tab bar with More, not a hamburger", async
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await sheet.getByRole("button", { name: "Switch to light theme" }).click();
 
-  await sheet.getByRole("link", { name: "Rules" }).click();
-  await expect(page).toHaveURL(/\/rules$/);
+  await sheet.getByRole("link", { name: "Team" }).click();
+  await expect(page).toHaveURL(/\/team$/);
   await expect(sheet).toBeHidden();
   await expect(bar.getByRole("button", { name: "More" })).toHaveClass(/text-blue/);
 

@@ -50,6 +50,13 @@
       "when": 1796357432211,
       "tag": "0006_packs",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796359127163,
+      "tag": "0007_ai_filters",
+      "breakpoints": true
     }
   ]
 }

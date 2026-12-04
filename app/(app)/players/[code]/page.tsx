@@ -23,6 +23,9 @@ import { LOCK_REASON_LABEL, promotable, type LockReason } from "@/lib/guard/prom
 import { LOCK_RELEASE_AFTER_DAYS, releasable } from "@/lib/guard/locks";
 import { can } from "@/lib/guard/roles";
 import { loadStandings, lockReasons, standingOf } from "@/lib/guard/standing";
+import { CopyDraft } from "@/components/messages/CopyDraft";
+import { keepDraftsFor } from "@/lib/messages/draft";
+import { saferGamblingMessage } from "@/lib/messages/templates";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
@@ -219,6 +222,10 @@ export default async function PlayerPage({
   const release = stands.lock && newestWeek ? releasable({ lastHarmAsOf: dayFromIso(stands.lock.lastHarmAsOf), newestAsOf: newestWeek.monday - 1 }) : null;
   const showLockPanel = locked || mayReview || pastLocks.length > 0;
   const mayContact = current && onKeep && standing.ok && !contactedThisWeek && can(roles, "keep.work");
+  // Drafts are for the newest week and for those who do the work. A Keep draft asks the lock rule itself:
+  // a player who may not be contacted has none.
+  const keepDrafts = current && onKeep && can(roles, "keep.work") ? await keepDraftsFor(orgId, week.id, code, session.org.name, now) : [];
+  const safer = mayRecord ? saferGamblingMessage(session.org.name, "en") : null;
 
   return (
     <>
@@ -400,6 +407,26 @@ export default async function PlayerPage({
                     ))}
                   </ol>
                 ) : null}
+              </section>
+            ) : null}
+            {keepDrafts.length > 0 || safer?.ok ? (
+              <section className={PANEL} aria-label="Message drafts" data-testid="message-drafts">
+                <div className={PANEL_HEAD}>
+                  <h2 className="text-[15px] font-semibold">Message drafts</h2>
+                  <p className="text-[13px] text-ink-2">Copy the text into your own sending tool. Londa sends nothing.</p>
+                </div>
+                <div className="flex flex-col gap-5 px-5 py-4">
+                  {safer?.ok ? <CopyDraft title="Safer-gambling message. The wording is fixed." text={safer.text} testId="safer-draft" /> : null}
+                  {keepDrafts.map((d) =>
+                    d.text ? (
+                      <CopyDraft key={d.signalId} title={`For the reason: ${d.reason}`} text={d.text} testId={`keep-draft-${d.signalId}`} />
+                    ) : (
+                      <p key={d.signalId} className="text-[13px] text-ink-2" data-testid={`keep-draft-${d.signalId}`}>
+                        {d.reason}: {d.why}
+                      </p>
+                    ),
+                  )}
+                </div>
               </section>
             ) : null}
             <section className={PANEL} aria-label="Action log" data-testid="action-log">

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getRun } from "@/db/queries/work";
+import { AskFilters } from "@/components/lists/AskFilters";
 import { SaveForm } from "@/components/lists/SaveForm";
+import { getAiFiltersOn } from "@/db/queries/orgs";
+import { aiConfigured } from "@/lib/ai/filters";
 import { LinkButton } from "@/components/ui/Button";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { BlockedState, EmptyState } from "@/components/ui/State";
@@ -48,6 +51,8 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
   }
 
   const filters = parseFilters(await searchParams);
+  // Plain-language filters show only when the environment has a key and an operator admin has switched them on.
+  const ask = aiConfigured() && (await getAiFiltersOn(orgId));
   const built = await buildList(orgId, filters, week, run, now);
   const lines = heldLines(built.heldCounts);
 
@@ -63,6 +68,8 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
         Choose who the list is for. Londa then takes out everyone who may not be promoted to, and says who and why. Built on
         Week {week.week}, from the data up to {formatDayWithYear(dayFromIso(run.asOf))}.
       </p>
+
+      {ask ? <AskFilters weekNumber={week.week} /> : null}
 
       <div className="@container">
         <div className="grid grid-cols-1 items-start gap-6 @[980px]:grid-cols-[260px_300px_minmax(0,1fr)]">

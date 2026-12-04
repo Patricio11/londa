@@ -2,6 +2,7 @@
 // flags with the rule set version. A week's lists are built from the data up to the Sunday
 // before it. Running a week again replaces what was stored for it.
 
+import type { TransactionSql } from "postgres";
 import { sql } from "@/db/client";
 import { DEFAULT_RULE_SET, type RuleSet } from "@/lib/engine/rules";
 import { scorePlayer, skippedSignals } from "@/lib/engine/score";
@@ -32,7 +33,7 @@ export interface RunSummary {
 }
 
 /** The newest rule set of the operator. The shipped defaults are stored as version 1 the first time. */
-async function currentRuleSet(tx: typeof sql, orgId: string, now: Date): Promise<{ id: string; rules: RuleSet }> {
+export async function currentRuleSet(tx: typeof sql, orgId: string, now: Date): Promise<{ id: string; rules: RuleSet }> {
   const [found] = await tx<Array<{ id: string; document: RuleSet }>>`
     select id, document from rule_sets where org_id = ${orgId} order by version desc limit 1`;
   if (found) return { id: found.id, rules: found.document };
@@ -48,6 +49,68 @@ export function asOfFor(week: Week): LocalDay {
   return week.monday - 1;
 }
 
+export interface PlayerRow { player_code: string; keep_level: string; protect_level: string; keep_silenced: boolean }
+export interface FlagRow { player_code: string; list: string; signal_id: string; values: string; observed_on: string; silenced: boolean }
+export interface ScoredWeek { playersScored: number; stats: RunStats; playerRows: PlayerRow[]; flagRows: FlagRow[] }
+
+/**
+ * Scores one week under a rule set and writes nothing. The weekly run stores what this returns.
+ * The Rules screen calls it with a rule set that has not been saved, to show what would change.
+ */
+export async function scoreWeek(tx: TransactionSql, orgId: string, week: Week, rules: RuleSet): Promise<ScoredWeek> {
+  const asOf = asOfFor(week);
+  const asOfIso = isoOfDay(asOf);
+  const loaded = await loadFacts(tx, orgId, asOf, rules.quietAfterHarmDays);
+
+  // Harm in earlier runs: at Concern or Act now in any week inside the quiet-after-harm period.
+  const harmed = new Set(
+    (
+      await tx<Array<{ player_code: string }>>`
+        select distinct rp.player_code
+        from run_players rp join runs r on r.id = rp.run_id
+        where rp.org_id = ${orgId} and rp.protect_level in ('concern', 'act_now')
+          and r.as_of < ${asOfIso}::date and r.as_of > ${asOfIso}::date - ${rules.quietAfterHarmDays}::int`
+    ).map((r) => r.player_code),
+  );
+
+  // A lock that was open at any time inside the period counts as harm in the recent past too,
+  // however long ago the flags were: an unreleased lock keeps the player off Keep.
+  for (const r of await tx<Array<{ player_code: string }>>`
+    select distinct player_code from locks
+    where org_id = ${orgId} and since <= ${asOfIso}::date
+      and (ended_at is null or ended_at > (${asOfIso}::date - ${rules.quietAfterHarmDays}::int))`) {
+    harmed.add(r.player_code);
+  }
+
+  const stats: RunStats = {
+    flaggedBySignal: {},
+    keep: { likely: 0, very_likely: 0 },
+    protect: { watch: 0, concern: 0, act_now: 0 },
+    silencedPlayers: 0,
+    skipped: skippedSignals(rules, loaded.hasLimitsFile),
+  };
+  const playerRows: PlayerRow[] = [];
+  const flagRows: FlagRow[] = [];
+
+  for (const [code, facts] of loaded.facts) {
+    const withinPeriod = harmed.has(code) || (loaded.snapshots.get(code)?.lockedWithin ?? false);
+    const score = scorePlayer(facts, rules, loaded.context, { withinPeriod });
+    if (score.keep.length + score.protect.length + score.silenced.length === 0) continue;
+    playerRows.push({ player_code: code, keep_level: score.keepLevel, protect_level: score.protectLevel, keep_silenced: score.silenced.length > 0 });
+    if (score.keepLevel !== "none") stats.keep[score.keepLevel] += 1;
+    if (score.protectLevel !== "none") stats.protect[score.protectLevel] += 1;
+    if (score.silenced.length > 0) stats.silencedPlayers += 1;
+    const add = (list: string, silenced: boolean) => (r: (typeof score.keep)[number]) => {
+      flagRows.push({ player_code: code, list, signal_id: r.signalId, values: JSON.stringify(r.values), observed_on: isoOfDay(r.observedOn), silenced });
+      if (!silenced) stats.flaggedBySignal[r.signalId] = (stats.flaggedBySignal[r.signalId] ?? 0) + 1;
+    };
+    score.keep.forEach(add("keep", false));
+    score.protect.forEach(add("protect", false));
+    score.silenced.forEach(add("keep", true));
+  }
+  return { playersScored: loaded.facts.size, stats, playerRows, flagRows };
+}
+
 export async function runWeek(orgId: string, week: Week, now: Date): Promise<RunSummary> {
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${`londa.run.${orgId}`}))`;
@@ -58,58 +121,11 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
     const [have] = await tx<Array<{ n: number }>>`select count(*)::int as n from player_baselines where org_id = ${orgId} and as_of = ${asOfIso}::date`;
     if (!have || have.n === 0) await writeBaselines(tx, orgId, asOfIso);
 
-    const loaded = await loadFacts(tx, orgId, asOf, rules.quietAfterHarmDays);
-
-    // Harm in earlier runs: at Concern or Act now in any week inside the quiet-after-harm period.
-    const harmed = new Set(
-      (
-        await tx<Array<{ player_code: string }>>`
-          select distinct rp.player_code
-          from run_players rp join runs r on r.id = rp.run_id
-          where rp.org_id = ${orgId} and rp.protect_level in ('concern', 'act_now')
-            and r.as_of < ${asOfIso}::date and r.as_of > ${asOfIso}::date - ${rules.quietAfterHarmDays}::int`
-      ).map((r) => r.player_code),
-    );
-
-    // A lock that was open at any time inside the period counts as harm in the recent past too,
-    // however long ago the flags were: an unreleased lock keeps the player off Keep.
-    for (const r of await tx<Array<{ player_code: string }>>`
-      select distinct player_code from locks
-      where org_id = ${orgId} and since <= ${asOfIso}::date
-        and (ended_at is null or ended_at > (${asOfIso}::date - ${rules.quietAfterHarmDays}::int))`) {
-      harmed.add(r.player_code);
-    }
-
-    const stats: RunStats = {
-      flaggedBySignal: {},
-      keep: { likely: 0, very_likely: 0 },
-      protect: { watch: 0, concern: 0, act_now: 0 },
-      silencedPlayers: 0,
-      skipped: skippedSignals(rules, loaded.hasLimitsFile),
-    };
-    const playerRows: Array<{ player_code: string; keep_level: string; protect_level: string; keep_silenced: boolean }> = [];
-    const flagRows: Array<{ player_code: string; list: string; signal_id: string; values: string; observed_on: string; silenced: boolean }> = [];
-
-    for (const [code, facts] of loaded.facts) {
-      const withinPeriod = harmed.has(code) || (loaded.snapshots.get(code)?.lockedWithin ?? false);
-      const score = scorePlayer(facts, rules, loaded.context, { withinPeriod });
-      if (score.keep.length + score.protect.length + score.silenced.length === 0) continue;
-      playerRows.push({ player_code: code, keep_level: score.keepLevel, protect_level: score.protectLevel, keep_silenced: score.silenced.length > 0 });
-      if (score.keepLevel !== "none") stats.keep[score.keepLevel] += 1;
-      if (score.protectLevel !== "none") stats.protect[score.protectLevel] += 1;
-      if (score.silenced.length > 0) stats.silencedPlayers += 1;
-      const add = (list: string, silenced: boolean) => (r: (typeof score.keep)[number]) => {
-        flagRows.push({ player_code: code, list, signal_id: r.signalId, values: JSON.stringify(r.values), observed_on: isoOfDay(r.observedOn), silenced });
-        if (!silenced) stats.flaggedBySignal[r.signalId] = (stats.flaggedBySignal[r.signalId] ?? 0) + 1;
-      };
-      score.keep.forEach(add("keep", false));
-      score.protect.forEach(add("protect", false));
-      score.silenced.forEach(add("keep", true));
-    }
+    const { playersScored, stats, playerRows, flagRows } = await scoreWeek(tx, orgId, week, rules);
 
     const [run] = await tx<Array<{ id: string }>>`
       insert into runs (org_id, week_id, as_of, rule_set_id, rule_set_version, players_scored, stats, ran_at)
-      values (${orgId}, ${week.id}, ${asOfIso}::date, ${ruleSetId}, ${rules.version}, ${loaded.facts.size}, ${JSON.stringify(stats)}::jsonb, ${now.toISOString()}::timestamptz)
+      values (${orgId}, ${week.id}, ${asOfIso}::date, ${ruleSetId}, ${rules.version}, ${playersScored}, ${JSON.stringify(stats)}::jsonb, ${now.toISOString()}::timestamptz)
       on conflict (org_id, week_id) do update set
         as_of = excluded.as_of, rule_set_id = excluded.rule_set_id, rule_set_version = excluded.rule_set_version,
         players_scored = excluded.players_scored, stats = excluded.stats, ran_at = excluded.ran_at
@@ -148,7 +164,7 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
             and (l.ended_at is null or l.last_harm_as_of >= ${asOfIso}::date)
         )`;
 
-    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored: loaded.facts.size, stats };
+    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored: playersScored, stats };
   }) as Promise<RunSummary>;
 }
 

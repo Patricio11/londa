@@ -14,6 +14,7 @@ export type AuditAction =
   | "review.placed"
   | "review.ended"
   | "rules.changed"
+  | "settings.changed"
   | "pack.generated"
   | "pack.signed"
   | "audit.exported"

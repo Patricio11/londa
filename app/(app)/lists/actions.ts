@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getAiFiltersOn } from "@/db/queries/orgs";
+import { aiConfigured, askFilters, type Asked } from "@/lib/ai/filters";
 import { logAccess } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
@@ -33,4 +35,16 @@ export async function saveListAction(_: SaveState, form: FormData): Promise<Save
   });
   revalidatePath("/lists");
   redirect(`/lists/${result.id}`);
+}
+
+/**
+ * A question in plain words, turned into the builder's filters. Only the question leaves: no
+ * list is built here and no player is read. Refused unless the operator has switched it on.
+ */
+export async function askFiltersAction(question: string): Promise<Asked> {
+  const session = await getSession();
+  if (!session) return { ok: false, error: "That could not be done. Reload and try again." };
+  if (!can(session.member.roles, "lists.build_and_export")) return { ok: false, error: "Your role does not build promo lists." };
+  if (!aiConfigured() || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
+  return askFilters(question);
 }

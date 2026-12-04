@@ -42,3 +42,13 @@ export async function listMembers(orgId: string): Promise<Member[]> {
     roles: r.roles.filter(isRole),
   }));
 }
+
+/** Whether the operator has switched plain-language filters on. It still needs a key in the environment to work. */
+export async function getAiFiltersOn(orgId: string): Promise<boolean> {
+  const [row] = await db.select({ on: orgs.aiFiltersOn }).from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  return row?.on ?? false;
+}
+
+export async function setAiFiltersOn(orgId: string, on: boolean): Promise<void> {
+  await db.update(orgs).set({ aiFiltersOn: on }).where(eq(orgs.id, orgId));
+}

@@ -97,6 +97,11 @@ releasing the lock on the record, with a reason.
   every figure worked out from the records, generated then signed by a protection officer, frozen with
   its hash once signed, printing to four A4 pages. The audit screen with filters, search and an audited
   export. The sample licence number is SAMPLE-0000. See `docs/completed/PHASE_7_COMPLETE.md`.
+- **Built:** Phase 8, the Rules screen, message drafts and plain-language filters (2026-12-04). Every signal
+  with a switch and one threshold in a fixed range, a preview that writes nothing, versions with a note.
+  English Keep drafts with tokens filled and the fixed safer-gambling message (helpline 0800 006 008), as a
+  guarded door. Plain-language filters, off unless there is a key and an admin switches them on.
+  See `docs/completed/PHASE_8_COMPLETE.md`, which lists choices still to be confirmed.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -105,7 +110,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 8, the Rules screen, message drafts and plain-language filters.
+- **Next:** Phase 9, states, small screens, print, the demo gate.
 
 ---
 

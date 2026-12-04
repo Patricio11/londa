@@ -365,27 +365,27 @@ signed, and stays byte-identical after a later import.
 
 ---
 
-## Phase 8: Rules screen, message drafts, plain-language filters
+## Phase 8: Rules screen, message drafts, plain-language filters (shipped 2026-12-04)
 *Goal: the three things that make it pleasant, built last because none of them proves the core.*
 
 ### 8.1 Rules
-- [ ] `/rules`: every signal with its definition, threshold, on or off, and this week's count.
-- [ ] Changing a threshold within its permitted range shows a preview: how last week's lists
+- [x] `/rules`: every signal with its definition, threshold, on or off, and this week's count.
+- [x] Changing a threshold within its permitted range shows a preview: how last week's lists
       would have differed. Saving creates a new rule set version, audited. The next run uses it.
 
 ### 8.2 Message drafts
-- [ ] Templates per Keep reason, in English, with tokens. Staff copy the text into their own
+- [x] Templates per Keep reason, in English, with tokens. Staff copy the text into their own
       sending tool. Londa sends nothing.
-- [ ] Other languages are empty slots marked "Awaiting review by a first-language speaker" until
+- [x] Other languages are empty slots marked "Awaiting review by a first-language speaker" until
       a reviewer is named and has approved the wording.
-- [ ] No template exists for any Protect reason except the safer-gambling message, whose wording
+- [x] No template exists for any Protect reason except the safer-gambling message, whose wording
       is fixed and carries the national helpline (verify the number at build).
 
 ### 8.3 Plain-language filters (AI, off by default)
-- [ ] An adapter that turns a question into a filter object from the list builder's own schema.
+- [x] An adapter that turns a question into a filter object from the list builder's own schema.
       It is given the schema and the question. It is never given a row.
-- [ ] The result is shown as an editable filter sentence before anything runs.
-- [ ] Off unless the environment has a key and the operator admin has switched it on.
+- [x] The result is shown as an editable filter sentence before anything runs.
+- [x] Off unless the environment has a key and the operator admin has switched it on.
 
 **Done when:** a threshold change previews and versions correctly, an English draft copies with
 its tokens filled, an unreviewed language cannot be used, and with AI off the product is whole.
