@@ -65,9 +65,9 @@ There is deliberately no bright red and no bright green. This is not a win/lose 
 | `--ink` | `#1C1B19` | primary text |
 | `--ink-2` | `#55514A` | secondary text |
 | `--ink-3` | `#6E695F` | captions, quiet icons (darkened from `#8A857B` to pass AA) |
-| `--blue` | `#1F3A5F` | primary action, links, active nav, focus ring |
-| `--blue-press` | `#182E4C` | hover and pressed |
-| `--blue-soft` | `#E3E9F1` | selected row, active nav background |
+| `--blue` | `#322E7A` | primary action, links, active nav, focus ring |
+| `--blue-press` | `#262360` | hover and pressed |
+| `--blue-soft` | `#E7E6F4` | selected row, active nav background |
 | `--ochre` | `#8F5712` | Keep: text and marks (darkened from `#A8691A` to pass AA) |
 | `--ochre-soft` | `#F3E6CF` | Keep: tint |
 | `--clay` | `#A8432F` | Protect: text and marks |
@@ -84,8 +84,8 @@ There is deliberately no bright red and no bright green. This is not a win/lose 
 | `--sheet-2` | `#2A2723` |
 | `--rule` / `--rule-strong` | `#38342E` / `#524C43` |
 | `--ink` / `--ink-2` / `--ink-3` | `#F0ECE3` / `#B8B2A6` / `#9C968A` |
-| `--blue` / `--blue-soft` | `#9DBBE3` / `rgba(157,187,227,.18)` |
-| `--action` / `--action-press` / `--on-action` | `#3A6AAE` / `#406FB3` / `#FBFAF6` |
+| `--blue` / `--blue-soft` | `#B3B1F0` / `rgba(179,177,240,.18)` |
+| `--action` / `--action-press` / `--on-action` | `#5753B5` / `#615DC0` / `#FBFAF6` |
 | `--ochre` / `--ochre-soft` | `#E0AA55` / `rgba(224,170,85,.18)` |
 | `--clay` / `--clay-soft` | `#E8927D` / `rgba(232,146,125,.18)` |
 | `--lock` / `--lock-soft` | `#86C4B8` / `rgba(134,196,184,.18)` |

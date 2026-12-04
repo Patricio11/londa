@@ -11,11 +11,11 @@
   --ink: #1c1b19;
   --ink-2: #55514a;
   --ink-3: #6e695f;
-  --blue: #1f3a5f;
-  --blue-press: #182e4c;
-  --blue-soft: #e3e9f1;
-  --action: #1f3a5f;
-  --action-press: #182e4c;
+  --blue: #322e7a;
+  --blue-press: #262360;
+  --blue-soft: #e7e6f4;
+  --action: #322e7a;
+  --action-press: #262360;
   --on-action: #fbfaf6;
   --ochre: #8f5712;
   --ochre-soft: #f3e6cf;
@@ -32,7 +32,7 @@
      each pair at least ΔE 8 under protan and deutan, 15 under normal vision. Never used for text. */
   --viz-keep: #c08a10;
   --viz-protect: #b0384e;
-  --viz-blue: #2f6bb3;
+  --viz-blue: #5450c0;
   --viz-muted: #9b9588;
   color-scheme: light;
 }
@@ -46,12 +46,12 @@
   --ink: #f0ece3;
   --ink-2: #b8b2a6;
   --ink-3: #9c968a;
-  --blue: #9dbbe3;
-  --blue-press: #b8cfee;
-  --blue-soft: rgba(157, 187, 227, 0.18);
-  /* A filled button keeps a deep blue with light text. The pale link blue as a fill reads as washed out. */
-  --action: #3a6aae;
-  --action-press: #406fb3;
+  --blue: #b3b1f0;
+  --blue-press: #cac9f6;
+  --blue-soft: rgba(179, 177, 240, 0.18);
+  /* A filled button keeps a deep indigo with light text. The pale link colour as a fill reads as washed out. */
+  --action: #5753b5;
+  --action-press: #615dc0;
   --on-action: #fbfaf6;
   --ochre: #e0aa55;
   --ochre-soft: rgba(224, 170, 85, 0.18);
@@ -66,7 +66,7 @@
   --scrim: rgba(0, 0, 0, 0.62);
   --viz-keep: #c08a1c;
   --viz-protect: #e0607e;
-  --viz-blue: #5a8ee0;
+  --viz-blue: #8f8bf0;
   --viz-muted: #77715f;
   color-scheme: dark;
 }
@@ -373,8 +373,8 @@
     --ribbon: #ffffff;
     --on-ribbon: #000000;
     /* Paper is white whatever the screen's theme, so the marks take their light-theme colours. */
-    --blue: #1f3a5f;
-    --blue-soft: #e3e9f1;
+    --blue: #322e7a;
+    --blue-soft: #e7e6f4;
     --ochre: #8f5712;
     --ochre-soft: #f3e6cf;
     --clay: #a8432f;
@@ -383,7 +383,7 @@
     --lock-soft: #dce9e5;
     --viz-keep: #c08a10;
     --viz-protect: #b0384e;
-    --viz-blue: #2f6bb3;
+    --viz-blue: #5450c0;
     --viz-muted: #9b9588;
   }
   .no-print {
