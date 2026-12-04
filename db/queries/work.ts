@@ -7,12 +7,15 @@ export interface RunRecord {
   asOf: string;
   ruleSetVersion: number;
   playersScored: number;
+  /** When the week's lists were first built, and when they were last scored. */
+  firstScoredAt: Date;
+  ranAt: Date;
 }
 
 export async function getRun(orgId: string, weekId: string): Promise<RunRecord | null> {
-  const [r] = await sql<Array<{ id: string; week_id: string; as_of: string; rule_set_version: number; players_scored: number }>>`
-    select id, week_id, as_of::text as as_of, rule_set_version, players_scored from runs where org_id = ${orgId} and week_id = ${weekId}`;
-  return r ? { id: r.id, weekId: r.week_id, asOf: r.as_of, ruleSetVersion: r.rule_set_version, playersScored: r.players_scored } : null;
+  const [r] = await sql<Array<{ id: string; week_id: string; as_of: string; rule_set_version: number; players_scored: number; first_scored_at: string; ran_at: string }>>`
+    select id, week_id, as_of::text as as_of, rule_set_version, players_scored, first_scored_at, ran_at from runs where org_id = ${orgId} and week_id = ${weekId}`;
+  return r ? { id: r.id, weekId: r.week_id, asOf: r.as_of, ruleSetVersion: r.rule_set_version, playersScored: r.players_scored, firstScoredAt: new Date(r.first_scored_at), ranAt: new Date(r.ran_at) } : null;
 }
 
 export interface FlagRecord {

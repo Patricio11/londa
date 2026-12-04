@@ -151,7 +151,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
         <p className="max-w-[720px] text-ink-2">
           Every signal, what trips it, and how many players it flagged in the newest week. A signal can be switched off, and one
           threshold of each can be moved inside a fixed range. A change is previewed first, then saved as a new version. The next
-          import scores with it.
+          import scores with it. A week frozen before the change keeps the version it was built with.
         </p>
         <p className="text-[13px] text-ink-2" data-testid="rules-version">
           The rules are at <span className="font-medium text-ink">version {rules.version}</span>.

@@ -18,13 +18,13 @@ export interface KeepWeekResult extends WeekCounts {
 
 /** Scored weeks, newest first. */
 export async function scoredWeeks(orgId: string, limit: number): Promise<Array<{ week: Week; run: RunRecord }>> {
-  const rows = await sql<Array<{ id: string; week_id: string; as_of: string; rule_set_version: number; players_scored: number }>>`
-    select id, week_id, as_of::text as as_of, rule_set_version, players_scored from runs
+  const rows = await sql<Array<{ id: string; week_id: string; as_of: string; rule_set_version: number; players_scored: number; first_scored_at: string; ran_at: string }>>`
+    select id, week_id, as_of::text as as_of, rule_set_version, players_scored, first_scored_at, ran_at from runs
     where org_id = ${orgId} order by as_of desc limit ${limit}`;
   const out: Array<{ week: Week; run: RunRecord }> = [];
   for (const r of rows) {
     const week = parseWeekId(r.week_id);
-    if (week) out.push({ week, run: { id: r.id, weekId: r.week_id, asOf: r.as_of, ruleSetVersion: r.rule_set_version, playersScored: r.players_scored } });
+    if (week) out.push({ week, run: { id: r.id, weekId: r.week_id, asOf: r.as_of, ruleSetVersion: r.rule_set_version, playersScored: r.players_scored, firstScoredAt: new Date(r.first_scored_at), ranAt: new Date(r.ran_at) } });
   }
   return out;
 }

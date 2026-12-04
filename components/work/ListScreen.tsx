@@ -12,6 +12,7 @@ import type { SignalId } from "@/lib/engine/types";
 import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
+import { frozenWords } from "@/lib/run/frozen";
 import { getSession } from "@/lib/session";
 import { KEEP_LEVEL_LABEL, PROTECT_LEVEL_LABEL, PROTECT_STATUS_LABEL, type WorkList } from "@/lib/work/kinds";
 import { rowPowers } from "@/lib/work/powers";
@@ -146,6 +147,7 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
       <p className="max-w-[720px] text-ink-2">
         {copy.intro} Lists for {label.week}, built from the data up to {formatDayWithYear(dayFromIso(view.run.asOf))}.
         {powers.current ? "" : " This is an earlier week: it can be read, and work is recorded on the newest week."}
+        {frozenWords(view.run, now)}
       </p>
       {list === "keep" && view.comparison > 0 ? (
         <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="comparison-note">

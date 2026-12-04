@@ -294,7 +294,7 @@ test("the audit log lists what happened, filters, searches, pages, and its expor
   expect(download.suggestedFilename()).toBe("londa-audit-log-2026-12-03.csv");
   const { readFileSync } = await import("node:fs");
   const lines = readFileSync(await download.path(), "utf8").trim().split("\n");
-  expect(lines[0]).toBe("when,who,action,what_was_done,about,note");
+  expect(lines[0]).toBe("when,who,action,what_was_done,about,note,seal");
   expect(lines.length - 1).toBe(imports!.n);
   for (const line of lines.slice(1)) expect(line).toContain(",import.committed,Committed an import,");
   const exported = await sql`select actor_label, meta from audit_log where action = 'audit.exported'`;

@@ -180,11 +180,13 @@ export async function abandonImport(who: Who, id: string): Promise<void> {
 
 /** The weekly lists were scored: who set it off, which weeks, under which rules, and how many players it locked. */
 export async function logScored(who: Who, runs: RunSummary[], why: string): Promise<void> {
-  if (runs.length === 0) return;
-  const newest = runs.at(-1)!;
+  // Frozen weeks were left as they stood, so they are counted and not claimed as scored.
+  const scored = runs.filter((r) => !r.frozen);
+  if (scored.length === 0) return;
+  const newest = scored.at(-1)!;
   await logAccess({
-    orgId: who.orgId, actor: who.member, action: "weeks.scored", subject: { type: "weeks", id: `${runs[0]!.weekId} to ${newest.weekId}` }, reason: why,
-    meta: { weeks: runs.length, ruleSetVersion: newest.ruleSetVersion, newLocks: runs.reduce((sum, r) => sum + r.newLocks, 0) },
+    orgId: who.orgId, actor: who.member, action: "weeks.scored", subject: { type: "weeks", id: scored.length === 1 ? newest.weekId : `${scored[0]!.weekId} to ${newest.weekId}` }, reason: why,
+    meta: { weeks: scored.length, frozenLeftAlone: runs.length - scored.length, ruleSetVersion: newest.ruleSetVersion, newLocks: scored.reduce((sum, r) => sum + r.newLocks, 0) },
   });
 }
 

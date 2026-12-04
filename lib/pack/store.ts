@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { sql } from "@/db/client";
+import { auditHead } from "@/db/queries/audit";
 import { buildPack } from "@/lib/pack/figures";
 import { type Month, monthOfDay, parseMonth } from "@/lib/pack/month";
 import { renderPack } from "@/lib/pack/render";
@@ -80,10 +81,12 @@ export async function signPack(orgId: string, month: Month, member: { id: string
   if (!pack) return { ok: false, error: "Generate the pack before signing it." };
   if (pack.hash) return { ok: false, error: "This pack is already signed. A signed pack cannot be changed." };
   const doc = await buildPack(orgId, month, now);
-  const html = renderPack(doc, { name: member.displayName, at: now });
+  // The audit log as it stands now is printed in the pack, so the paper copy can be held against the log later.
+  const head = await auditHead(orgId);
+  const html = renderPack(doc, { name: member.displayName, at: now, audit: head.seal ? { entries: head.entries, seal: head.seal } : null });
   const hash = hashOf(html);
   const signed = await sql`
-    update packs set html = ${html}, hash = ${hash}, signed_by_member_id = ${member.id}, signed_by_label = ${member.displayName}, signed_at = ${now.toISOString()}::timestamptz
+    update packs set html = ${html}, hash = ${hash}, audit_entries = ${head.seal ? head.entries : null}::int, audit_seal = ${head.seal}::text, signed_by_member_id = ${member.id}, signed_by_label = ${member.displayName}, signed_at = ${now.toISOString()}::timestamptz
     where id = ${pack.id} and hash is null returning id`;
   return signed.length === 0 ? { ok: false, error: "This pack is already signed. A signed pack cannot be changed." } : { ok: true, hash };
 }

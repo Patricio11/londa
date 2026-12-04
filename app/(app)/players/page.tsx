@@ -14,6 +14,7 @@ import { can } from "@/lib/guard/roles";
 import { modelIsBehind } from "@/lib/model/rebuild";
 import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { bringUpToDate } from "./actions";
 
 export const metadata: Metadata = { title: "Players" };
@@ -107,7 +108,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
           </p>
           {can(session.member.roles, "imports.run") ? (
             <form action={bringUpToDate}>
-              <Button type="submit">Bring the figures up to date</Button>
+              <SubmitButton working="Bringing them up to date">Bring the figures up to date</SubmitButton>
             </form>
           ) : (
             <p className="text-ink-2">An operator admin can bring them up to date.</p>

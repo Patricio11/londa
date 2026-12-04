@@ -260,6 +260,12 @@ is on neither, every flag carries a readable reason and a rule version, and the 
 - [x] Assign an owner to a row. Mark a Keep player contacted (channel, offer). Record an action
       on a Protect player (the fixed action list plus a required note).
 - [x] The week picker moves every one of these screens to an earlier run.
+- [x] **Frozen weeks** (shipped 2026-12-04). A week's lists can be scored again during the
+      calendar week they were first built in. After that they are frozen: no import and no rule
+      change alters the players, the reasons or the rule set version. The screens say so.
+- [x] **The player timeline** (shipped 2026-12-04). On the player page, one line of time read
+      from the runs and the audit log: each change of place on a list, each lock and release,
+      the work recorded, and who opened the page. Each role sees its own part.
 - [x] **Locked players are not on the Keep list.** They appear in Locked this week on the Desk
       and on `/players` with the lock tag. A Keep player with no marketing opt-in stays on the
       list, marked "No marketing consent", with no contact action.
@@ -359,6 +365,11 @@ comparison group appears in any promo list or export, and no locked player is ev
 - [x] Clean print in black on white with the level marks intact. The sample ribbon prints.
 - [x] `/audit`: who opened, exported, released, changed or generated what, filterable, exportable
       (and that export is itself audited).
+- [x] **The audit log is sealed** (shipped 2026-12-04). The database seals each entry to the one
+      before it as it is written and refuses a change or a removal. `/audit` shows the newest
+      seal and has a check that works every seal out again and says where the chain breaks. A
+      signed pack prints the seal of its day, and the check says when a pack's seal is gone
+      from the log. The export carries each entry's seal.
 
 **Done when:** a month's pack generates from the sample data, prints to four clean pages, can be
 signed, and stays byte-identical after a later import.
@@ -401,6 +412,15 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
 - [ ] Dark theme pass. Print pass on the pack, a player page and a list.
 - [ ] Keyboard pass and an automated accessibility sweep.
 - [ ] The landing page, built from real screens with the ribbon showing.
+- [ ] **Clocks on the Protect list.** How long each Act now and Concern player has waited for a
+      first action, a warning before the deadline, and the figures in the pack. Needs the
+      owner's answer: the deadline for each level (Act now is 2 working days today).
+- [ ] **Results that say whether they are chance.** On the Results tab, how likely the gap
+      between the two groups is to be chance, in plain words, and what the kept players are
+      worth in rand. Needs the owner's answer: how a kept player's worth is counted.
+- [ ] **The sent-campaign check.** A seventh file: what the operator's own tool sent, and to
+      whom. Londa names every message that reached a locked, excluded or no-consent player,
+      and the pack counts them. Proven on a generated campaign file.
 - [ ] A written demo script in `docs/DEMO.md`: seven minutes, Desk to pack.
 - [ ] `docs/completed/PART_A_COMPLETE.md` including the false-alarm numbers from Phase 3.
 
@@ -490,6 +510,8 @@ a throwaway operator, and the review's findings are closed or written down as ac
 - [ ] Tune thresholds from those verdicts. Version the rule set. Repeat for three weeks.
 - [ ] Agree what "kept" means for them and run the comparison group for at least six weeks.
 - [ ] Produce the first two monthly packs. Ask what their board would want that is missing.
+- [ ] **Drafts in four more languages.** A first-language speaker reviews isiZulu, isiXhosa,
+      Afrikaans and Sesotho wording, is named as the reviewer, and the slots become usable.
 - [ ] Write `docs/completed/PILOT_REPORT.md`: flag accuracy as judged by their officer, retention
       result with counts, hours it saved, what they would pay.
 
@@ -504,6 +526,14 @@ numbers, and they have said yes or no to paying.
 - [ ] The weekly run starts automatically after the import lands.
 - [ ] A Monday email to each role: counts and a link, never a player code in the email body.
 - [ ] An alert to the operator admin when an expected file has not arrived.
+- [ ] **The monthly pack on a schedule.** Generated on the first of the month and waiting for
+      the protection officer's signature, with a reminder while it is unsigned.
+- [ ] **The lock, asked from outside.** A read-only address the operator's CRM and bonus engine
+      ask before a promotion goes out: may this player be promoted, yes or no and why. Every
+      question is audited. It needs the real accounts and keys of Phases 10 and 12.
+- [ ] **The audit seal, kept outside.** The newest seal is sent each day to a place Londa cannot
+      write to afterwards (the Monday email, or the operator's own store), so a log sealed
+      again from end to end is caught without waiting for a signed pack.
 
 **Done when:** a file dropped on Sunday night produces Monday's lists and email with no one
 touching anything, and a missing file produces the alert instead.

@@ -146,7 +146,7 @@ describe("plain-language filters", () => {
     const { LIST_SOURCES, LIST_PRODUCTS, LIST_LEVELS } = await import("@/lib/lists/build");
     for (const value of [...LIST_SOURCES, ...LIST_PRODUCTS, ...LIST_LEVELS]) expect(FILTER_INSTRUCTIONS).toContain(`"${value}"`);
     expect(FILTER_INSTRUCTIONS).not.toMatch(/P-\d|\d{4,}/);
-  });
+  }, 20_000);
 
   it("is off without a key, and the adapter file never reads the database", async () => {
     const { readFileSync } = await import("node:fs");

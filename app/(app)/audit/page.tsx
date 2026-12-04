@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auditActors, listAudit } from "@/db/queries/audit";
+import { auditActors, auditHead, listAudit } from "@/db/queries/audit";
+import { SealPanel } from "@/components/audit/SealPanel";
 import { Button, buttonClass, LinkButton } from "@/components/ui/Button";
 import { HiddenField } from "@/components/ui/HiddenField";
 import { Pager } from "@/components/ui/Pager";
@@ -36,7 +37,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actor = actors.find((a) => a === asked.actor);
   const q = (asked.q ?? "").trim().slice(0, 40);
   const page = Math.max(1, Math.floor(Number(asked.page)) || 1);
-  const { rows, total } = await listAudit(orgId, { action, actor, q }, { page, pageSize: PAGE_SIZE });
+  const [{ rows, total }, head] = await Promise.all([listAudit(orgId, { action, actor, q }, { page, pageSize: PAGE_SIZE }), auditHead(orgId)]);
 
   const query = (o: { page?: number } = {}) => {
     const p = new URLSearchParams();
@@ -65,6 +66,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           Export {filtered ? "these entries" : "the log"}
         </a>
       </div>
+
+      <SealPanel entries={formatCount(head.entries)} seal={head.seal} />
 
       <div className="flex flex-col gap-3">
         <FilterBar filters={filters} />

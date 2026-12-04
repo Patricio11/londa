@@ -101,12 +101,16 @@ releasing the lock on the record, with a reason.
   with a switch and one threshold in a fixed range, a preview that writes nothing, versions with a note.
   English Keep drafts with tokens filled and the fixed safer-gambling message (helpline 0800 006 008), as a
   guarded door. Plain-language filters, off unless there is a key and an admin switches them on.
-  See `docs/completed/PHASE_8_COMPLETE.md`. Its choices were confirmed by the owner on 2026-12-04, bar one
-  open question: whether past weeks keep the rules they were first scored with.
+  See `docs/completed/PHASE_8_COMPLETE.md`. Its choices were confirmed by the owner on 2026-12-04, and the one
+  open question (do past weeks keep their rules) is answered by frozen weeks.
 - **Built:** the audit log made complete (2026-12-04). Every action writes who did it: uploads, discards,
   scoring, locks the rules place (actor "Londa"), packs opened to print, assistant questions, and every
   refusal. `tests/unit/audit.test.ts` fails when an action is added with no record.
   See `docs/completed/AUDIT_COMPLETE.md`.
+- **Built:** three things to rely on (2026-12-04). The audit log is sealed entry to entry by the database
+  and can be checked on `/audit`. A week is frozen once the calendar week it was built in is over. The
+  player page has a timeline of everything about the player. See `docs/completed/TRUST_COMPLETE.md`.
+  Six more features are placed in the roadmap: three in Phase 9, one in Phase 13, three in Phase 14.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.

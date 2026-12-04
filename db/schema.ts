@@ -82,8 +82,15 @@ export const auditLog = pgTable(
     reason: text("reason"),
     meta: jsonb("meta").$type<Record<string, unknown>>(),
     at: at("at").notNull(),
+    /**
+     * The seal (migration 0008). The database fills both as the row is written: the seal of the
+     * entry before, and the SHA-256 of that seal with this entry's own fields. Change or remove
+     * an entry and every seal after it stops matching. Nothing in the app writes these.
+     */
+    prevHash: text("prev_hash"),
+    hash: text("hash").notNull().default(""),
   },
-  (t) => [index("audit_log_org_at_idx").on(t.orgId, t.at)],
+  (t) => [index("audit_log_org_at_idx").on(t.orgId, t.at), index("audit_log_subject_idx").on(t.orgId, t.subjectType, t.subjectId), index("audit_log_org_id_idx").on(t.orgId, t.id)],
 );
 
 const cents = (name: string) => bigint(name, { mode: "number" });
@@ -396,6 +403,8 @@ export const runs = pgTable(
     /** Counts by signal and level, how many players quiet-after-harm silenced, and the signals skipped with why. */
     stats: jsonb("stats").notNull(),
     ranAt: at("ran_at").notNull(),
+    /** When this week's lists were first built. Once that calendar week is over, the week is frozen and is never scored again. */
+    firstScoredAt: at("first_scored_at").notNull(),
   },
   (t) => [unique("runs_org_week").on(t.orgId, t.weekId)],
 );
@@ -591,6 +600,9 @@ export const packs = pgTable(
     /** The whole document as signed, and its SHA-256. Null until signed. */
     html: text("html"),
     hash: text("hash"),
+    /** The audit log as it stood at signing: how many entries, and the seal of the newest. Printed in the pack. */
+    auditEntries: integer("audit_entries"),
+    auditSeal: text("audit_seal"),
   },
   (t) => [unique("packs_org_month").on(t.orgId, t.month)],
 );

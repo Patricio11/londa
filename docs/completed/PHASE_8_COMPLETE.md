@@ -104,8 +104,8 @@ operable. The stepper takes the arrow keys, Home and End.
 ## Choices made here, confirmed by the owner on 2026-12-04
 
 These are business facts chosen so the phase could be built. The owner agreed to them on
-2026-12-04. One question stays open: whether past weeks should keep the rules they were first
-scored with (see below).
+2026-12-04. The question left open here, whether past weeks should keep the rules they were
+first scored with, is answered by frozen weeks (`docs/completed/TRUST_COMPLETE.md`).
 
 - **The permitted ranges** in `lib/rules/spec.ts`, and that each signal has one movable
   threshold. The other numbers are tied to how much history the weekly run reads.

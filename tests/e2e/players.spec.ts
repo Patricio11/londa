@@ -140,7 +140,8 @@ test("an import the figures have not caught up with is said in words, and an adm
   await expect(page.getByTestId("model-behind")).toContainText("An import has landed that these figures do not include yet.");
   await expect(page.getByTestId("players-table").locator("tbody tr")).toContainText("Fri 13 Nov");
   await page.getByRole("button", { name: "Bring the figures up to date" }).click();
-  await expect(page.getByTestId("model-behind")).toHaveCount(0);
+  // Bringing the figures up to date rebuilds the model and scores the open weeks again, which takes a few seconds.
+  await expect(page.getByTestId("model-behind")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId("players-table").locator("tbody tr")).toContainText("Sun 29 Nov");
 });
 

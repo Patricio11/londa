@@ -14,6 +14,8 @@ import { dayFromIso } from "@/lib/week";
 export interface Signature {
   name: string;
   at: Date;
+  /** The audit log as it stood at signing. Null when it held nothing. */
+  audit?: { entries: number; seal: string } | null;
 }
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -196,7 +198,11 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
       `<div class="lp-sec"><h2>Signature</h2>` +
       `<p>${signature ? "I have reviewed this pack. It is a true account of what the records held when I signed it." : "This pack is a draft. It has not been reviewed or signed, and its figures move as records change."}</p>` +
       `<div class="lp-sign"><div><strong>${signature ? esc(signature.name) : ""}</strong><small>Protection officer</small></div><div><strong>${signature ? esc(formatDateTime(signature.at)) : ""}</strong><small>Date and time signed</small></div></div>` +
-      `<p class="lp-note">A signed pack is kept exactly as it was signed. Records imported or changed afterwards do not alter it.</p></div>`,
+      `<p class="lp-note">A signed pack is kept exactly as it was signed. Records imported or changed afterwards do not alter it.</p>` +
+      (signature?.audit
+        ? `<p class="lp-note">The audit log held ${n(signature.audit.entries)} ${signature.audit.entries === 1 ? "entry" : "entries"} when this pack was signed. Seal of the newest: <span style="font-family:monospace;word-break:break-all">${esc(signature.audit.seal)}</span>. The log can be checked against this seal at any time.</p>`
+        : "") +
+      `</div>`,
   );
 
   return `<style>${PACK_CSS}</style><div class="lp">${one}${two}${three}${four}</div>`;

@@ -16,6 +16,7 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "pack.generated": "Generated an evidence pack",
   "pack.signed": "Signed an evidence pack",
   "audit.exported": "Exported the audit log",
+  "audit.checked": "Checked the seal of the audit log",
   "import.committed": "Committed an import",
   "import.refused": "An import was refused",
   "owner.assigned": "Assigned an owner",
@@ -38,6 +39,7 @@ const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo l
 /** What the entry was about: "Player P-10134", "Pack 2026-11". A promo list or an import shows its name when the entry kept one. */
 export function subjectWords(type: string | null, id: string | null, meta: Record<string, unknown> | null): string {
   if (!type) return "";
+  if (type === "audit") return "Audit log";
   const name = typeof meta?.name === "string" ? meta.name : typeof meta?.fileName === "string" ? meta.fileName : null;
   const label = SUBJECT[type] ?? type;
   if (name && (type === "promo_list" || type === "import")) return `${label} ${name}`;

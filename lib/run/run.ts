@@ -1,6 +1,7 @@
 // The weekly run (ROADMAP.md Phase 3): for one week, score every active player and store the
 // flags with the rule set version. A week's lists are built from the data up to the Sunday
-// before it. Running a week again replaces what was stored for it.
+// before it. Running a week again replaces what was stored for it, until the week is frozen
+// (lib/run/frozen.ts): after that it is left exactly as it stands.
 
 import type { TransactionSql } from "postgres";
 import { sql } from "@/db/client";
@@ -9,6 +10,7 @@ import { scorePlayer, skippedSignals } from "@/lib/engine/score";
 import type { SignalId } from "@/lib/engine/types";
 import { writeBaselines } from "@/lib/model/rebuild";
 import { loadFacts } from "@/lib/run/facts";
+import { isFrozen } from "@/lib/run/frozen";
 import { dayFromIso, isoOfDay, type LocalDay, parseWeekId, shiftWeek, type Week, weekOfDay } from "@/lib/week";
 
 /** Weeks scored behind the newest one: enough to cover the 90 days quiet after harm looks back. */
@@ -32,6 +34,8 @@ export interface RunSummary {
   stats: RunStats;
   /** Players this run locked for the first time, or again after a release. */
   newLocks: number;
+  /** True when the week was frozen and so was left as it stood: nothing was scored or written. */
+  frozen: boolean;
 }
 
 /** The newest rule set of the operator. The shipped defaults are stored as version 1 the first time. */
@@ -120,14 +124,21 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
     const asOf = asOfFor(week);
     const asOfIso = isoOfDay(asOf);
 
+    // A frozen week is not scored again: its lists, its reasons and its rule set stay as staff saw them.
+    const [stored] = await tx<Array<{ id: string; as_of: string; rule_set_version: number; players_scored: number; stats: RunStats; first_scored_at: string }>>`
+      select id, as_of::text as as_of, rule_set_version, players_scored, stats, first_scored_at from runs where org_id = ${orgId} and week_id = ${week.id}`;
+    if (stored && isFrozen(new Date(stored.first_scored_at), now)) {
+      return { runId: stored.id, weekId: week.id, asOf: stored.as_of, ruleSetVersion: stored.rule_set_version, playersScored: stored.players_scored, stats: stored.stats, newLocks: 0, frozen: true };
+    }
+
     const [have] = await tx<Array<{ n: number }>>`select count(*)::int as n from player_baselines where org_id = ${orgId} and as_of = ${asOfIso}::date`;
     if (!have || have.n === 0) await writeBaselines(tx, orgId, asOfIso);
 
     const { playersScored, stats, playerRows, flagRows } = await scoreWeek(tx, orgId, week, rules);
 
     const [run] = await tx<Array<{ id: string }>>`
-      insert into runs (org_id, week_id, as_of, rule_set_id, rule_set_version, players_scored, stats, ran_at)
-      values (${orgId}, ${week.id}, ${asOfIso}::date, ${ruleSetId}, ${rules.version}, ${playersScored}, ${JSON.stringify(stats)}::jsonb, ${now.toISOString()}::timestamptz)
+      insert into runs (org_id, week_id, as_of, rule_set_id, rule_set_version, players_scored, stats, ran_at, first_scored_at)
+      values (${orgId}, ${week.id}, ${asOfIso}::date, ${ruleSetId}, ${rules.version}, ${playersScored}, ${JSON.stringify(stats)}::jsonb, ${now.toISOString()}::timestamptz, ${now.toISOString()}::timestamptz)
       on conflict (org_id, week_id) do update set
         as_of = excluded.as_of, rule_set_id = excluded.rule_set_id, rule_set_version = excluded.rule_set_version,
         players_scored = excluded.players_scored, stats = excluded.stats, ran_at = excluded.ran_at
@@ -176,7 +187,7 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
       await tx`insert into audit_log ${tx(rows, "org_id", "actor_label", "action", "subject_type", "subject_id", "reason", "at")}`;
     }
 
-    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored, stats, newLocks: locked.length };
+    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored, stats, newLocks: locked.length, frozen: false };
   }) as Promise<RunSummary>;
 }
 

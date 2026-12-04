@@ -11,6 +11,7 @@ import { getClock } from "@/lib/clock";
 import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
+import { frozenWords } from "@/lib/run/frozen";
 import { getSession } from "@/lib/session";
 import { resultSentence } from "@/lib/results/compare";
 import { rowPowers } from "@/lib/work/powers";
@@ -99,6 +100,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       <p className="text-[13px] text-ink-3" data-testid="run-line">
         Lists for {label.week}, built from the data up to {dataTo} with rule set version {view.run.ruleSetVersion}.
         {powers.current ? "" : " This is an earlier week: it can be read, and work is recorded on the newest week."}
+        {frozenWords(view.run, now)}
       </p>
 
       {/* Keep on the left and Protect on the right. On a narrow screen they stack, Protect first. */}

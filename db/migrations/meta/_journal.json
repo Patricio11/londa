@@ -57,6 +57,13 @@
       "when": 1796359127163,
       "tag": "0007_ai_filters",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796367780824,
+      "tag": "0008_seal_and_freeze",
+      "breakpoints": true
     }
   ]
 }

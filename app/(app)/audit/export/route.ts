@@ -30,9 +30,9 @@ export async function GET(request: Request): Promise<Response> {
   const q = (asked.get("q") ?? "").trim().slice(0, 40) || undefined;
   const { rows } = await listAudit(session.org.id, { action, actor, q }, null);
 
-  const lines = ["when,who,action,what_was_done,about,note"];
+  const lines = ["when,who,action,what_was_done,about,note,seal"];
   for (const r of rows) {
-    lines.push([r.at.toISOString(), r.actor, r.action, AUDIT_LABEL[r.action as AuditAction] ?? r.action, subjectWords(r.subjectType, r.subjectId, r.meta), r.reason ?? ""].map(cell).join(","));
+    lines.push([r.at.toISOString(), r.actor, r.action, AUDIT_LABEL[r.action as AuditAction] ?? r.action, subjectWords(r.subjectType, r.subjectId, r.meta), r.reason ?? "", r.hash].map(cell).join(","));
   }
   const now = getClock().now();
   await logAccess({

@@ -45,8 +45,8 @@ its record.
 
 ## What could not be proven
 
-- **That the log cannot be altered.** The app never edits or removes a row, but someone with the
-  database password could. Nothing yet makes tampering show.
+- **That the log cannot be altered.** Answered later the same day: the log is sealed and can be
+  checked. See `TRUST_COMPLETE.md` for what the seal does and does not catch.
 - **Reads of lists.** Opening the Desk, Keep or Protect is not recorded row by row, by design
   (ROADMAP Phase 1): it would bury the entries that matter.
 - **Sign-in and sign-out.** There is no real sign-in yet. The demo switcher is recorded.

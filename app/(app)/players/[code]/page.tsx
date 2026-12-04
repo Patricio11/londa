@@ -18,7 +18,7 @@ import { cx } from "@/lib/cx";
 import { isSerious, reasonFor, thresholdFor } from "@/lib/engine/reasons";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId, SignalResult } from "@/lib/engine/types";
-import { formatDateTime, formatDay, formatDayShort, formatDaysAgo, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
+import { formatDateTime, formatDay, formatDayShort, formatCount, formatDaysAgo, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
 import { LOCK_REASON_LABEL, promotable, type LockReason } from "@/lib/guard/promotable";
 import { LOCK_RELEASE_AFTER_DAYS, releasable } from "@/lib/guard/locks";
 import { can } from "@/lib/guard/roles";
@@ -26,13 +26,22 @@ import { loadStandings, lockReasons, standingOf } from "@/lib/guard/standing";
 import { CopyDraft } from "@/components/messages/CopyDraft";
 import { keepDraftsFor } from "@/lib/messages/draft";
 import { saferGamblingMessage } from "@/lib/messages/templates";
+import { frozenWords } from "@/lib/run/frozen";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
+import { playerTimeline, type TimelineKind } from "@/lib/work/timeline";
 import { buildTrace, weeklyTotals } from "@/lib/work/trace";
 import { dayFromIso, isoOfDay, localDayOf, parseWeekId, resolveWeek, startOfLocalDay, weekAt } from "@/lib/week";
 
 const RANGES = [30, 90, 180] as const;
+const TIMELINE_SHOWN = 80;
+const TIMELINE_VIEWS: Array<{ id: "all" | TimelineKind; label: string }> = [
+  { id: "all", label: "Everything" },
+  { id: "lists", label: "Lists" },
+  { id: "work", label: "Work" },
+  { id: "access", label: "Access" },
+];
 const CHART_WEEKS = 12;
 const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
 const CHANNEL_LABEL: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "email", app: "the app" };
@@ -50,7 +59,7 @@ export default async function PlayerPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ week?: string; range?: string }>;
+  searchParams: Promise<{ week?: string; range?: string; timeline?: string }>;
 }) {
   const session = await getSession();
   if (!session) return null;
@@ -115,8 +124,10 @@ export default async function PlayerPage({
   const today = localDayOf(now);
   const label = weekLabel(week);
   const weekQuery = asked.week && parseWeekId(asked.week)?.id === week.id ? `week=${week.id}` : "";
-  const hrefFor = (days: number) => {
-    const parts = [weekQuery, days === 30 ? "" : `range=${days}`].filter(Boolean).join("&");
+  const seeAccess = can(roles, "evidence_and_audit.read");
+  const timelineView = TIMELINE_VIEWS.find((v) => v.id === asked.timeline && (v.id !== "access" || seeAccess))?.id ?? "all";
+  const hrefFor = (days: number, view: string = timelineView) => {
+    const parts = [weekQuery, days === 30 ? "" : `range=${days}`, view === "all" ? "" : `timeline=${view}`].filter(Boolean).join("&");
     return `/players/${encodeURIComponent(code)}${parts ? `?${parts}` : ""}`;
   };
   const lastActive = head.lastActiveDay ? dayFromIso(head.lastActiveDay) : null;
@@ -194,13 +205,15 @@ export default async function PlayerPage({
   const toDay = week.id === weekAt(now).id ? today : asOf;
   const fromDay = toDay - range + 1;
   const chartFrom = asOf - CHART_WEEKS * 7 + 1;
-  const [events, opening, deposits, log, pastLocks] = await Promise.all([
+  const [events, opening, deposits, log, pastLocks, timelineAll] = await Promise.all([
     getTraceEvents(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
     getBalanceBefore(orgId, code, isoOfDay(fromDay)),
     getDepositDays(orgId, code, isoOfDay(Math.min(chartFrom, asOf - 14 - 41)), isoOfDay(asOf), isoOfDay(asOf)),
     getPlayerLog(orgId, code, { actions: seeProtectReasons, contacts: seeKeepReasons }),
     can(roles, "player.open_locked_in_full") ? getPastLocks(orgId, code) : Promise.resolve([]),
+    playerTimeline(orgId, code, { keep: seeKeepReasons, protect: seeProtectReasons, access: seeAccess }),
   ]);
+  const timeline = timelineView === "all" ? timelineAll : timelineAll.filter((e) => e.kind === timelineView);
 
   const shownFlags = score.flags.filter((f) => !f.silenced && (f.list === "keep" ? seeKeepReasons : seeProtectReasons));
   const silenced = seeProtectReasons ? score.flags.filter((f) => f.silenced) : [];
@@ -237,6 +250,7 @@ export default async function PlayerPage({
       {!current && run ? (
         <p className="text-[13px] text-ink-3">
           This is the record as {label.week} saw it, from the data up to {formatDayWithYear(asOf)}. Work is recorded on the newest week.
+          {frozenWords(run, now)}
         </p>
       ) : null}
 
@@ -480,6 +494,52 @@ export default async function PlayerPage({
           </div>
         </div>
       </div>
+
+      <section className={PANEL} aria-labelledby="timeline-title" data-testid="timeline">
+        <div className={cx(PANEL_HEAD, "flex flex-wrap items-center justify-between gap-3")}>
+          <div>
+            <h2 id="timeline-title" className="text-[15px] font-semibold">Timeline</h2>
+            <p className="max-w-[640px] text-[13px] text-ink-2">
+              Everything Londa holds about this player in one line of time, newest first: each change of place on a list, each lock
+              and release, the work recorded{seeAccess ? ", and who opened this page" : ""}. It is read from the weekly lists and the
+              audit log, in every week, whichever week is shown above.
+            </p>
+          </div>
+          <Segmented
+            label="Timeline shows"
+            testId="timeline-view"
+            segments={TIMELINE_VIEWS.filter((v) => v.id !== "access" || seeAccess).map((v) => ({ label: v.label, href: `${hrefFor(range, v.id)}#timeline-title`, current: v.id === timelineView }))}
+          />
+        </div>
+        {timeline.length === 0 ? (
+          <p className="px-5 py-4 text-ink-2" data-testid="timeline-empty">
+            {timelineAll.length === 0 ? "Nothing has happened to this player in Londa yet." : "Nothing of this kind is on the timeline."}
+          </p>
+        ) : (
+          <ol className="flex flex-col">
+            {timeline.slice(0, TIMELINE_SHOWN).map((e, i) => (
+              <li
+                key={`${e.at.getTime()}-${i}`}
+                data-testid="timeline-entry"
+                data-kind={e.kind}
+                className="grid gap-x-5 gap-y-0.5 border-b border-rule px-5 py-3 last:border-b-0 rail:grid-cols-[168px_minmax(0,1fr)_140px]"
+              >
+                <p className="font-mono text-[13px] text-ink-2">{e.week !== null ? `Lists for Week ${e.week}` : formatDateTime(e.at)}</p>
+                <div className="min-w-0">
+                  <p className="font-medium">{e.what}</p>
+                  {e.note ? <p className="text-[13px] text-ink-2">{e.note}</p> : null}
+                </div>
+                <p className="text-[13px] text-ink-2 rail:text-right">{e.who}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {timeline.length > TIMELINE_SHOWN ? (
+          <p className="border-t border-rule px-5 py-3 text-[13px] text-ink-2" data-testid="timeline-more">
+            The newest {TIMELINE_SHOWN} of {formatCount(timeline.length)} entries are shown.{seeAccess ? " The audit log, searched by this player's code, holds every one." : ""}
+          </p>
+        ) : null}
+      </section>
 
       <p className="text-[13px] text-ink-3">
         <Link href="/players" className="font-medium text-blue hover:text-blue-press">

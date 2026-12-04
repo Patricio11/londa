@@ -18,6 +18,7 @@ export type AuditAction =
   | "pack.generated"
   | "pack.signed"
   | "audit.exported"
+  | "audit.checked"
   | "import.committed"
   | "import.refused"
   | "owner.assigned"
