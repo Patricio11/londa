@@ -467,6 +467,18 @@ phone, in either theme, and reaches the signed pack with no dead end. **This is 
 - [ ] TOTP 2FA, required for protection officers, operator admins and platform admins.
 - [ ] Route guards and server-action guards per role. Viewers get absent actions, not disabled.
 - [ ] Platform console: create an operator, record the licence check, suspend.
+- [ ] **Integrations page** in the platform console, for the platform owner (asked by the owner,
+      2026-12-04). Each integration has one card: configure it, **Test** it with a real call
+      that says plainly what worked or failed, and switch it on or off. Keys are entered here,
+      never shown again after saving, encrypted at rest (Phase 12), and every change and test
+      is audited. First cards:
+  - **AI:** Claude or OpenAI, one chosen at a time, with the model. Replaces the keys in `.env`
+    (OpenAI is in use today). An operator admin still switches the assistant on for their own
+    operator; a model is never given a player.
+  - **Email, Resend:** the sender for sign-up, verification, reset and invites in this phase,
+    and the Monday email in Phase 14. Test sends a message to the platform owner.
+  - Later cards as they are built: the evidence seal sent outside (Phase 14), CRM lock checks
+    (Phase 14), live platform feeds (Part C). Each one is a card here, not a setting in code.
 
 **Done when:** each role signs in to the right view, a retention lead is refused a lock release
 by the server and not just the screen, and a second operator's user sees none of the first's data.
