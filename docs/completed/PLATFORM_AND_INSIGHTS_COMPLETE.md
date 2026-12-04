@@ -115,8 +115,11 @@ The owner chose OpenAI for now (2026-12-04). The model is `gpt-4.1-mini` unless 
 names another. With no OpenAI key and an `ANTHROPIC_API_KEY`, Claude answers instead. Either
 way the model is given the builder's fixed choices and the question, never a player, and its
 answer must fit a strict schema and is read again by the builder's own parser
-(`lib/ai/filters.ts`). The OpenAI call is tested against a stand-in; no real OpenAI request
-has been made from this machine.
+(`lib/ai/filters.ts`). The OpenAI call is tested against a stand-in, and was tried once with
+the owner's key on 2026-12-04 with `gpt-4.1-mini`: "Very likely Keep players who bet on sports"
+gave Keep, sports, very likely; "active in the last 30 days who play lucky numbers" gave the
+30-day source and lucky numbers; "spent over R10 000 last month" came back as not understood,
+so the builder says the filters cannot express it.
 
 ## Proof
 
