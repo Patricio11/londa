@@ -19,6 +19,10 @@ export type AuditAction =
   | "pack.signed"
   | "audit.exported"
   | "audit.checked"
+  | "request.made"
+  | "request.granted"
+  | "request.declined"
+  | "request.withdrawn"
   | "import.committed"
   | "import.refused"
   | "owner.assigned"
@@ -30,6 +34,7 @@ export type AuditAction =
   | "weeks.scored"
   | "lock.placed"
   | "pack.opened"
+  | "pack.downloaded"
   | "assistant.asked"
   | "access.refused";
 

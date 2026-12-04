@@ -405,6 +405,8 @@ export const runs = pgTable(
     ranAt: at("ran_at").notNull(),
     /** When this week's lists were first built. Once that calendar week is over, the week is frozen and is never scored again. */
     firstScoredAt: at("first_scored_at").notNull(),
+    /** Set when the platform owner grants a request to reopen a frozen week: it may be scored again until then. */
+    reopenedUntil: at("reopened_until"),
   },
   (t) => [unique("runs_org_week").on(t.orgId, t.weekId)],
 );
@@ -605,4 +607,51 @@ export const packs = pgTable(
     auditSeal: text("audit_seal"),
   },
   (t) => [unique("packs_org_month").on(t.orgId, t.month)],
+);
+
+/**
+ * Something an operator cannot do alone, asked of the platform owner with a note: reopen a
+ * frozen week, re-issue a signed pack. The platform owner grants or declines it with a note.
+ * Rows are only added to and decided once.
+ */
+export const platformRequests = pgTable(
+  "platform_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** "reopen_week" or "reissue_pack". */
+    kind: text("kind").notNull(),
+    /** The week ("2026-W48") or the month ("2026-11") it is about. */
+    subject: text("subject").notNull(),
+    note: text("note").notNull(),
+    askedByMemberId: uuid("asked_by_member_id").notNull().references(() => orgMembers.id),
+    askedByLabel: text("asked_by_label").notNull(),
+    askedAt: at("asked_at").notNull(),
+    /** "pending", "granted", "declined" or "withdrawn". */
+    status: text("status").notNull(),
+    decidedByMemberId: uuid("decided_by_member_id").references(() => orgMembers.id),
+    decidedByLabel: text("decided_by_label"),
+    decidedAt: at("decided_at"),
+    decisionNote: text("decision_note"),
+  },
+  (t) => [index("platform_requests_org_idx").on(t.orgId, t.status)],
+);
+
+/** A signed pack that was re-issued: the document exactly as it was signed, kept for good. */
+export const packIssues = pgTable(
+  "pack_issues",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    month: text("month").notNull(),
+    html: text("html").notNull(),
+    hash: text("hash").notNull(),
+    signedByLabel: text("signed_by_label").notNull(),
+    signedAt: at("signed_at").notNull(),
+    auditEntries: integer("audit_entries"),
+    auditSeal: text("audit_seal"),
+    supersededAt: at("superseded_at").notNull(),
+    requestId: uuid("request_id").notNull().references(() => platformRequests.id),
+  },
+  (t) => [index("pack_issues_org_month_idx").on(t.orgId, t.month)],
 );

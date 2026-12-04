@@ -1,5 +1,7 @@
 import {
   Ban,
+  Inbox,
+  KeyRound,
   BookOpen,
   FileText,
   ListChecks,
@@ -29,6 +31,8 @@ const ICONS: Record<string, LucideIcon> = {
   rules: SlidersHorizontal,
   team: UserCog,
   settings: Settings,
+  requests: Inbox,
+  platform: KeyRound,
 };
 
 /** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */

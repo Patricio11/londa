@@ -50,7 +50,8 @@ test("the Desk shows the week: the ledger line, both trays, who was locked, and 
   await expect(page.getByTestId("count-protect")).toHaveText(String(counts!.protect));
   expect(Number(await page.getByTestId("count-keep").innerText())).toBeGreaterThan(5);
   expect(Number(await page.getByTestId("count-locked").innerText())).toBeGreaterThanOrEqual(counts!.harmed);
-  await expect(page.getByTestId("count-overdue")).toHaveText("0");
+  // Thursday of Week 49: Act now was due Monday and Concern Wednesday, and nobody has acted yet. Watch is due Friday.
+  await expect(page.getByTestId("count-overdue")).toHaveText(String(counts!.harmed));
   await expect(page.getByTestId("run-line")).toHaveText("Lists for Week 49, built from the data up to Sun 29 Nov 2026 with rule set version 1.");
 
   // The row: the code, the reason in full, the level word, the lock tag, and the one action.
@@ -65,7 +66,8 @@ test("the Desk shows the week: the ledger line, both trays, who was locked, and 
 
   await expect(page.getByTestId("tray-keep").getByTestId("player-row").first()).toBeVisible();
   await expect(page.getByTestId("tray-locked")).toContainText("locked in total");
-  await expect(page.getByTestId("tray-overdue")).toContainText("Nothing is overdue.");
+  await expect(page.getByTestId("tray-overdue").getByTestId("player-row")).toHaveCount(counts!.harmed);
+  await expect(page.getByTestId("tray-overdue").getByTestId("row-clock").first()).toHaveAttribute("data-state", "overdue");
   await expect(page.getByTestId("last-week")).toContainText("Week 48.");
   await page.screenshot({ path: `${SHOTS}/1-desk.png`, fullPage: true });
 });

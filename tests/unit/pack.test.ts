@@ -4,6 +4,7 @@ import { AUDIT_LABEL, subjectWords } from "@/lib/audit/words";
 import type { PackDocument } from "@/lib/pack/figures";
 import { monthOf, parseMonth, weeksIn } from "@/lib/pack/month";
 import { renderPack, standalone } from "@/lib/pack/render";
+import { packTables } from "@/lib/export/packTables";
 import { dayFromIso } from "@/lib/week";
 
 describe("a month", () => {
@@ -23,7 +24,7 @@ describe("a month", () => {
   });
 });
 
-const none = { flagged: 0, actedOn: 0, medianMs: null, longestMs: null };
+const none = { flagged: 0, actedOn: 0, onTime: 0, medianMs: null, longestMs: null };
 const doc: PackDocument = {
   operator: { name: "Bets & <Sons>", licenceNumber: "SAMPLE-0000", licensingBoard: null, isSample: true },
   month: { id: "2026-11", label: "November 2026", from: "2026-11-01", to: "2026-11-30" },
@@ -33,7 +34,7 @@ const doc: PackDocument = {
     { weekId: "2026-W46", week: 46, monday: "2026-11-09", sunday: "2026-11-15", asOf: null, ruleSetVersion: null, byLevel: { act_now: 0, concern: 0, watch: 0 }, silenced: 0, locked: {}, lockedPlayers: 0 },
   ],
   players: { act_now: 0, concern: 1, watch: 3, total: 4 },
-  response: { flagged: 4, actedOn: 1, medianMs: 80 * 3_600_000, longestMs: 80 * 3_600_000, byLevel: { act_now: none, concern: { flagged: 1, actedOn: 1, medianMs: 80 * 3_600_000, longestMs: 80 * 3_600_000 }, watch: { ...none, flagged: 3 } } },
+  response: { flagged: 4, actedOn: 1, onTime: 0, medianMs: 80 * 3_600_000, longestMs: 80 * 3_600_000, byLevel: { act_now: none, concern: { flagged: 1, actedOn: 1, onTime: 0, medianMs: 80 * 3_600_000, longestMs: 80 * 3_600_000 }, watch: { ...none, flagged: 3 } } },
   actions: [{ action: "checked_in_by_phone", count: 1 }],
   actionsTotal: 1,
   exclusions: { requested: 3, sameDay: 2, late: 1, longestLateDays: 1, notApplied: 0 },
@@ -103,5 +104,35 @@ describe("the audit log in words", () => {
     expect(subjectWords("promo_list", "0b7c1a52-8f1e-4d7a-9a55-2f6f1d0c9e11", { name: "Week 49 win-back" })).toBe("Promo list Week 49 win-back");
     expect(subjectWords("import", "0b7c1a52-8f1e-4d7a-9a55-2f6f1d0c9e11", null)).toBe("Import");
     expect(subjectWords(null, null, null)).toBe("");
+  });
+});
+
+describe("the pack's tables, read back for Excel and CSV", () => {
+  const tables = packTables(renderPack(doc, { name: "Thandi M", at: new Date("2026-12-03T06:00:00.000Z") }));
+
+  it("finds the summary and every table, under its section's title", () => {
+    expect(tables.map((t) => t.title)).toEqual([
+      "Summary",
+      "1. Players flagged, by level",
+      "2. Time from flag to first action",
+      "3. Actions recorded, by type",
+      "4. Self-exclusions and cooling-off breaks",
+      "5. Promotions withheld by the lock",
+      "6. Rule sets in force",
+      "7. Imports covering the period",
+    ]);
+    expect(tables[0]!.rows[0]).toEqual(["players flagged for protection", 4]);
+  });
+
+  it("keeps figures as numbers, words as words, and a spanning cell in its place", () => {
+    const flagged = tables[1]!;
+    expect(flagged.columns.map((c) => c.header)).toEqual(["Week", "Built from the data to", "Act now", "Concern", "Watch", "All"]);
+    expect(flagged.columns.map((c) => Boolean(c.num))).toEqual([false, false, true, true, true, true]);
+    expect(flagged.rows[0]).toEqual(["Week 45, from Mon 2 Nov 2026", "Sun 1 Nov 2026", 0, 1, 3, 4]);
+    // Week 46 had no list: one cell spans the rest of the row.
+    expect(flagged.rows[1]).toEqual(["Week 46, from Mon 9 Nov 2026", "No list was built: no import reached this week.", null, null, null, null]);
+    // Names are unescaped: the operator's "&" and "<" come back as written.
+    expect(tables[7]!.rows[0]![0]).toBe("players.csv");
+    expect(tables[7]!.rows[0]![4]).toBe(300);
   });
 });

@@ -1,12 +1,16 @@
+import { TrendChart } from "@/components/charts/TrendChart";
 import { Segmented } from "@/components/ui/Segmented";
 import { EmptyState } from "@/components/ui/State";
-import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
+import { formatCount, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
+import { chanceWords, fisherExact, permutationTest } from "@/lib/results/chance";
 import { COMPARISON_SHARE_PCT } from "@/lib/guard/comparison";
-import { DEFAULT_WINDOW, type GroupCount, MIN_GROUP, OUTCOME_DAYS, pool, rateOf, rateWords, resultSentence, WINDOWS } from "@/lib/results/compare";
+import { averageDeposit, DEFAULT_WINDOW, type GroupCount, MIN_GROUP, OUTCOME_DAYS, pool, rateOf, rateWords, resultSentence, WINDOWS, worthOf } from "@/lib/results/compare";
 import { keepResults } from "@/lib/results/keep";
 
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
 const HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
+/** Weeks pooled into each point of the charts. */
+const ROLLING = 4;
 
 /** A group's result in a table cell: the count, then the percentage or "too few to say". */
 function Outcome({ group, testId }: { group: GroupCount; testId?: string }) {
@@ -58,6 +62,23 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
   const first = pooled.at(-1);
   const last = pooled[0];
   const tooFew = rateOf(total.open).kind === "too_few" || rateOf(total.comparison).kind === "too_few";
+  const rateChance = tooFew
+    ? null
+    : chanceWords(fisherExact(total.open.betAgain, total.open.players - total.open.betAgain, total.comparison.betAgain, total.comparison.players - total.comparison.betAgain));
+  const worth = worthOf(total);
+  const worthChance = worth && !tooFew ? chanceWords(permutationTest(total.open.deposits ?? [], total.comparison.deposits ?? [])) : null;
+  // The charts: each point pools its week with the three before it, because one week's comparison group
+  // is a handful of players. Oldest first. A point whose pooled group is still under the minimum is a gap.
+  const charted = complete
+    .slice(0, Math.max(...WINDOWS))
+    .map((w, i) => ({ week: w.week, counts: pool(complete.slice(i, i + ROLLING)), weeks: complete.slice(i, i + ROLLING).length }))
+    .filter((p) => p.weeks === ROLLING)
+    .reverse();
+  const rateOrGap = (g: GroupCount) => {
+    const r = rateOf(g);
+    return r.kind === "rate" ? r.pct : null;
+  };
+  const depositOrGap = (g: GroupCount) => (g.players < MIN_GROUP ? null : averageDeposit(g));
 
   return (
     <>
@@ -108,6 +129,13 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
                   A group of fewer than {MIN_GROUP} players gets no percentage: one or two players would move it too far to mean anything.
                 </p>
               ) : null}
+              {rateChance ? (
+                <p className="font-medium text-ink" data-testid="rate-chance" data-verdict={rateChance.verdict}>
+                  {rateChance.sentence}
+                </p>
+              ) : (
+                <p data-testid="rate-chance" data-verdict="too_few">Too few players to say whether the gap could be chance.</p>
+              )}
               <p>
                 The comparison is everyone open to contact against the comparison group, whether or not staff reached them. Staff choose
                 whom to contact, so the contacted players alone are not a fair group. A gap between the two figures can still be chance,
@@ -117,6 +145,94 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
           </>
         )}
       </section>
+
+      {pooled.length > 0 && worth ? (
+        <section className={PANEL} aria-labelledby="worth-title" data-testid="results-worth">
+          <div className={HEAD}>
+            <h2 id="worth-title" className="text-[15px] font-semibold">What it is worth</h2>
+            <p className="max-w-[720px] text-[13px] text-ink-2">
+              What each player deposited in the {OUTCOME_DAYS} days from the week&apos;s Monday, the same days as above, so both groups are
+              measured over the same time whether or not anyone was contacted.
+            </p>
+          </div>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]">
+            <div className="flex flex-col gap-0.5 px-5 py-3.5 shadow-[1px_0_0_var(--rule),0_1px_0_var(--rule)]">
+              <dd className="font-mono text-[22px] leading-tight font-medium" data-testid="worth-open">{formatRands(worth.openAverage)}</dd>
+              <dt className="text-[12px] text-ink-2">a player open to contact, on average</dt>
+            </div>
+            <div className="flex flex-col gap-0.5 px-5 py-3.5 shadow-[1px_0_0_var(--rule),0_1px_0_var(--rule)]">
+              <dd className="font-mono text-[22px] leading-tight font-medium" data-testid="worth-comparison">{formatRands(worth.comparisonAverage)}</dd>
+              <dt className="text-[12px] text-ink-2">a player in the comparison group, on average</dt>
+            </div>
+            <div className="flex flex-col gap-0.5 px-5 py-3.5 shadow-[1px_0_0_var(--rule),0_1px_0_var(--rule)]">
+              <dd className="font-mono text-[22px] leading-tight font-medium" data-testid="worth-total">
+                {formatRands(Math.abs(worth.gapTotal))} {worth.gapTotal < 0 ? "less" : "more"}
+              </dd>
+              <dt className="text-[12px] text-ink-2">
+                {formatRands(Math.abs(worth.gapEach))} a player {worth.gapEach < 0 ? "below" : "above"} the comparison group, times the{" "}
+                {formatCount(total.open.players)} open to contact
+              </dt>
+            </div>
+          </dl>
+          <div className="flex flex-col gap-1.5 border-t border-rule px-5 py-3 text-[13px] text-ink-2">
+            {worthChance ? (
+              <p className="font-medium text-ink" data-testid="worth-chance" data-verdict={worthChance.verdict}>
+                {worthChance.sentence}
+              </p>
+            ) : (
+              <p data-testid="worth-chance" data-verdict="too_few">Too few players to say whether the gap could be chance.</p>
+            )}
+            <p>
+              The total is what contacting the open group may have brought in deposits over these weeks. If the gap is chance, so is
+              the total. Deposits are not profit: what players went on to win back is not taken off.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
+      {charted.length > 1 ? (
+        <section className={`${PANEL} @container`} aria-label="Week by week" data-testid="results-charts">
+          <div className={HEAD}>
+            <h2 className="text-[15px] font-semibold">Week by week</h2>
+            <p className="max-w-[720px] text-[13px] text-ink-2">
+              Complete weeks, oldest on the left. Each point pools its week with the {ROLLING - 1} before it, because one week&apos;s
+              comparison group is a handful of players. A point whose group is still under {MIN_GROUP} is left as a gap.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-x-8 gap-y-6 px-5 py-4 @[880px]:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <h3 className="text-[13px] font-semibold">Bet again within {OUTCOME_DAYS} days</h3>
+              <TrendChart
+                label="Share of each group that bet again within 14 days, each complete week"
+                kind="line"
+                unit="percent"
+                labels={charted.map((w) => `W${w.week.week}`)}
+                longLabels={charted.map((w) => `${weekLabel(w.week).week} and the ${ROLLING - 1} weeks before`)}
+                series={[
+                  { id: "open", label: "Open to contact", tone: "blue", values: charted.map((w) => rateOrGap(w.counts.open)) },
+                  { id: "comparison", label: "Comparison group", tone: "muted", values: charted.map((w) => rateOrGap(w.counts.comparison)) },
+                ]}
+                testId="chart-bet-again"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="text-[13px] font-semibold">Deposited a player in the {OUTCOME_DAYS} days</h3>
+              <TrendChart
+                label="Average deposited by a player in each group in the 14 days, each complete week"
+                kind="line"
+                unit="rands"
+                labels={charted.map((w) => `W${w.week.week}`)}
+                longLabels={charted.map((w) => `${weekLabel(w.week).week} and the ${ROLLING - 1} weeks before`)}
+                series={[
+                  { id: "open", label: "Open to contact", tone: "blue", values: charted.map((w) => depositOrGap(w.counts.open)) },
+                  { id: "comparison", label: "Comparison group", tone: "muted", values: charted.map((w) => depositOrGap(w.counts.comparison)) },
+                ]}
+                testId="chart-deposits"
+              />
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className={PANEL} aria-label="Each week on its own">
         <div className={HEAD}>

@@ -15,6 +15,8 @@ export const DEFAULT_WINDOW = 8;
 export interface GroupCount {
   players: number;
   betAgain: number;
+  /** What each player in the group deposited in the same 14 days, in cents. One entry a player. */
+  deposits?: number[];
 }
 
 export interface WeekCounts {
@@ -41,6 +43,8 @@ export function pool(weeks: readonly WeekCounts[]): WeekCounts {
     out.open.contacted += w.open.contacted;
     out.comparison.players += w.comparison.players;
     out.comparison.betAgain += w.comparison.betAgain;
+    if (w.open.deposits) out.open.deposits = [...(out.open.deposits ?? []), ...w.open.deposits];
+    if (w.comparison.deposits) out.comparison.deposits = [...(out.comparison.deposits ?? []), ...w.comparison.deposits];
   }
   return out;
 }
@@ -87,4 +91,33 @@ export function resultSentence(c: WeekCounts): string {
         ? `The 1 player in the comparison group ${c.comparison.betAgain === 1 ? "did" : "did not"}.`
         : `Of the ${n(c.comparison.players)} in the comparison group, ${n(c.comparison.betAgain)} did.`;
   return `${open} ${comparison}`;
+}
+
+/** The average of a group's deposits in cents. Null when nobody is in it. */
+export function averageDeposit(group: GroupCount): number | null {
+  const d = group.deposits ?? [];
+  return d.length === 0 ? null : d.reduce((s, v) => s + v, 0) / d.length;
+}
+
+export interface Worth {
+  /** Average deposited a player in the 14 days, in cents. */
+  openAverage: number;
+  comparisonAverage: number;
+  /** Open minus comparison, a player. */
+  gapEach: number;
+  /** The gap times the players open to contact: what the contact may have brought in. */
+  gapTotal: number;
+}
+
+/**
+ * What the players open to contact deposited against the comparison group, in rands. Counted
+ * over the same 14 days as "bet again", from the week's Monday, so both groups are measured
+ * over the same days whether or not anyone was contacted.
+ */
+export function worthOf(c: WeekCounts): Worth | null {
+  const open = averageDeposit(c.open);
+  const comparison = averageDeposit(c.comparison);
+  if (open === null || comparison === null) return null;
+  const gapEach = open - comparison;
+  return { openAverage: open, comparisonAverage: comparison, gapEach, gapTotal: gapEach * c.open.players };
 }

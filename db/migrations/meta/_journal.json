@@ -64,6 +64,13 @@
       "when": 1796367780824,
       "tag": "0008_seal_and_freeze",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796371891727,
+      "tag": "0009_platform_requests",
+      "breakpoints": true
     }
   ]
 }

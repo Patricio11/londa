@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GeneratePackButton, SignPackButton } from "@/components/evidence/PackActions";
 import { buttonClass, LinkButton } from "@/components/ui/Button";
+import { DownloadMenu } from "@/components/ui/DownloadMenu";
 import { BlockedState } from "@/components/ui/State";
 import { getClock } from "@/lib/clock";
 import { formatDateTime, formatDayWithYear } from "@/lib/format";
@@ -9,6 +10,8 @@ import { can } from "@/lib/guard/roles";
 import { parseMonth } from "@/lib/pack/month";
 import { getPack, hashOf, packHtml } from "@/lib/pack/store";
 import { getSession } from "@/lib/session";
+import { AskReissuePackButton } from "@/components/requests/RequestButtons";
+import { latestRequestFor, packIssues, REQUEST_STATUS_LABEL } from "@/lib/platform/requests";
 import { localDayOf } from "@/lib/week";
 
 export async function generateMetadata({ params }: { params: Promise<{ month: string }> }): Promise<Metadata> {
@@ -65,7 +68,11 @@ export default async function PackPage({ params }: { params: Promise<{ month: st
     );
   }
 
-  const html = await packHtml(session.org.id, month, pack, now);
+  const [html, issues, request] = await Promise.all([
+    packHtml(session.org.id, month, pack, now),
+    packIssues(session.org.id, month.id),
+    latestRequestFor(session.org.id, "reissue_pack", month.id),
+  ]);
   const signed = pack.hash !== null;
   // The stored document is hashed again each time it is shown: the screen says so only if it still matches.
   const intact = signed && hashOf(html) === pack.hash;
@@ -95,16 +102,62 @@ export default async function PackPage({ params }: { params: Promise<{ month: st
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* A plain link: the document opens as a page of its own and asks the browser to print it. */}
-          <a href={`/evidence/${month.id}/document?print=1`} target="_blank" rel="noreferrer" className={buttonClass("secondary")} data-testid="print-pack">
-            Print or save as PDF
+          <a href={`/evidence/${month.id}/document?print=1`} target="_blank" rel="noreferrer" className={buttonClass("quiet")} data-testid="print-pack">
+            Print
           </a>
+          <DownloadMenu
+            href={`/evidence/${month.id}/download`}
+            testId="pack-download"
+            options={[
+              { format: "pdf", note: signed ? "The signed document, on A4" : "The draft as it stands, on A4" },
+              { format: "xlsx", note: "Each table on its own sheet" },
+              { format: "csv", note: "The tables, one after another" },
+            ]}
+          />
           {!signed && maySign ? <SignPackButton month={month.id} label={month.label} signer={session.member.displayName} /> : null}
+          {signed && maySign && request?.status !== "pending" ? <AskReissuePackButton month={month.id} label={month.label} /> : null}
         </div>
       </div>
+      {request?.status === "pending" ? (
+        <p className="text-[13px] text-ink-2" data-testid="reissue-pending">
+          {request.askedBy} asked the platform owner to re-issue this pack on {formatDateTime(request.askedAt)}. {REQUEST_STATUS_LABEL.pending}.{" "}
+          <Link href="/requests" className="font-medium text-blue hover:text-blue-press">Every request</Link>
+        </p>
+      ) : request?.status === "granted" && !signed ? (
+        <p className="text-[13px] text-ink-2" data-testid="reissue-granted">
+          Re-issued at the platform owner&apos;s grant, {formatDateTime(request.decidedAt!)}: {request.decisionNote} The signed document is kept below. Review this draft and sign it again.
+        </p>
+      ) : request?.status === "declined" && signed ? (
+        <p className="text-[13px] text-ink-2" data-testid="reissue-declined">
+          The last request to re-issue was declined by {request.decidedBy}: {request.decisionNote}
+        </p>
+      ) : null}
       {!signed && !maySign ? <p className="text-[13px] text-ink-2">Only a protection officer signs a pack.</p> : null}
 
       {/* The document sheet: the printed page, on screen. Londa writes this HTML itself and escapes every value in it. */}
       <div className="@container" data-testid="pack-document" data-signed={signed ? "true" : "false"} dangerouslySetInnerHTML={{ __html: html }} />
+
+      {issues.length > 0 ? (
+        <section className={`${PANEL} overflow-hidden`} aria-labelledby="issues-title" data-testid="pack-issues">
+          <div className="border-b border-rule px-5 pt-4 pb-3.5">
+            <h2 id="issues-title" className="text-[15px] font-semibold">Earlier signed issues</h2>
+            <p className="text-[13px] text-ink-2">Each was re-issued at the platform owner&apos;s grant and is kept exactly as it was signed.</p>
+          </div>
+          <ul className="flex flex-col">
+            {issues.map((i) => (
+              <li key={i.id} className="flex flex-col gap-1 border-b border-rule px-5 py-3 last:border-b-0" data-testid="pack-issue">
+                <span>
+                  Signed by {i.signedBy}, {formatDateTime(i.signedAt)}. Re-issued {formatDateTime(i.supersededAt)}.{" "}
+                  <a href={`/evidence/${month.id}/issue/${i.id}`} target="_blank" rel="noreferrer" className="font-medium text-blue hover:text-blue-press">
+                    Open it
+                  </a>
+                </span>
+                <span className="font-mono text-[12px] break-all text-ink-3">SHA-256 {i.hash}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <p className="text-[13px]">
         <Link href="/evidence" className="font-medium text-blue hover:text-blue-press">Every month</Link>

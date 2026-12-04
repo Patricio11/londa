@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buttonClass, LinkButton } from "@/components/ui/Button";
+import { LinkButton } from "@/components/ui/Button";
+import { DownloadMenu } from "@/components/ui/DownloadMenu";
 import { LedgerLine } from "@/components/ui/LedgerLine";
 import { BlockedState } from "@/components/ui/State";
 import { getClock } from "@/lib/clock";
@@ -91,7 +92,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
                 {ready.ok ? (
                   <>
                     <p className="text-ink-2" data-testid="export-summary">
-                      The file will hold <span className="font-mono font-medium text-ink">{formatCount(ready.codes.length)}</span>{" "}
+                      The file holds <span className="font-mono font-medium text-ink">{formatCount(ready.codes.length)}</span>{" "}
                       {ready.codes.length === 1 ? "code" : "codes"}, stamped with the data date in its name.
                     </p>
                     {ready.droppedSinceBuilt > 0 ? (
@@ -100,10 +101,18 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
                         lost consent, since this list was built. {ready.droppedSinceBuilt === 1 ? "That player is" : "They are"} left out of the file.
                       </p>
                     ) : null}
-                    {/* A plain link: the browser downloads what the export route sends. */}
-                    <a href={`/lists/${list.id}/export`} download className={buttonClass("primary")} data-testid="export-link">
-                      Export the codes
-                    </a>
+                    <DownloadMenu
+                      href={`/lists/${list.id}/export`}
+                      label="Export the codes"
+                      variant="primary"
+                      align="start"
+                      testId="export-link"
+                      options={[
+                        { format: "csv", note: "One column of codes, for the CRM" },
+                        { format: "xlsx", note: "The codes under the list's name, to read" },
+                        { format: "pdf", note: "A4, to print or keep" },
+                      ]}
+                    />
                   </>
                 ) : (
                   <p className="font-medium" data-testid="export-blocked">{ready.message}</p>

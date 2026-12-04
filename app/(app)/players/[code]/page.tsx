@@ -31,6 +31,8 @@ import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
 import { playerTimeline, type TimelineKind } from "@/lib/work/timeline";
+import { playerGames } from "@/lib/work/games";
+import { GamesPanel } from "@/components/players/GamesPanel";
 import { buildTrace, weeklyTotals } from "@/lib/work/trace";
 import { dayFromIso, isoOfDay, localDayOf, parseWeekId, resolveWeek, startOfLocalDay, weekAt } from "@/lib/week";
 
@@ -205,13 +207,14 @@ export default async function PlayerPage({
   const toDay = week.id === weekAt(now).id ? today : asOf;
   const fromDay = toDay - range + 1;
   const chartFrom = asOf - CHART_WEEKS * 7 + 1;
-  const [events, opening, deposits, log, pastLocks, timelineAll] = await Promise.all([
+  const [events, opening, deposits, log, pastLocks, timelineAll, games] = await Promise.all([
     getTraceEvents(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
     getBalanceBefore(orgId, code, isoOfDay(fromDay)),
     getDepositDays(orgId, code, isoOfDay(Math.min(chartFrom, asOf - 14 - 41)), isoOfDay(asOf), isoOfDay(asOf)),
     getPlayerLog(orgId, code, { actions: seeProtectReasons, contacts: seeKeepReasons }),
     can(roles, "player.open_locked_in_full") ? getPastLocks(orgId, code) : Promise.resolve([]),
     playerTimeline(orgId, code, { keep: seeKeepReasons, protect: seeProtectReasons, access: seeAccess }),
+    playerGames(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
   ]);
   const timeline = timelineView === "all" ? timelineAll : timelineAll.filter((e) => e.kind === timelineView);
 
@@ -494,6 +497,8 @@ export default async function PlayerPage({
           </div>
         </div>
       </div>
+
+      <GamesPanel summary={games} days={range} until={formatDayWithYear(toDay)} />
 
       <section className={PANEL} aria-labelledby="timeline-title" data-testid="timeline">
         <div className={cx(PANEL_HEAD, "flex flex-wrap items-center justify-between gap-3")}>

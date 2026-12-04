@@ -14,7 +14,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   protection_officer: "Protection officer",
   operator_admin: "Operator admin",
   viewer: "Viewer",
-  platform_admin: "Platform admin",
+  platform_admin: "Platform owner",
 };
 
 export type Permission =
@@ -35,9 +35,13 @@ export type Permission =
   | "evidence_and_audit.read"
   | "consent.read"
   | "exclusions.read"
-  | "team_and_settings.manage";
+  | "team_and_settings.manage"
+  /** Read the operator's requests to the platform owner, and ask or withdraw one. */
+  | "requests.read"
+  /** Grant or decline what operators ask of the platform. The platform owner only. */
+  | "platform.requests";
 
-const GRANTS: Record<Exclude<Role, "platform_admin">, readonly Permission[]> = {
+const GRANTS: Record<Role, readonly Permission[]> = {
   retention_lead: [
     "desk.see",
     "keep.read",
@@ -62,6 +66,7 @@ const GRANTS: Record<Exclude<Role, "platform_admin">, readonly Permission[]> = {
     "evidence_and_audit.read",
     "consent.read",
     "exclusions.read",
+    "requests.read",
   ],
   operator_admin: [
     "desk.see",
@@ -79,8 +84,11 @@ const GRANTS: Record<Exclude<Role, "platform_admin">, readonly Permission[]> = {
     "consent.read",
     "exclusions.read",
     "team_and_settings.manage",
+    "requests.read",
   ],
   viewer: ["desk.see", "protect.reasons", "evidence_and_audit.read"],
+  // The platform owner decides what operators ask of the platform, and reads no player data by role.
+  platform_admin: ["platform.requests"],
 };
 
 /**
@@ -88,7 +96,7 @@ const GRANTS: Record<Exclude<Role, "platform_admin">, readonly Permission[]> = {
  * permission here: platform access to an operator's data is its own audited path (Part B).
  */
 export function can(roles: readonly Role[], permission: Permission): boolean {
-  return roles.some((role) => role !== "platform_admin" && GRANTS[role].includes(permission));
+  return roles.some((role) => GRANTS[role].includes(permission));
 }
 
 export function isRole(value: string): value is Role {

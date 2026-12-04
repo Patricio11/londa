@@ -5,26 +5,41 @@ import { Tray } from "@/components/Tray";
 import { LinkButton } from "@/components/ui/Button";
 import { LedgerLine } from "@/components/ui/LedgerLine";
 import { LockTag } from "@/components/ui/LockTag";
-import { EmptyState } from "@/components/ui/State";
+import { BlockedState, EmptyState } from "@/components/ui/State";
 import { WorkRows } from "@/components/work/WorkRows";
 import { getClock } from "@/lib/clock";
-import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
+import { formatCount, formatDateTime, formatDayWithYear, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
-import { frozenWords } from "@/lib/run/frozen";
+import { frozenWords, isFrozen } from "@/lib/run/frozen";
+import { AskReopenWeekButton, ScoreAgainButton } from "@/components/requests/RequestButtons";
+import { isReopened, latestRequestFor, REQUEST_STATUS_LABEL } from "@/lib/platform/requests";
 import { getSession } from "@/lib/session";
 import { resultSentence } from "@/lib/results/compare";
 import { rowPowers } from "@/lib/work/powers";
+import { DEADLINE_WORDS } from "@/lib/work/clocks";
+import { weeklyCounts } from "@/lib/work/trend";
 import { buildWeek } from "@/lib/work/view";
+import { TrendChart } from "@/components/charts/TrendChart";
 import { dayFromIso, resolveWeek } from "@/lib/week";
 
 export const metadata: Metadata = { title: "Desk" };
 
 const TRAY_ROWS = 10;
+const TREND_WEEKS = 14;
 
 export default async function DeskPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const session = await getSession();
   if (!session) return null;
+
+  if (!can(session.member.roles, "desk.see")) {
+    return (
+      <BlockedState title="The Desk is for the operator's staff" action={can(session.member.roles, "platform.requests") ? <LinkButton href="/requests">Go to requests</LinkButton> : undefined}>
+        {session.member.displayName} looks after the platform, not an operator&apos;s players, so the Desk is not shown. What operators ask of the
+        platform owner is under Requests.
+      </BlockedState>
+    );
+  }
 
   const now = getClock().now();
   const asked = (await searchParams).week;
@@ -32,10 +47,11 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const label = weekLabel(week);
   const roles = session.member.roles;
   const mayImport = can(roles, "imports.run");
-  const [newest, view, newestWeek] = await Promise.all([
+  const [newest, view, newestWeek, trend] = await Promise.all([
     getNewestImport(session.org.id),
     buildWeek(session.org.id, roles, week, now),
     newestRunnableWeek(session.org.id),
+    weeklyCounts(session.org.id, week, TREND_WEEKS),
   ]);
 
   if (newest === null) {
@@ -83,6 +99,10 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const seeProtect = seeKeep;
   const openProtect = can(roles, "protect.read");
   const dataTo = formatDayWithYear(dayFromIso(view.run.asOf));
+  // A frozen week can be reopened only at the platform owner's grant, asked for by an operator admin.
+  const frozen = isFrozen(view.run.firstScoredAt, now, view.run.reopenedUntil);
+  const reopened = isReopened(view.run.reopenedUntil, now);
+  const request = mayImport && (frozen || reopened) ? await latestRequestFor(session.org.id, "reopen_week", week.id) : null;
 
   return (
     <>
@@ -102,6 +122,28 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         {powers.current ? "" : " This is an earlier week: it can be read, and work is recorded on the newest week."}
         {frozenWords(view.run, now)}
       </p>
+
+      {mayImport && (frozen || reopened) ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]" data-testid="reopen-line">
+          {reopened ? (
+            <ScoreAgainButton weekId={week.id} week={week.week} />
+          ) : request?.status === "pending" ? (
+            <span className="text-ink-2" data-testid="reopen-pending">
+              {request.askedBy} asked the platform owner to reopen this week on {formatDateTime(request.askedAt)}. {REQUEST_STATUS_LABEL.pending}.
+            </span>
+          ) : (
+            <>
+              <AskReopenWeekButton weekId={week.id} week={week.week} />
+              {request?.status === "declined" ? (
+                <span className="text-ink-2" data-testid="reopen-declined">
+                  The last request was declined by {request.decidedBy}: {request.decisionNote}
+                </span>
+              ) : null}
+            </>
+          )}
+          <Link href="/requests" className="font-medium text-blue hover:text-blue-press">Every request</Link>
+        </div>
+      ) : null}
 
       {/* Keep on the left and Protect on the right. On a narrow screen they stack, Protect first. */}
       <div className="@container">
@@ -187,16 +229,72 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           </Tray>
 
           {seeProtect ? (
-            <Tray title="Overdue" count={formatCount(view.overdue.length)} testId="tray-overdue" description="At Act now with no recorded action after 2 working days.">
+            <Tray title="Overdue" count={formatCount(view.overdue.length)} testId="tray-overdue" description={`Past the deadline with no action recorded. ${DEADLINE_WORDS}`}>
               {view.overdue.length === 0 ? (
                 <p className="px-5 py-4 text-ink-2">Nothing is overdue.</p>
               ) : (
                 <WorkRows rows={view.overdue} weekId={week.id} weekQuery={weekQuery} powers={powers} label="Overdue" />
               )}
+              {view.dueToday.length > 0 ? (
+                <div className="border-t border-rule" data-testid="due-today">
+                  <h3 className="px-5 pt-3 pb-1 text-[13px] font-semibold">Due today: {formatCount(view.dueToday.length)}</h3>
+                  <WorkRows rows={view.dueToday} weekId={week.id} weekQuery={weekQuery} powers={powers} label="Due today" />
+                </div>
+              ) : null}
             </Tray>
           ) : null}
         </div>
       </div>
+
+      {trend.length > 1 ? (
+        <section className="rounded-panel border border-rule bg-sheet" aria-labelledby="trend-title" data-testid="desk-trend">
+          <div className="border-b border-rule px-5 pt-4 pb-3.5">
+            <h2 id="trend-title" className="text-[15px] font-semibold">The last {trend.length} weeks</h2>
+            <p className="text-[13px] text-ink-2">
+              Players the rules put on each list, up to {label.week}. Locked players are counted here and kept off the Keep list itself.
+            </p>
+          </div>
+          {/* Two charts, each on its own axis: Protect is a tenth the size of Keep and would lie flat on a shared one. */}
+          <div className="@container">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-6 px-5 py-4 @[860px]:grid-cols-2">
+              {seeKeep ? (
+                <div className="flex flex-col gap-2">
+                  <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+                    <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-viz-keep" />
+                    Keep <span className="font-mono font-normal text-ink-2">{formatCount(trend.at(-1)?.keep ?? 0)} this week</span>
+                  </h3>
+                  <TrendChart
+                    label={`Players on Keep, each week to ${label.week}`}
+                    kind="line"
+                    unit="count"
+                    labels={trend.map((t) => `W${t.week.week}`)}
+                    longLabels={trend.map((t) => `${weekLabel(t.week).week}, ${weekLabel(t.week).range}`)}
+                    series={[{ id: "keep", label: "Keep", tone: "keep", values: trend.map((t) => t.keep) }]}
+                    testId="trend-keep"
+                  />
+                </div>
+              ) : null}
+              {seeProtect ? (
+                <div className="flex flex-col gap-2">
+                  <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+                    <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-viz-protect" />
+                    Protect <span className="font-mono font-normal text-ink-2">{formatCount(trend.at(-1)?.protect ?? 0)} this week</span>
+                  </h3>
+                  <TrendChart
+                    label={`Players on Protect, each week to ${label.week}`}
+                    kind="line"
+                    unit="count"
+                    labels={trend.map((t) => `W${t.week.week}`)}
+                    longLabels={trend.map((t) => `${weekLabel(t.week).week}, ${weekLabel(t.week).range}`)}
+                    series={[{ id: "protect", label: "Protect", tone: "protect", values: trend.map((t) => t.protect) }]}
+                    testId="trend-protect"
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {view.lastWeek ? (
         <p className="border-t border-rule pt-4 text-ink-2" data-testid="last-week">

@@ -13,6 +13,8 @@ const STAFF: Array<{ displayName: string; initials: string; roles: Role[] }> = [
   { displayName: "Sipho D", initials: "SD", roles: ["retention_lead"] },
   { displayName: "Pieter V", initials: "PV", roles: ["retention_lead", "protection_officer"] },
   { displayName: "Nomsa K", initials: "NK", roles: ["viewer"] },
+  // The platform owner: Londa's side, not the operator's. Held here only so the demo switcher can be them.
+  { displayName: "Ayanda N", initials: "AN", roles: ["platform_admin"] },
 ];
 
 export async function seed(): Promise<void> {

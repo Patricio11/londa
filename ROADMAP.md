@@ -412,12 +412,18 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
 - [ ] Dark theme pass. Print pass on the pack, a player page and a list.
 - [ ] Keyboard pass and an automated accessibility sweep.
 - [ ] The landing page, built from real screens with the ribbon showing.
-- [ ] **Clocks on the Protect list.** How long each Act now and Concern player has waited for a
-      first action, a warning before the deadline, and the figures in the pack. Needs the
-      owner's answer: the deadline for each level (Act now is 2 working days today).
-- [ ] **Results that say whether they are chance.** On the Results tab, how likely the gap
-      between the two groups is to be chance, in plain words, and what the kept players are
-      worth in rand. Needs the owner's answer: how a kept player's worth is counted.
+- [x] **Clocks on the Protect list.** Act now within 1 working day, Concern within 3, Watch
+      within 5, in South African working days. A clock on every row, Due today and Overdue on
+      the Desk, on time in the results and the pack. Shipped early, 2026-12-04
+      (`docs/completed/PLATFORM_AND_INSIGHTS_COMPLETE.md`).
+- [x] **Results that say whether they are chance.** Fisher's exact test and a permutation test,
+      said in words; worth as average deposits over 14 days, as the owner set it. Shipped early,
+      2026-12-04.
+- [x] **Charts, the games a player plays, and downloads in PDF, Excel and CSV.** Shipped early,
+      2026-12-04. The print pass below still covers the player page.
+- [x] **Requests to the platform owner.** Reopen a frozen week, re-issue a signed pack: asked
+      with a note, granted or declined with a note, all audited. The audit log stays locked for
+      everyone, the platform owner included (confirmed by the owner, 2026-12-04). Shipped early.
 - [ ] **The sent-campaign check.** A seventh file: what the operator's own tool sent, and to
       whom. Londa names every message that reached a locked, excluded or no-consent player,
       and the pack counts them. Proven on a generated campaign file.

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { auditActors, auditHead, listAudit } from "@/db/queries/audit";
 import { SealPanel } from "@/components/audit/SealPanel";
-import { Button, buttonClass, LinkButton } from "@/components/ui/Button";
+import { DownloadMenu } from "@/components/ui/DownloadMenu";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { HiddenField } from "@/components/ui/HiddenField";
 import { Pager } from "@/components/ui/Pager";
 import { SearchField } from "@/components/ui/SearchField";
@@ -61,10 +62,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           Who opened, exported, released, changed or generated what, newest first. An entry is written when the thing happens and is
           never edited or removed.
         </p>
-        {/* A plain link: the browser downloads what the export route sends. The export is itself written to this log. */}
-        <a href={exportQuery ? `/audit/export?${exportQuery}` : "/audit/export"} download className={buttonClass("secondary")} data-testid="audit-export">
-          Export {filtered ? "these entries" : "the log"}
-        </a>
+        {/* The export is itself written to this log. */}
+        <DownloadMenu
+          href={exportQuery ? `/audit/export?${exportQuery}` : "/audit/export"}
+          label={filtered ? "Download these entries" : "Download the log"}
+          testId="audit-export"
+          options={[
+            { format: "pdf", note: "A4 across, to print or hand over" },
+            { format: "xlsx", note: "To sort and filter, with each seal" },
+            { format: "csv", note: "For other systems, with each seal" },
+          ]}
+        />
       </div>
 
       <SealPanel entries={formatCount(head.entries)} seal={head.seal} />

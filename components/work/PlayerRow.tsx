@@ -41,7 +41,9 @@ export function PlayerRow({
             <span key={i} className={cx("h-3 w-[3px] rounded-full", row.comparison ? "bg-rule-strong" : tone)} />
           ))}
         </span>
-        {row.overdue ? <Clock size={12} strokeWidth={2} className="text-clay" /> : null}
+        {row.clock?.state === "overdue" || row.clock?.state === "due_today" ? (
+          <Clock size={12} strokeWidth={2} className={row.overdue ? "text-clay" : "text-ink-2"} />
+        ) : null}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 px-4 py-2.5 @[720px]:flex-row @[720px]:items-center">
@@ -71,8 +73,19 @@ export function PlayerRow({
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
           <span className="font-medium @[720px]:w-[78px]" data-testid="level-word">
             {row.levelLabel}
-            {row.overdue ? <span className="ml-1.5 font-semibold text-clay">Overdue</span> : null}
           </span>
+          {row.clock ? (
+            <span
+              data-testid="row-clock"
+              data-state={row.clock.state}
+              className={cx(
+                "@[720px]:w-[178px]",
+                row.clock.state === "overdue" ? "font-semibold text-clay" : row.clock.state === "due_today" ? "font-semibold text-ink" : "text-ink-3",
+              )}
+            >
+              {row.clock.words}
+            </span>
+          ) : null}
           {row.lockReason ? <span className="relative z-10"><LockTag reason={row.lockReason} /></span> : null}
           {row.lastActive ? <span className="text-ink-3 @[720px]:w-[150px]">Last active {row.lastActive}</span> : null}
           {owner ? <span className="relative z-10">{owner}</span> : null}

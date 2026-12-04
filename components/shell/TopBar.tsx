@@ -14,7 +14,8 @@ export function TopBar({
   members,
   canSearchPlayers,
 }: {
-  currentWeekId: string;
+  /** Null for the platform owner, who works on no operator's weeks. */
+  currentWeekId: string | null;
   /** The freshness line, rendered on the server. */
   freshness: ReactNode;
   current: MenuMember;
@@ -30,7 +31,7 @@ export function TopBar({
   return (
     <header className="no-print sticky top-[var(--ribbon-h)] z-20 flex min-h-14 flex-wrap items-center gap-x-6 gap-y-1 border-b border-rule bg-sheet px-4 py-2 desk:px-6">
       <h1 className="text-[20px] font-semibold tracking-[-0.01em]">{title}</h1>
-      <WeekPicker currentWeekId={currentWeekId} />
+      {currentWeekId ? <WeekPicker currentWeekId={currentWeekId} /> : null}
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
         {freshness}
         {canSearchPlayers ? (

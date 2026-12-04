@@ -59,3 +59,10 @@ export async function importSmallSample(dir: string, players = 300): Promise<Ret
   }
   return { ...files, orgId: org.id };
 }
+
+/** Opens a Download menu and takes the file in one format. The menu's items are `${testId}-${format}`. */
+export async function downloadAs(page: import("@playwright/test").Page, testId: string, format: "csv" | "xlsx" | "pdf") {
+  await page.getByTestId(testId).click();
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.getByTestId(`${testId}-${format}`).click()]);
+  return download;
+}

@@ -1,7 +1,9 @@
+import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/State";
 import { formatCount, weekLabel } from "@/lib/format";
 import { durationWords } from "@/lib/results/compare";
 import { protectResults } from "@/lib/results/protect";
+import { DEADLINE_WORDS } from "@/lib/work/clocks";
 import { PROTECT_ACTION_LABEL, type ProtectAction } from "@/lib/work/kinds";
 
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
@@ -13,8 +15,8 @@ const WEEKS = 12;
  * done, and how long the first action took. Counts and times only. No comparison group and no
  * claim about what an action achieved (Rule 5).
  */
-export async function ProtectResults({ orgId }: { orgId: string }) {
-  const weeks = await protectResults(orgId, WEEKS);
+export async function ProtectResults({ orgId, now }: { orgId: string; now: Date }) {
+  const weeks = await protectResults(orgId, WEEKS, now);
   if (weeks.length === 0) {
     return (
       <section className={`${PANEL} px-5 py-4`} data-testid="results-empty">
@@ -33,6 +35,30 @@ export async function ProtectResults({ orgId }: { orgId: string }) {
         achieved, and there is no comparison group here: nobody on Protect is left without attention to make a number.
       </p>
 
+      {weeks.length > 1 ? (
+        <section className={PANEL} aria-labelledby="deadline-chart-title" data-testid="protect-chart">
+          <div className={HEAD}>
+            <h2 id="deadline-chart-title" className="text-[15px] font-semibold">First action against the deadline</h2>
+            <p className="max-w-[720px] text-[13px] text-ink-2">Players on Protect each week, oldest on the left. {DEADLINE_WORDS}</p>
+          </div>
+          <div className="px-5 py-4">
+            <TrendChart
+              label="Players on Protect each week: acted on by the deadline, acted on late, past the deadline with no action, and not yet due"
+              kind="stacked"
+              unit="count"
+              labels={[...weeks].reverse().map((w) => `W${w.week.week}`)}
+              longLabels={[...weeks].reverse().map((w) => `${weekLabel(w.week).week}, ${weekLabel(w.week).range}`)}
+              series={[
+                { id: "on_time", label: "On time", tone: "blue", values: [...weeks].reverse().map((w) => w.onTime) },
+                { id: "late", label: "Late", tone: "keep", values: [...weeks].reverse().map((w) => w.late) },
+                { id: "missed", label: "Past the deadline, no action", tone: "protect", values: [...weeks].reverse().map((w) => w.missed) },
+                { id: "waiting", label: "Not yet due", tone: "muted", values: [...weeks].reverse().map((w) => w.players - w.onTime - w.late - w.missed) },
+              ]}
+            />
+          </div>
+        </section>
+      ) : null}
+
       <section className={PANEL} aria-label="Each week">
         <div className={HEAD}>
           <h2 className="text-[15px] font-semibold">Each week</h2>
@@ -47,6 +73,7 @@ export async function ProtectResults({ orgId }: { orgId: string }) {
               <th scope="col" className="num">On Protect</th>
               <th scope="col">By level</th>
               <th scope="col" className="num">Acted on</th>
+              <th scope="col" className="num">On time</th>
               <th scope="col" className="num">Actions</th>
               <th scope="col">Time to first action</th>
             </tr>
@@ -70,6 +97,7 @@ export async function ProtectResults({ orgId }: { orgId: string }) {
                   <td data-label="Acted on" className="num" data-testid="acted-on">
                     {formatCount(w.actedOn)} of {formatCount(w.players)}
                   </td>
+                  <td data-label="On time" className="num" data-testid="on-time">{formatCount(w.onTime)}</td>
                   <td data-label="Actions" className="num">{formatCount(w.actions)}</td>
                   <td data-label="Time to first action" data-testid="time-to-first">
                     {w.medianToFirstMs === null || w.longestToFirstMs === null ? (

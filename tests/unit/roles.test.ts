@@ -34,12 +34,16 @@ describe("who can do what (Appendix F)", () => {
 
   it("gives a platform admin no operator permission by role alone", () => {
     expect(can(["platform_admin"], "desk.see")).toBe(false);
+    expect(can(["platform_admin"], "player.open")).toBe(false);
+    expect(can(["platform_admin"], "platform.requests")).toBe(true);
+    for (const role of ["retention_lead", "protection_officer", "operator_admin", "viewer"] as const) expect(can([role], "platform.requests")).toBe(false);
   });
 
   it("shows each role the right rail", () => {
     expect(ids(["viewer"])).toEqual(["desk", "evidence", "audit"]);
     expect(ids(["retention_lead"])).toEqual(["desk", "keep", "protect", "lists", "players", "consent"]);
-    expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "evidence", "audit", "rules"]);
-    expect(ids(["operator_admin"])).toHaveLength(13);
+    expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "evidence", "audit", "rules", "requests"]);
+    expect(ids(["operator_admin"])).toHaveLength(14);
+    expect(ids(["platform_admin"])).toEqual(["platform"]);
   });
 });

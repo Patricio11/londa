@@ -36,11 +36,11 @@ const LEVELS = {
 interface WeekRow { week_id: string; rule_set_version: number; keep_level: string | null; protect_level: string | null; keep_signals: string[]; protect_signals: string[] }
 interface AuditRow { at: string; actor_label: string; action: string; reason: string | null; meta: Record<string, unknown> | null }
 
-const names = (ids: string[]) => ids.map((s) => SIGNAL_NAME[s as SignalId] ?? s).join(", ");
+const signalNames = (ids: string[]) => ids.map((s) => SIGNAL_NAME[s as SignalId] ?? s).join(", ");
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** What an audit entry about a player says on the timeline, and which side of the work it belongs to. Null: not shown. */
-function fromAudit(r: AuditRow): { kind: TimelineKind; side: "keep" | "protect" | "access"; what: string; note: string | null } | null {
+function fromAudit(r: AuditRow, names: ReadonlyMap<string, string>): { kind: TimelineKind; side: "keep" | "protect" | "access"; what: string; note: string | null } | null {
   const meta = r.meta ?? {};
   switch (r.action) {
     case "player.opened":
@@ -55,7 +55,9 @@ function fromAudit(r: AuditRow): { kind: TimelineKind; side: "keep" | "protect" 
       return { kind: "work", side: "protect", what: PROTECT_ACTION_LABEL[text(meta.action) as ProtectAction] ?? "Recorded a Protect action", note: r.reason };
     case "owner.assigned": {
       const side = meta.list === "protect" ? "protect" : "keep";
-      return { kind: "work", side, what: `${meta.ownerId ? "Gave the row an owner" : "Took the owner off the row"} on ${LEVELS[side].name}`, note: null };
+      // The owner is named as they are now called. A member who has left keeps the name they had.
+      const owner = typeof meta.ownerId === "string" ? (names.get(meta.ownerId) ?? "a member who has since left") : null;
+      return { kind: "work", side, what: owner ? `Gave the ${LEVELS[side].name} row to ${owner}` : `Took the owner off the ${LEVELS[side].name} row`, note: null };
     }
     case "review.placed":
       return { kind: "work", side: "protect", what: "Placed under review", note: r.reason };
@@ -72,7 +74,7 @@ function fromAudit(r: AuditRow): { kind: TimelineKind; side: "keep" | "protect" 
 
 /** Newest first. */
 export async function playerTimeline(orgId: string, code: string, scope: TimelineScope): Promise<TimelineEntry[]> {
-  const [weeks, audit] = await Promise.all([
+  const [weeks, audit, members] = await Promise.all([
     sql<WeekRow[]>`
       select r.week_id, r.rule_set_version, rp.keep_level, rp.protect_level,
         coalesce((select array_agg(f.signal_id order by f.signal_id) from flags f
@@ -84,7 +86,9 @@ export async function playerTimeline(orgId: string, code: string, scope: Timelin
     sql<AuditRow[]>`
       select at, actor_label, action, reason, meta from audit_log
       where org_id = ${orgId} and subject_type = 'player' and subject_id = ${code} order by id`,
+    sql<Array<{ id: string; display_name: string }>>`select id, display_name from org_members where org_id = ${orgId}`,
   ]);
+  const names = new Map(members.map((m) => [m.id, m.display_name]));
 
   const out: Array<TimelineEntry & { order: number }> = [];
   let order = 0;
@@ -103,13 +107,13 @@ export async function playerTimeline(orgId: string, code: string, scope: Timelin
       const signals = side === "keep" ? w.keep_signals : w.protect_signals;
       const what =
         level === "none" ? `Left ${name}` : was === "none" ? `Joined ${name} at ${label[level] ?? level}` : `Moved on ${name} from ${label[was] ?? was} to ${label[level] ?? level}`;
-      const why = level === "none" ? "No rule raised this player." : `${names(signals)}.`;
+      const why = level === "none" ? "No rule raised this player." : `${signalNames(signals)}.`;
       out.push({ at: week.start, kind: "lists", week: week.week, who: "Londa", what, note: `${why} Rule set version ${w.rule_set_version}.`, order: order++ });
     }
   }
 
   for (const r of audit) {
-    const entry = fromAudit(r);
+    const entry = fromAudit(r, names);
     if (!entry || !scope[entry.side]) continue;
     out.push({ at: new Date(r.at), kind: entry.kind, week: null, who: r.actor_label, what: entry.what, note: entry.note, order: order++ });
   }

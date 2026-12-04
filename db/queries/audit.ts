@@ -89,9 +89,11 @@ export async function checkAuditSeal(orgId: string): Promise<SealCheck> {
     where hash is distinct from want or prev_hash is distinct from before
     order by id limit 1`;
   const adrift = await sql<Array<{ month: string }>>`
-    select p.month from packs p
-    where p.org_id = ${orgId} and p.audit_seal is not null
-      and not exists (select 1 from audit_log a where a.org_id = p.org_id and a.hash = p.audit_seal)
+    select distinct p.month from (
+      select month, audit_seal from packs where org_id = ${orgId}
+      union all select month, audit_seal from pack_issues where org_id = ${orgId}
+    ) p
+    where p.audit_seal is not null and not exists (select 1 from audit_log a where a.org_id = ${orgId} and a.hash = p.audit_seal)
     order by p.month`;
   return {
     entries: head.entries,

@@ -7,6 +7,7 @@ import type { SignalId } from "@/lib/engine/types";
 import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
 import { LOCK_REASON_LABEL, VISIBLE_LOCKS } from "@/lib/guard/promotable";
 import type { PackDocument, Response } from "@/lib/pack/figures";
+import { DEADLINE_WORDS } from "@/lib/work/clocks";
 import { durationWords } from "@/lib/results/compare";
 import { PROTECT_ACTION_LABEL, type ProtectAction } from "@/lib/work/kinds";
 import { dayFromIso } from "@/lib/week";
@@ -84,7 +85,7 @@ export const PACK_CSS = `
 
 function responseRow(label: string, r: Response, total = false): string {
   const time = r.medianMs === null || r.longestMs === null ? `<td colspan="2">No action recorded</td>` : `<td>${esc(durationWords(r.medianMs))}</td><td>${esc(durationWords(r.longestMs))}</td>`;
-  return `<tr${total ? ' class="lp-total"' : ""}><td>${label}</td><td class="r">${n(r.flagged)}</td><td class="r">${n(r.actedOn)}</td><td class="r">${n(r.flagged - r.actedOn)}</td>${time}</tr>`;
+  return `<tr${total ? ' class="lp-total"' : ""}><td>${label}</td><td class="r">${n(r.flagged)}</td><td class="r">${n(r.actedOn)}</td><td class="r">${n(r.onTime)}</td><td class="r">${n(r.flagged - r.actedOn)}</td>${time}</tr>`;
 }
 
 /** The pack, as one fragment of HTML with its own styles. This is what is stored and hashed when it is signed. */
@@ -136,13 +137,13 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
   const two = page(
     2,
     `<div class="lp-sec"><h2>2. Time from flag to first action</h2>` +
-      `<div class="lp-wrap"><table><thead><tr><th>Level</th><th class="r">Flags</th><th class="r">Acted on</th><th class="r">No action yet</th><th>Median time</th><th>Longest time</th></tr></thead><tbody>` +
+      `<div class="lp-wrap"><table><thead><tr><th>Level</th><th class="r">Flags</th><th class="r">Acted on</th><th class="r">On time</th><th class="r">No action yet</th><th>Median time</th><th>Longest time</th></tr></thead><tbody>` +
       responseRow(`${marks(3)}Act now`, doc.response.byLevel.act_now) +
       responseRow(`${marks(2)}Concern`, doc.response.byLevel.concern) +
       responseRow(`${marks(1)}Watch`, doc.response.byLevel.watch) +
       responseRow("All levels", doc.response, true) +
       `</tbody></table></div>` +
-      `<p class="lp-note">A flag is one player on the Protect list for one week. Time runs from the start of the Monday the list was for to the first action staff recorded about that player for that week. A flag with no action is counted, not left out.</p></div>` +
+      `<p class="lp-note">A flag is one player on the Protect list for one week. Time runs from the start of the Monday the list was for to the first action staff recorded about that player for that week. A flag with no action is counted, not left out. On time means the first action came within the deadline for the level: ${esc(DEADLINE_WORDS)} Weekends and South African public holidays are not working days.</p></div>` +
       `<div class="lp-sec"><h2>3. Actions recorded, by type</h2>` +
       `<div class="lp-wrap"><table><thead><tr><th>Action</th><th class="r">Times recorded</th></tr></thead><tbody>` +
       doc.actions.map((a) => `<tr><td>${esc(PROTECT_ACTION_LABEL[a.action as ProtectAction] ?? a.action)}</td><td class="r">${n(a.count)}</td></tr>`).join("") +

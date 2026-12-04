@@ -10,7 +10,8 @@ import { LOCK_REASON_LABEL, type LockReason } from "@/lib/guard/promotable";
 import { can, type Role } from "@/lib/guard/roles";
 import { loadStandings, lockReasons, refusals, type Standing, standingOf } from "@/lib/guard/standing";
 import { keepWeekResult, type KeepWeekResult, newestDataDay } from "@/lib/results/keep";
-import { isOverdue, KEEP_LEVEL_LABEL, PROTECT_LEVEL_LABEL, protectStatus, type ProtectStatus, type WorkList } from "@/lib/work/kinds";
+import { type Clock, clockFor } from "@/lib/work/clocks";
+import { KEEP_LEVEL_LABEL, PROTECT_LEVEL_LABEL, protectStatus, type ProtectStatus, type WorkList } from "@/lib/work/kinds";
 import { dayFromIso, localDayOf, shiftWeek, startOfLocalDay, type Week } from "@/lib/week";
 
 export interface ReasonView {
@@ -41,6 +42,8 @@ export interface RowView {
   status: ProtectStatus;
   actionCount: number;
   overdue: boolean;
+  /** Protect only: the deadline for a first action and where the row stands against it. */
+  clock: Clock | null;
 }
 
 export interface LockedView {
@@ -59,6 +62,8 @@ export interface WeekView {
   /** Players who moved from promotable to locked this week. */
   lockedThisWeek: LockedView[];
   overdue: RowView[];
+  /** Protect rows with no action whose deadline is today. */
+  dueToday: RowView[];
   openToContact: number;
   contacted: number;
   /** Keep players in this week's comparison group. */
@@ -113,6 +118,7 @@ export function keepRows(records: readonly WorkRecord[], standings: ReadonlyMap<
       status: "open",
       actionCount: 0,
       overdue: false,
+      clock: null,
     });
   }
   return rows.sort((a, b) => (KEEP_RANK[a.level] ?? 9) - (KEEP_RANK[b.level] ?? 9) || a.code.localeCompare(b.code));
@@ -127,7 +133,7 @@ function contactFigures(keep: readonly RowView[]): { openToContact: number; cont
 export async function buildWeek(orgId: string, roles: readonly Role[], week: Week, now: Date): Promise<WeekView> {
   const run = await getRun(orgId, week.id);
   const empty: WeekView = {
-    week, run, keep: [], protect: [], lockedTotal: 0, lockedThisWeek: [], overdue: [], openToContact: 0, contacted: 0, comparison: 0, actionsRecorded: 0, lastWeek: null,
+    week, run, keep: [], protect: [], lockedTotal: 0, lockedThisWeek: [], overdue: [], dueToday: [], openToContact: 0, contacted: 0, comparison: 0, actionsRecorded: 0, lastWeek: null,
   };
   if (!run) return empty;
 
@@ -143,7 +149,9 @@ export async function buildWeek(orgId: string, roles: readonly Role[], week: Wee
 
   const keep = keepRows(keepRecords, standings, today);
 
-  const protect: RowView[] = protectRecords.map((r) => ({
+  const protect: RowView[] = protectRecords.map((r) => {
+    const clock = clockFor({ level: r.protectLevel, monday: week.monday, firstAction: r.firstActionAt, now });
+    return {
     code: r.playerCode,
     list: "protect",
     level: r.protectLevel,
@@ -160,8 +168,10 @@ export async function buildWeek(orgId: string, roles: readonly Role[], week: Wee
     contacted: null,
     status: protectStatus(r.lastAction?.action ?? null),
     actionCount: r.actionCount,
-    overdue: isOverdue({ level: r.protectLevel, hasAction: r.actionCount > 0, monday: week.monday, today }),
-  }));
+    overdue: clock?.state === "overdue",
+    clock,
+  };
+  });
   // By level, then the ones nobody has acted on, then by code.
   protect.sort((a, b) => (PROTECT_RANK[a.level] ?? 9) - (PROTECT_RANK[b.level] ?? 9) || a.actionCount - b.actionCount || a.code.localeCompare(b.code));
 
@@ -204,5 +214,5 @@ export async function buildWeek(orgId: string, roles: readonly Role[], week: Wee
     lastWeek = { label: `Week ${before.week}`, result, actions };
   }
 
-  return { week, run, keep, protect, lockedTotal, lockedThisWeek, overdue: protect.filter((p) => p.overdue), ...contactFigures(keep), actionsRecorded, lastWeek };
+  return { week, run, keep, protect, lockedTotal, lockedThisWeek, overdue: protect.filter((p) => p.overdue), dueToday: protect.filter((p) => p.clock?.state === "due_today"), ...contactFigures(keep), actionsRecorded, lastWeek };
 }

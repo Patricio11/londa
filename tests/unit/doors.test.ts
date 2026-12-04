@@ -51,9 +51,13 @@ describe("every door is on the list", () => {
   });
 
   it("no route sends a file out without being a door", () => {
-    const senders = files.filter((file) => /route\.ts$/.test(file) && /text\/csv|content-disposition/i.test(readFileSync(file, "utf8")));
+    // A route sends a file when it writes the header itself or uses the one helper that does.
+    const senders = files.filter((file) => /route\.ts$/.test(file) && /text\/csv|content-disposition|@\/lib\/export\/respond/i.test(readFileSync(file, "utf8")));
     // Files that leave Londa and are not lists of players to contact. Reviewed by hand.
-    const records = ["app/(app)/audit/export/route.ts"]; // the audit log, for the operator's own board or regulator
+    const records = [
+      "app/(app)/audit/export/route.ts", // the audit log, for the operator's own board or regulator
+      "app/(app)/evidence/[month]/download/route.ts", // the evidence pack: counts only, no player code
+    ];
     expect(senders.filter((file) => !doorFiles.includes(file) && !records.includes(file))).toEqual([]);
     expect(senders).toContain("app/(app)/lists/[id]/export/route.ts");
   });

@@ -125,9 +125,9 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
     const asOfIso = isoOfDay(asOf);
 
     // A frozen week is not scored again: its lists, its reasons and its rule set stay as staff saw them.
-    const [stored] = await tx<Array<{ id: string; as_of: string; rule_set_version: number; players_scored: number; stats: RunStats; first_scored_at: string }>>`
-      select id, as_of::text as as_of, rule_set_version, players_scored, stats, first_scored_at from runs where org_id = ${orgId} and week_id = ${week.id}`;
-    if (stored && isFrozen(new Date(stored.first_scored_at), now)) {
+    const [stored] = await tx<Array<{ id: string; as_of: string; rule_set_version: number; players_scored: number; stats: RunStats; first_scored_at: string; reopened_until: string | null }>>`
+      select id, as_of::text as as_of, rule_set_version, players_scored, stats, first_scored_at, reopened_until from runs where org_id = ${orgId} and week_id = ${week.id}`;
+    if (stored && isFrozen(new Date(stored.first_scored_at), now, stored.reopened_until ? new Date(stored.reopened_until) : null)) {
       return { runId: stored.id, weekId: week.id, asOf: stored.as_of, ruleSetVersion: stored.rule_set_version, playersScored: stored.players_scored, stats: stored.stats, newLocks: 0, frozen: true };
     }
 

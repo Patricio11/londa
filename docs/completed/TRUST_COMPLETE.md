@@ -68,8 +68,8 @@ made something a stranger can check.
 - **The check runs in the same database it checks.** It has not been run by a separate program.
 - **How long the check takes on a large log.** The largest log checked held a few hundred entries.
 - **Freezing goes by the calendar week.** An import begun on a Sunday night and finished on the
-  Monday leaves the earlier weeks frozen with half the files. There is no way to reopen a
-  frozen week, by design. Whether an operator admin should be able to, with a note, is open.
+  Monday leaves the earlier weeks frozen with half the files. Answered since: an operator admin
+  asks the platform owner, with a note, to reopen it (`PLATFORM_AND_INSIGHTS_COMPLETE.md`).
 - **A correction to old data does not reach a frozen week.** The trace on the player page shows
   the corrected data. The list shows what staff saw.
-- **The timeline shows the newest 80 entries**, and does not name the owner a row was given to.
+- **The timeline shows the newest 80 entries.** It now names the owner a row was given to.

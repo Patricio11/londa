@@ -17,6 +17,10 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "pack.signed": "Signed an evidence pack",
   "audit.exported": "Exported the audit log",
   "audit.checked": "Checked the seal of the audit log",
+  "request.made": "Asked the platform owner",
+  "request.granted": "Granted a request",
+  "request.declined": "Declined a request",
+  "request.withdrawn": "Withdrew a request",
   "import.committed": "Committed an import",
   "import.refused": "An import was refused",
   "owner.assigned": "Assigned an owner",
@@ -28,13 +32,14 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "weeks.scored": "Scored the weekly lists",
   "lock.placed": "Locked a player",
   "pack.opened": "Opened an evidence pack to print",
+  "pack.downloaded": "Downloaded an evidence pack",
   "assistant.asked": "Asked the assistant for filters",
   "access.refused": "Was refused",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];
 
-const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks" };
+const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks", week: "Week", request: "Request" };
 
 /** What the entry was about: "Player P-10134", "Pack 2026-11". A promo list or an import shows its name when the entry kept one. */
 export function subjectWords(type: string | null, id: string | null, meta: Record<string, unknown> | null): string {

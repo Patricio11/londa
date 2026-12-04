@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { FIXED_NOW } from "../../playwright.config";
-import { DB, importSmallSample, resetDb } from "./helpers";
+import { DB, downloadAs, importSmallSample, resetDb } from "./helpers";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -290,7 +290,7 @@ test("the audit log lists what happened, filters, searches, pages, and its expor
   // The export holds what the filter shows, and writes its own entry.
   await page.goto("/audit?action=import.committed");
   const [imports] = await sql`select count(*)::int as n from audit_log where action = 'import.committed'`;
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("audit-export").click()]);
+  const download = await downloadAs(page, "audit-export", "csv");
   expect(download.suggestedFilename()).toBe("londa-audit-log-2026-12-03.csv");
   const { readFileSync } = await import("node:fs");
   const lines = readFileSync(await download.path(), "utf8").trim().split("\n");

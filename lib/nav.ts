@@ -2,7 +2,7 @@
 
 import { can, type Permission, type Role } from "@/lib/guard/roles";
 
-export type NavGroup = "Work" | "Records" | "Setup";
+export type NavGroup = "Work" | "Records" | "Setup" | "Platform";
 
 export interface NavItem {
   id: string;
@@ -29,9 +29,11 @@ export const NAV: readonly NavItem[] = [
   { id: "rules", label: "Rules", href: "/rules", group: "Setup", needs: ["rules.change"], phase: 8 },
   { id: "team", label: "Team", href: "/team", group: "Setup", needs: ["team_and_settings.manage"], phase: 10 },
   { id: "settings", label: "Settings", href: "/settings", group: "Setup", needs: ["team_and_settings.manage"], phase: 10 },
+  { id: "requests", label: "Requests", href: "/requests", group: "Setup", needs: ["requests.read"], phase: 9 },
+  { id: "platform", label: "Requests to decide", href: "/requests", group: "Platform", needs: ["platform.requests"], phase: 9 },
 ];
 
-export const NAV_GROUPS: readonly NavGroup[] = ["Work", "Records", "Setup"];
+export const NAV_GROUPS: readonly NavGroup[] = ["Work", "Records", "Setup", "Platform"];
 
 export function navFor(roles: readonly Role[]): NavItem[] {
   return NAV.filter((item) => item.needs.some((p) => can(roles, p)));

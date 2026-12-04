@@ -167,7 +167,7 @@ test("on a phone the menu is a bottom tab bar with More, not a hamburger", async
   await bar.getByRole("button", { name: "More" }).click();
   const sheet = page.getByRole("dialog", { name: "More" });
   await expect(sheet.getByRole("link")).toHaveText([
-    "Players", "Consent", "Exclusions", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings",
+    "Players", "Consent", "Exclusions", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings", "Requests",
   ]);
   await page.screenshot({ path: `${SHOTS}/phone-more-sheet.png` });
   await sheet.getByRole("button", { name: "Switch to dark theme" }).click();

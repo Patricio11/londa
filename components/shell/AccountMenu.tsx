@@ -10,6 +10,8 @@ export interface MenuMember {
   displayName: string;
   initials: string;
   roleLabel: string;
+  /** The platform owner: listed apart, under Platform. */
+  platform?: boolean;
 }
 
 /** Part A only: a demo switcher in place of sign-in, labelled as one. */
@@ -47,7 +49,16 @@ export function AccountMenu({ current, members }: { current: MenuMember; members
         <MenuLabel>Demo role switcher</MenuLabel>
         <MenuNote>This demo has no sign-in. Choose which member of staff you are.</MenuNote>
         <MenuRadioGroup value={current.id} onValueChange={choose}>
-          {members.map((m) => (
+          {members.filter((m) => !m.platform).map((m) => (
+            <MenuRadioItem key={m.id} value={m.id}>
+              <span className="flex flex-col py-1 leading-tight">
+                <span>{m.displayName}</span>
+                <span className="text-[12px] text-ink-3">{m.roleLabel}</span>
+              </span>
+            </MenuRadioItem>
+          ))}
+          {members.some((m) => m.platform) ? <MenuLabel>Platform</MenuLabel> : null}
+          {members.filter((m) => m.platform).map((m) => (
             <MenuRadioItem key={m.id} value={m.id}>
               <span className="flex flex-col py-1 leading-tight">
                 <span>{m.displayName}</span>

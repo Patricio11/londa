@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { FIXED_NOW } from "../../playwright.config";
-import { DB, importSmallSample, resetDb } from "./helpers";
+import { DB, downloadAs, importSmallSample, resetDb } from "./helpers";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -295,7 +295,7 @@ test("a promo list is built, saved and exported: codes only, no locked player, a
   expect(await audits("list.saved", listId, "Lerato P")).toHaveLength(1);
 
   // Export: a file of codes, named with the day the data runs to.
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
+  const download = await downloadAs(page, "export-link", "csv");
   expect(download.suggestedFilename()).toBe("londa-week-49-win-back-data-to-2026-11-29.csv");
   const path = `${DIR}/export-1.csv`;
   await download.saveAs(path);
@@ -326,7 +326,7 @@ test("a player locked after the list was saved is left out of the export, and st
   await page.goto(`/lists/${listId}`);
   await expect(page.getByTestId("export-dropped")).toContainText("1 player has been locked");
   await expect(page.getByTestId("export-summary")).toContainText(String(codes.length - 1));
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
+  const download = await downloadAs(page, "export-link", "csv");
   const path = `${DIR}/export-2.csv`;
   await download.saveAs(path);
   const sent = readFileSync(path, "utf8").trim().split("\n").slice(1);

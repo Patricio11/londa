@@ -10,6 +10,7 @@ import { loadStandings, lockReasons } from "@/lib/guard/standing";
 import { type Month, weeksIn } from "@/lib/pack/month";
 import { median } from "@/lib/results/compare";
 import type { RunStats } from "@/lib/run/run";
+import { clockFor } from "@/lib/work/clocks";
 import { PROTECT_ACTIONS } from "@/lib/work/kinds";
 import { isoOfDay, localDayOf, startOfLocalDay } from "@/lib/week";
 
@@ -20,6 +21,8 @@ export interface Response {
   /** Players on Protect, counted once for each week they were on it. */
   flagged: number;
   actedOn: number;
+  /** Flags whose first action came by the level's deadline (lib/work/clocks.ts). */
+  onTime: number;
   medianMs: number | null;
   longestMs: number | null;
 }
@@ -61,8 +64,8 @@ export interface PackDocument {
   imports: Array<{ fileName: string; kind: string; dataFrom: string | null; dataTo: string | null; rows: number; committedAt: string; by: string }>;
 }
 
-const response = (waits: readonly number[], flagged: number): Response => ({
-  flagged, actedOn: waits.length, medianMs: median(waits), longestMs: waits.length === 0 ? null : Math.max(...waits),
+const response = (waits: readonly number[], flagged: number, onTime: number): Response => ({
+  flagged, actedOn: waits.length, onTime, medianMs: median(waits), longestMs: waits.length === 0 ? null : Math.max(...waits),
 });
 
 export async function buildPack(orgId: string, month: Month, now: Date): Promise<PackDocument> {
@@ -80,6 +83,7 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
   const highest = new Map<string, Level>();
   const waits: Record<Level, number[]> = { act_now: [], concern: [], watch: [] };
   const flagged: Record<Level, number> = { act_now: 0, concern: 0, watch: 0 };
+  const onTime: Record<Level, number> = { act_now: 0, concern: 0, watch: 0 };
   const actionCounts = new Map<string, number>();
   const versions = new Map<number, number[]>();
   const skipped = new Map<string, string>();
@@ -120,6 +124,7 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
       seen.add(a.player_code);
       // From the start of the Monday the list was for, to the first action about the player.
       waits[level].push(Math.max(0, new Date(a.at).getTime() - week.start.getTime()));
+      if (clockFor({ level, monday: week.monday, firstAction: new Date(a.at), now })?.state === "on_time") onTime[level] += 1;
     }
 
     row.silenced = stats[0]?.stats.silencedPlayers ?? 0;
@@ -187,8 +192,12 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
     weeks,
     players,
     response: {
-      ...response(all, flagged.act_now + flagged.concern + flagged.watch),
-      byLevel: { act_now: response(waits.act_now, flagged.act_now), concern: response(waits.concern, flagged.concern), watch: response(waits.watch, flagged.watch) },
+      ...response(all, flagged.act_now + flagged.concern + flagged.watch, onTime.act_now + onTime.concern + onTime.watch),
+      byLevel: {
+        act_now: response(waits.act_now, flagged.act_now, onTime.act_now),
+        concern: response(waits.concern, flagged.concern, onTime.concern),
+        watch: response(waits.watch, flagged.watch, onTime.watch),
+      },
     },
     actions: PROTECT_ACTIONS.map((action) => ({ action, count: actionCounts.get(action) ?? 0 })),
     actionsTotal: [...actionCounts.values()].reduce((a, b) => a + b, 0),

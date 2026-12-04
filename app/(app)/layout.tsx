@@ -22,6 +22,7 @@ function toMenuMember(m: Member): MenuMember {
     displayName: m.displayName,
     initials: m.initials,
     roleLabel: m.roles.map((r) => ROLE_LABEL[r]).join(" and "),
+    platform: m.roles.includes("platform_admin"),
   };
 }
 
@@ -42,6 +43,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const freshness = freshnessOf(await getNewestImport(session.org.id), now);
   const collapsed = (await cookies()).get(RAIL_COOKIE)?.value === "collapsed";
   const nav = navFor(session.member.roles);
+  // The platform owner looks after the platform, not an operator's weeks: no week and no import line.
+  const operatorWork = can(session.member.roles, "desk.see");
 
   return (
     <TooltipProvider>
@@ -52,8 +55,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <Suspense>
             <TopBar
-              currentWeekId={weekAt(now).id}
-              freshness={<FreshnessLine freshness={freshness} />}
+              currentWeekId={operatorWork ? weekAt(now).id : null}
+              freshness={operatorWork ? <FreshnessLine freshness={freshness} /> : null}
               current={toMenuMember(session.member)}
               members={session.members.map(toMenuMember)}
               canSearchPlayers={can(session.member.roles, "player.open")}

@@ -111,6 +111,13 @@ releasing the lock on the record, with a reason.
   and can be checked on `/audit`. A week is frozen once the calendar week it was built in is over. The
   player page has a timeline of everything about the player. See `docs/completed/TRUST_COMPLETE.md`.
   Six more features are placed in the roadmap: three in Phase 9, one in Phase 13, three in Phase 14.
+- **Built:** before Phase 9, at the owner's request (2026-12-04). The platform owner (sample member Ayanda N)
+  grants or declines what an operator cannot do alone: reopen a frozen week, re-issue a signed pack, each with
+  notes and audited. The audit log stays locked for everyone. Deadlines on every Protect row (Act now 1 working
+  day, Concern 3, Watch 5). Results in rand and in words about chance. Charts on the Desk, results and player
+  page. The games a player plays. Downloads in PDF, Excel and CSV for the audit log, promo lists and the pack
+  (PDF needs Chromium on the server: `npx playwright install chromium`). The assistant's key goes in `.env` as
+  `ANTHROPIC_API_KEY`. See `docs/completed/PLATFORM_AND_INSIGHTS_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.

@@ -70,7 +70,7 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
     return (
       <>
         <div>{tabs}</div>
-        {list === "keep" ? <KeepResults orgId={session.org.id} now={now} windowAsked={query.window} /> : <ProtectResults orgId={session.org.id} />}
+        {list === "keep" ? <KeepResults orgId={session.org.id} now={now} windowAsked={query.window} /> : <ProtectResults orgId={session.org.id} now={now} />}
       </>
     );
   }

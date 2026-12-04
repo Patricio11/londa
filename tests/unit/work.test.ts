@@ -1,37 +1,59 @@
 import { describe, expect, it } from "vitest";
 import { thresholdFor } from "@/lib/engine/reasons";
 import { DEFAULT_RULE_SET } from "@/lib/engine/rules";
-import { isOverdue, protectStatus } from "@/lib/work/kinds";
+import { formatDayWithYear } from "@/lib/format";
+import { clockFor, DEADLINE_WORKING_DAYS, dueDay, isWorkingDay } from "@/lib/work/clocks";
+import { protectStatus } from "@/lib/work/kinds";
 import { buildTrace, weeklyTotals, type TraceEvent } from "@/lib/work/trace";
 import { dayFromIso } from "@/lib/week";
 
 const at = (iso: string) => new Date(iso).getTime();
 const day = dayFromIso;
 
-describe("overdue", () => {
+describe("the clock on a Protect row", () => {
   const monday = day("2026-11-30");
-  const on = (iso: string, o: { level?: string; hasAction?: boolean } = {}) =>
-    isOverdue({ level: o.level ?? "act_now", hasAction: o.hasAction ?? false, monday, today: day(iso) });
+  const noon = (iso: string) => new Date(`${iso}T12:00:00+02:00`);
+  const clock = (level: string, today: string, firstAction: Date | null = null) => clockFor({ level, monday, firstAction, now: noon(today) })!;
 
-  it("starts on the third working day: Monday and Tuesday are the two days to act", () => {
-    expect(on("2026-11-30")).toBe(false);
-    expect(on("2026-12-01")).toBe(false);
-    expect(on("2026-12-02")).toBe(true);
-    expect(on("2026-12-06")).toBe(true);
+  it("gives Act now one working day, Concern three and Watch five", () => {
+    expect(formatDayWithYear(dueDay(monday, DEADLINE_WORKING_DAYS.act_now))).toBe("Mon 30 Nov 2026");
+    expect(formatDayWithYear(dueDay(monday, DEADLINE_WORKING_DAYS.concern))).toBe("Wed 2 Dec 2026");
+    expect(formatDayWithYear(dueDay(monday, DEADLINE_WORKING_DAYS.watch))).toBe("Fri 4 Dec 2026");
   });
 
-  it("is only for Act now, and ends when an action is recorded", () => {
-    expect(on("2026-12-03", { level: "concern" })).toBe(false);
-    expect(on("2026-12-03", { level: "watch" })).toBe(false);
-    expect(on("2026-12-03", { hasAction: true })).toBe(false);
+  it("is due, then due today, then overdue, counted in working days", () => {
+    expect(clock("concern", "2026-11-30")).toMatchObject({ state: "due", words: "Due by Wed 2 Dec" });
+    expect(clock("concern", "2026-12-02")).toMatchObject({ state: "due_today", words: "Due today" });
+    expect(clock("concern", "2026-12-03")).toMatchObject({ state: "overdue", words: "Overdue by 1 working day" });
+    expect(clock("act_now", "2026-12-03")).toMatchObject({ state: "overdue", words: "Overdue by 3 working days" });
+    // The weekend after a Friday deadline loses no working day.
+    expect(clock("watch", "2026-12-05")).toMatchObject({ state: "overdue", words: "Overdue since Fri 4 Dec" });
+    expect(clock("watch", "2026-12-07")).toMatchObject({ state: "overdue", words: "Overdue by 1 working day" });
   });
 
-  it("does not count a weekend as working days", () => {
-    // Lists ready on a Saturday: Monday and Tuesday are still the two days.
-    const saturday = day("2026-12-05");
-    const check = (iso: string) => isOverdue({ level: "act_now", hasAction: false, monday: saturday, today: day(iso) });
-    expect(check("2026-12-08")).toBe(false);
-    expect(check("2026-12-09")).toBe(true);
+  it("stops at the first action, on time or late", () => {
+    expect(clock("concern", "2026-12-03", new Date("2026-12-02T16:30:00+02:00"))).toMatchObject({ state: "on_time", words: "Acted on time" });
+    const late = clock("act_now", "2026-12-03", new Date("2026-12-02T09:00:00+02:00"));
+    expect(late).toMatchObject({ state: "late", words: "Acted 2 working days late" });
+    expect(late.waitedMs).toBe((2 * 24 + 9) * 3_600_000);
+  });
+
+  it("skips South African public holidays, moving a Sunday holiday to the Monday", () => {
+    // 16 December 2026 is a Wednesday: Concern runs to Thursday.
+    expect(formatDayWithYear(dueDay(day("2026-12-14"), 3))).toBe("Thu 17 Dec 2026");
+    // Christmas week: 25 and 26 December 2026 are Friday and Saturday.
+    expect(formatDayWithYear(dueDay(day("2026-12-21"), 5))).toBe("Mon 28 Dec 2026");
+    // Good Friday and Family Day 2027: 26 and 29 March.
+    expect(isWorkingDay(day("2027-03-26"))).toBe(false);
+    expect(isWorkingDay(day("2027-03-29"))).toBe(false);
+    // Freedom Day 2027 is a Tuesday; Heritage Day 2028 is a Sunday, so the Monday after is off.
+    expect(isWorkingDay(day("2027-04-27"))).toBe(false);
+    expect(isWorkingDay(day("2028-09-25"))).toBe(false);
+    expect(isWorkingDay(day("2028-09-26"))).toBe(true);
+  });
+
+  it("has no clock for a level that is not on Protect", () => {
+    expect(clockFor({ level: "none", monday, firstAction: null, now: noon("2026-12-03") })).toBeNull();
   });
 });
 
