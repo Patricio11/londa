@@ -116,7 +116,8 @@ first scored with, is answered by frozen weeks (`docs/completed/TRUST_COMPLETE.m
   for the sample operator. Not reviewed by a lawyer or a compliance officer.
 - **The four language slots**: isiZulu, isiXhosa, Afrikaans, Sesotho.
 - **The assistant's switch lives on the Rules screen** until Settings is built in Phase 9.
-- **The model** is `claude-opus-5-5` at low effort, through Anthropic's SDK.
+- **The model** is `claude-opus-5-5` at low effort, through Anthropic's SDK. Since 2026-12-04
+  OpenAI is used when `OPENAI_API_KEY` is set (`PLATFORM_AND_INSIGHTS_COMPLETE.md`, section 7).
 
 ## What could not be proven
 

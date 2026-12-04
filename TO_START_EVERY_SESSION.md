@@ -116,8 +116,8 @@ releasing the lock on the record, with a reason.
   notes and audited. The audit log stays locked for everyone. Deadlines on every Protect row (Act now 1 working
   day, Concern 3, Watch 5). Results in rand and in words about chance. Charts on the Desk, results and player
   page. The games a player plays. Downloads in PDF, Excel and CSV for the audit log, promo lists and the pack
-  (PDF needs Chromium on the server: `npx playwright install chromium`). The assistant's key goes in `.env` as
-  `ANTHROPIC_API_KEY`. See `docs/completed/PLATFORM_AND_INSIGHTS_COMPLETE.md`.
+  (PDF needs Chromium on the server: `npx playwright install chromium`). The assistant uses OpenAI for now: its key goes in
+  `.env` as `OPENAI_API_KEY` (model in `OPENAI_MODEL`, default `gpt-4.1-mini`); `ANTHROPIC_API_KEY` still works. See `docs/completed/PLATFORM_AND_INSIGHTS_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.

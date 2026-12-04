@@ -1,6 +1,6 @@
 // Phase 8: what may be changed in a rule set, the message drafts, and the plain-language adapter.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_RULE_SET } from "@/lib/engine/rules";
 import { KEEP_SIGNALS, PROTECT_SIGNALS } from "@/lib/engine/types";
 import { AWAITING_REVIEW, fill, HELPLINE, keepDraft, keepTemplate, LANGUAGES, saferGamblingMessage, saferTemplate, tokensFor, usable } from "@/lib/messages/templates";
@@ -154,8 +154,10 @@ describe("plain-language filters", () => {
     expect(source).not.toMatch(/@\/db\/|from "postgres"|buildList|loadStandings/);
     const { aiConfigured, askFilters } = await import("@/lib/ai/filters");
     const key = process.env.ANTHROPIC_API_KEY;
+    const openaiKey = process.env.OPENAI_API_KEY;
     const fakeFlag = process.env.LONDA_AI_FAKE;
     delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OPENAI_API_KEY;
     delete process.env.LONDA_AI_FAKE;
     expect(aiConfigured()).toBe(false);
     expect((await askFilters("Keep players who bet on sports")).ok).toBe(false);
@@ -166,7 +168,72 @@ describe("plain-language filters", () => {
     expect((await askFilters("x")).ok).toBe(false);
     expect((await askFilters("fail the adapter please")).ok).toBe(false);
     if (key) process.env.ANTHROPIC_API_KEY = key;
+    if (openaiKey) process.env.OPENAI_API_KEY = openaiKey;
     if (fakeFlag) process.env.LONDA_AI_FAKE = fakeFlag;
     else delete process.env.LONDA_AI_FAKE;
+  });
+});
+
+describe("plain-language filters through OpenAI", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const k of ["OPENAI_API_KEY", "OPENAI_MODEL", "ANTHROPIC_API_KEY", "LONDA_AI_FAKE"]) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  function useOpenAi(reply: unknown, status = 200) {
+    delete process.env.LONDA_AI_FAKE;
+    delete process.env.ANTHROPIC_API_KEY;
+    process.env.OPENAI_API_KEY = "sk-test";
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify(reply), { status });
+    });
+    return calls;
+  }
+  const said = (content: unknown) => ({ choices: [{ message: { content: JSON.stringify(content), refusal: null } }] });
+
+  it("is chosen when its key is set, before Anthropic's", async () => {
+    const { aiProvider } = await import("@/lib/ai/filters");
+    delete process.env.LONDA_AI_FAKE;
+    delete process.env.OPENAI_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "a";
+    expect(aiProvider()).toBe("anthropic");
+    process.env.OPENAI_API_KEY = "o";
+    expect(aiProvider()).toBe("openai");
+  });
+
+  it("sends the instructions and the question, nothing else, under a strict schema", async () => {
+    const { askFilters, FILTER_INSTRUCTIONS, ANSWER_JSON_SCHEMA } = await import("@/lib/ai/filters");
+    const calls = useOpenAi(said({ understood: true, source: "keep", product: "sports", level: "likely" }));
+    process.env.OPENAI_MODEL = "gpt-test";
+    expect(await askFilters("Likely Keep players who bet on sports")).toEqual({ ok: true, understood: true, filters: { source: "keep", product: "sports", level: "likely" } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer sk-test");
+    const body = JSON.parse(String(calls[0]!.init.body));
+    expect(body.model).toBe("gpt-test");
+    expect(body.messages).toEqual([
+      { role: "system", content: FILTER_INSTRUCTIONS },
+      { role: "user", content: "Likely Keep players who bet on sports" },
+    ]);
+    expect(body.response_format).toEqual({ type: "json_schema", json_schema: { name: "list_filters", strict: true, schema: JSON.parse(JSON.stringify(ANSWER_JSON_SCHEMA)) } });
+  });
+
+  it("keeps only the builder's choices, and fails plainly on a refusal, a bad answer or an error", async () => {
+    const { askFilters } = await import("@/lib/ai/filters");
+    // A level with a source other than Keep is dropped by the builder's parser.
+    useOpenAi(said({ understood: true, source: "active30", product: "any", level: "very_likely" }));
+    expect(await askFilters("Active in 30 days")).toEqual({ ok: true, understood: true, filters: { source: "active30", product: "any", level: "any" } });
+    useOpenAi(said({ understood: true, source: "everyone_with_money", product: "any", level: "any" }));
+    expect(await askFilters("Players who spend a lot")).toEqual({ ok: false, error: "That could not be turned into filters. Set them by hand below." });
+    useOpenAi({ choices: [{ message: { content: null, refusal: "I can't help with that." } }] });
+    expect((await askFilters("Something refused")).ok).toBe(false);
+    useOpenAi({ error: { message: "bad key" } }, 401);
+    expect(await askFilters("Keep players")).toEqual({ ok: false, error: "The assistant could not be reached. Set the filters by hand below." });
   });
 });

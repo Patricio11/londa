@@ -107,9 +107,16 @@ a promo list, the same locks, and each is written to the audit log with its form
 
 ## 7. The assistant's key
 
-Put `ANTHROPIC_API_KEY=...` in `.env` at the root of the project (and in the production
+Put `OPENAI_API_KEY=...` in `.env` at the root of the project (and in the production
 server's environment), restart, then an operator admin switches the assistant on at
 **Rules, Assistant**. Without both, the product is whole and the assistant is off.
+
+The owner chose OpenAI for now (2026-12-04). The model is `gpt-4.1-mini` unless `OPENAI_MODEL`
+names another. With no OpenAI key and an `ANTHROPIC_API_KEY`, Claude answers instead. Either
+way the model is given the builder's fixed choices and the question, never a player, and its
+answer must fit a strict schema and is read again by the builder's own parser
+(`lib/ai/filters.ts`). The OpenAI call is tested against a stand-in; no real OpenAI request
+has been made from this machine.
 
 ## Proof
 
