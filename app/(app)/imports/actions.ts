@@ -1,5 +1,6 @@
 "use server";
 
+import { logAccess } from "@/lib/audit/logAccess";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getImport, updateImport } from "@/db/queries/imports";
@@ -59,6 +60,7 @@ export async function reopenAction(form: FormData): Promise<void> {
   const record = await getImport(who.orgId, id);
   if (record?.status !== "checked") return;
   await updateImport(who.orgId, id, { status: "uploaded", checkResult: null });
+  await logAccess({ orgId: who.orgId, actor: who.member, action: "import.reopened", subject: { type: "import", id }, reason: `${record.kind} file ${record.fileName}`, meta: { fileName: record.fileName } });
   revalidatePath(`/imports/${id}`);
 }
 

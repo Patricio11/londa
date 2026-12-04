@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { setAiFiltersOn } from "@/db/queries/orgs";
 import { aiConfigured } from "@/lib/ai/filters";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
 import { previewRules, type RulePreview } from "@/lib/rules/preview";
@@ -20,10 +20,16 @@ export type SaveResult = { ok: true; version: number } | { ok: false; error: str
 async function changed(changes: RuleChanges) {
   const session = await getSession();
   if (!session) return { ok: false as const, error: "That could not be done. Reload and try again." };
-  if (!can(session.member.roles, "rules.change")) return { ok: false as const, error: "Your role does not change the rules." };
+  if (!can(session.member.roles, "rules.change")) {
+    await logRefused(session, "Your role does not change the rules.");
+    return { ok: false as const, error: "Your role does not change the rules." };
+  }
   const base = await getCurrentRules(session.org.id);
   const applied = applyChanges(base, changes ?? {}, { protectionOfficer: session.member.roles.includes("protection_officer") });
-  if (!applied.ok) return applied;
+  if (!applied.ok) {
+    await logRefused(session, applied.error);
+    return applied;
+  }
   const words = differences(base, applied.rules);
   if (words.length === 0) return { ok: false as const, error: "Nothing was changed." };
   return { ok: true as const, session, base, rules: applied.rules, words };
@@ -56,7 +62,10 @@ export async function saveRulesAction(changes: RuleChanges, noteAsked: string, b
 export async function setAiFiltersAction(on: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await getSession();
   if (!session) return { ok: false, error: "That could not be done. Reload and try again." };
-  if (!can(session.member.roles, "team_and_settings.manage")) return { ok: false, error: "Only an operator admin switches plain-language filters on or off." };
+  if (!can(session.member.roles, "team_and_settings.manage")) {
+    await logRefused(session, "Only an operator admin switches plain-language filters on or off.");
+    return { ok: false, error: "Only an operator admin switches plain-language filters on or off." };
+  }
   if (on === true && !aiConfigured()) return { ok: false, error: "This environment has no key for the assistant, so it cannot be switched on." };
   await setAiFiltersOn(session.org.id, on === true);
   await logAccess({

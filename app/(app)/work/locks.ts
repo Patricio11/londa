@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "@/db/client";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { formatDayWithYear } from "@/lib/format";
 import { LOCK_RELEASE_AFTER_DAYS, releasable } from "@/lib/guard/locks";
@@ -26,7 +26,10 @@ function refresh(code: string): void {
 export async function placeReview(_: WorkState, form: FormData): Promise<WorkState> {
   const session = await getSession();
   if (!session) return { error: "That could not be saved. Reload and try again." };
-  if (!can(session.member.roles, "review.place_or_end")) return { error: "Only a protection officer places a player under review." };
+  if (!can(session.member.roles, "review.place_or_end")) {
+    await logRefused(session, "Only a protection officer places a player under review.");
+    return { error: "Only a protection officer places a player under review." };
+  }
   const input = Input.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: NO_NOTE };
   const { code, note } = input.data;
@@ -50,7 +53,10 @@ export async function placeReview(_: WorkState, form: FormData): Promise<WorkSta
 export async function endReview(_: WorkState, form: FormData): Promise<WorkState> {
   const session = await getSession();
   if (!session) return { error: "That could not be saved. Reload and try again." };
-  if (!can(session.member.roles, "review.place_or_end")) return { error: "Only a protection officer ends a review." };
+  if (!can(session.member.roles, "review.place_or_end")) {
+    await logRefused(session, "Only a protection officer ends a review.");
+    return { error: "Only a protection officer ends a review." };
+  }
   const input = Input.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: NO_NOTE };
   const { code, note } = input.data;
@@ -71,7 +77,10 @@ export async function endReview(_: WorkState, form: FormData): Promise<WorkState
 export async function releaseLock(_: WorkState, form: FormData): Promise<WorkState> {
   const session = await getSession();
   if (!session) return { error: "That could not be saved. Reload and try again." };
-  if (!can(session.member.roles, "lock.release")) return { error: "Only a protection officer releases a lock." };
+  if (!can(session.member.roles, "lock.release")) {
+    await logRefused(session, "Only a protection officer releases a lock.");
+    return { error: "Only a protection officer releases a lock." };
+  }
   const input = Input.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: NO_NOTE };
   const { code, note } = input.data;
@@ -87,6 +96,7 @@ export async function releaseLock(_: WorkState, form: FormData): Promise<WorkSta
   // The rule is checked here, on the server, whatever the screen showed.
   const answer = releasable({ lastHarmAsOf: dayFromIso(lock.last), newestAsOf: dayFromIso(newest.as_of) });
   if (!answer.ok) {
+    await logRefused(session, `Tried to release a Protect lock after ${answer.clearDays} clear days. ${LOCK_RELEASE_AFTER_DAYS} are needed.`, { type: "player", id: code });
     return {
       error: `This lock cannot be released yet. The player must be clear of Concern for ${LOCK_RELEASE_AFTER_DAYS} days, and the data shows ${answer.clearDays}. It can be released once the data reaches ${formatDayWithYear(answer.from)}.`,
     };

@@ -101,9 +101,11 @@ operable. The stepper takes the arrow keys, Home and End.
   Keep from 270 to 253 players and Protect from 11 to 10.
 - Viewed in light and dark: `screenshots/phase-8/`.
 
-## Choices made here, to be confirmed
+## Choices made here, confirmed by the owner on 2026-12-04
 
-These are business facts I chose so the phase could be built. Each is easy to change.
+These are business facts chosen so the phase could be built. The owner agreed to them on
+2026-12-04. One question stays open: whether past weeks should keep the rules they were first
+scored with (see below).
 
 - **The permitted ranges** in `lib/rules/spec.ts`, and that each signal has one movable
   threshold. The other numbers are tied to how much history the weekly run reads.

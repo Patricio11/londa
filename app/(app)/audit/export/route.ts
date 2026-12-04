@@ -2,7 +2,7 @@
 // of players to contact: no door (lib/guard/doors.ts). The export is itself written to the log.
 
 import { listAudit } from "@/db/queries/audit";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { AUDIT_ACTIONS, AUDIT_LABEL, subjectWords } from "@/lib/audit/words";
 import type { AuditAction } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
@@ -20,7 +20,10 @@ const cell = (value: string) => {
 export async function GET(request: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return plain("Not signed in.", 401);
-  if (!can(session.member.roles, "evidence_and_audit.read")) return plain("Your role does not read the audit log.", 403);
+  if (!can(session.member.roles, "evidence_and_audit.read")) {
+    await logRefused(session, "Your role does not read the audit log.");
+    return plain("Your role does not read the audit log.", 403);
+  }
   const asked = new URL(request.url).searchParams;
   const action = AUDIT_ACTIONS.find((a) => a === asked.get("action"));
   const actor = asked.get("actor") ?? undefined;

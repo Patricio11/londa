@@ -30,6 +30,8 @@ export interface RunSummary {
   ruleSetVersion: number;
   playersScored: number;
   stats: RunStats;
+  /** Players this run locked for the first time, or again after a release. */
+  newLocks: number;
 }
 
 /** The newest rule set of the operator. The shipped defaults are stored as version 1 the first time. */
@@ -154,7 +156,7 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
       from run_players rp
       where rp.run_id = ${runId} and rp.protect_level in ('concern', 'act_now')
         and l.org_id = ${orgId} and l.player_code = rp.player_code and l.kind = 'protect' and l.ended_at is null`;
-    await tx`
+    const locked = await tx<Array<{ player_code: string; level: string }>>`
       insert into locks (org_id, player_code, kind, level, since, last_harm_as_of, created_at)
       select ${orgId}::uuid, rp.player_code, 'protect', rp.protect_level, ${asOfIso}::date, ${asOfIso}::date, ${now.toISOString()}::timestamptz
       from run_players rp
@@ -162,9 +164,19 @@ export async function runWeek(orgId: string, week: Week, now: Date): Promise<Run
         and not exists (
           select 1 from locks l where l.org_id = ${orgId} and l.player_code = rp.player_code and l.kind = 'protect'
             and (l.ended_at is null or l.last_harm_as_of >= ${asOfIso}::date)
-        )`;
+        )
+      returning player_code, level`;
+    // Nobody presses a button to lock a player at Concern: the rules do it. The audit log says so, by name.
+    if (locked.length > 0) {
+      const rows = locked.map((l) => ({
+        org_id: orgId, actor_label: "Londa", action: "lock.placed", subject_type: "player", subject_id: l.player_code,
+        reason: `Locked by the rules: at ${l.level === "act_now" ? "Act now" : "Concern"} in the lists for Week ${week.week}, rule set version ${rules.version}.`,
+        at: now.toISOString(),
+      }));
+      await tx`insert into audit_log ${tx(rows, "org_id", "actor_label", "action", "subject_type", "subject_id", "reason", "at")}`;
+    }
 
-    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored: playersScored, stats };
+    return { runId, weekId: week.id, asOf: asOfIso, ruleSetVersion: rules.version, playersScored, stats, newLocks: locked.length };
   }) as Promise<RunSummary>;
 }
 

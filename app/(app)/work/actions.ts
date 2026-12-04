@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "@/db/client";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
@@ -34,7 +34,10 @@ export async function assignOwner(_: WorkState, form: FormData): Promise<WorkSta
   if (!session || !input.success) return { error: "That could not be saved. Reload and try again." };
   const { weekId, code, list, ownerId } = input.data;
   const need = list === "keep" ? "keep.work" : "protect.work";
-  if (!can(session.member.roles, need)) return { error: "Your role does not assign players on this list." };
+  if (!can(session.member.roles, need)) {
+    await logRefused(session, "Your role does not assign players on this list.");
+    return { error: "Your role does not assign players on this list." };
+  }
   if (!(await onList(session.org.id, weekId, code, list, getClock().now()))) return { error: "This player is not on that list for this week." };
 
   const now = getClock().now();
@@ -65,12 +68,18 @@ export async function markContacted(_: WorkState, form: FormData): Promise<WorkS
   const input = ContactInput.safeParse(Object.fromEntries(form));
   if (!session) return { error: "That could not be saved. Reload and try again." };
   if (!input.success) return { error: "Choose how the player was contacted." };
-  if (!can(session.member.roles, "keep.work")) return { error: "Your role does not work the Keep list." };
+  if (!can(session.member.roles, "keep.work")) {
+    await logRefused(session, "Your role does not work the Keep list.");
+    return { error: "Your role does not work the Keep list." };
+  }
   const { weekId, code, channel, offer } = input.data;
   const now = getClock().now();
   // Rule 1: the lock wins. The same decision the every-door test tries.
   const refusal = await contactRefusal(session.org.id, weekId, code, now);
-  if (refusal) return { error: refusal };
+  if (refusal) {
+    await logRefused(session, refusal, { type: "player", id: code });
+    return { error: refusal };
+  }
 
   await sql`
     insert into contacts (org_id, week_id, player_code, channel, offer, by_member_id, by_label, at)
@@ -87,7 +96,10 @@ const ActionInput = z.object({ weekId: WEEK, code: CODE, action: z.enum(PROTECT_
 export async function recordAction(_: WorkState, form: FormData): Promise<WorkState> {
   const session = await getSession();
   if (!session) return { error: "That could not be saved. Reload and try again." };
-  if (!can(session.member.roles, "protect.work")) return { error: "Your role does not record actions on the Protect list." };
+  if (!can(session.member.roles, "protect.work")) {
+    await logRefused(session, "Your role does not record actions on the Protect list.");
+    return { error: "Your role does not record actions on the Protect list." };
+  }
   const input = ActionInput.safeParse(Object.fromEntries(form));
   if (!input.success) {
     const fields = input.error.issues.map((i) => i.path[0]);

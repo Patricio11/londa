@@ -2,7 +2,7 @@
 // lib/guard/doors.ts and tried by the every-door test.
 
 import { sql } from "@/db/client";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
 import { exportList, getSaved } from "@/lib/lists/saved";
@@ -13,7 +13,10 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const session = await getSession();
   if (!session) return plain("Not signed in.", 401);
-  if (!can(session.member.roles, "lists.build_and_export")) return plain("Your role does not export promo lists.", 403);
+  if (!can(session.member.roles, "lists.build_and_export")) {
+    await logRefused(session, "Your role does not export promo lists.");
+    return plain("Your role does not export promo lists.", 403);
+  }
   const list = await getSaved(session.org.id, (await params).id);
   if (!list) return plain("There is no list at this address.", 404);
 

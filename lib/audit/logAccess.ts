@@ -22,7 +22,15 @@ export type AuditAction =
   | "import.refused"
   | "owner.assigned"
   | "keep.contacted"
-  | "protect.action_recorded";
+  | "protect.action_recorded"
+  | "import.uploaded"
+  | "import.reopened"
+  | "import.discarded"
+  | "weeks.scored"
+  | "lock.placed"
+  | "pack.opened"
+  | "assistant.asked"
+  | "access.refused";
 
 export interface AuditEntry {
   orgId: string;
@@ -45,4 +53,12 @@ export async function logAccess(entry: AuditEntry): Promise<void> {
     meta: entry.meta,
     at: getClock().now(),
   });
+}
+
+/**
+ * A refused attempt is a record too: who tried, and the sentence they were given. Written when
+ * the server turns someone away for their role or for the lock, whatever the screen showed.
+ */
+export async function logRefused(session: { org: { id: string }; member: { id: string; displayName: string } }, why: string, subject?: { type: string; id: string }): Promise<void> {
+  await logAccess({ orgId: session.org.id, actor: session.member, action: "access.refused", subject, reason: why });
 }

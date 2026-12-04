@@ -104,8 +104,11 @@ export default async function PlayerPage({
   const seeKeepReasons = can(roles, "keep.read");
   const seeProtectReasons = can(roles, "protect.reasons");
 
-  // Rule 13: opening a player page is audited. The render that follows a saved action is the same visit, so it is not written twice.
-  if (!(await headers()).has("next-action")) {
+  // Rule 13: opening a player page is audited. The render that follows a saved action is the same visit, so it is not
+  // written twice. A page the browser loads ahead of a click is not a visit at all: nobody has opened anything yet.
+  const request = await headers();
+  const ahead = request.has("next-router-prefetch") || request.has("next-router-segment-prefetch") || request.get("purpose") === "prefetch" || request.get("sec-purpose")?.includes("prefetch");
+  if (!request.has("next-action") && !ahead) {
     await logAccess({ orgId, actor: session.member, action: "player.opened", subject: { type: "player", id: code }, meta: { weekId: week.id, reduced } });
   }
 

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAiFiltersOn } from "@/db/queries/orgs";
 import { aiConfigured, askFilters, type Asked } from "@/lib/ai/filters";
-import { logAccess } from "@/lib/audit/logAccess";
+import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
 import { parseFilters } from "@/lib/lists/build";
@@ -22,7 +22,10 @@ const Input = z.object({ name: z.string().trim().min(1).max(80), source: z.strin
 export async function saveListAction(_: SaveState, form: FormData): Promise<SaveState> {
   const session = await getSession();
   if (!session) return { error: "That could not be saved. Reload and try again." };
-  if (!can(session.member.roles, "lists.build_and_export")) return { error: "Your role does not build promo lists." };
+  if (!can(session.member.roles, "lists.build_and_export")) {
+    await logRefused(session, "Your role does not build promo lists.");
+    return { error: "Your role does not build promo lists." };
+  }
   const input = Input.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "Give the list a name, so it can be found again." };
   const result = await saveList({
@@ -44,7 +47,16 @@ export async function saveListAction(_: SaveState, form: FormData): Promise<Save
 export async function askFiltersAction(question: string): Promise<Asked> {
   const session = await getSession();
   if (!session) return { ok: false, error: "That could not be done. Reload and try again." };
-  if (!can(session.member.roles, "lists.build_and_export")) return { ok: false, error: "Your role does not build promo lists." };
+  if (!can(session.member.roles, "lists.build_and_export")) {
+    await logRefused(session, "Your role does not build promo lists.");
+    return { ok: false, error: "Your role does not build promo lists." };
+  }
   if (!aiConfigured() || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
-  return askFilters(question);
+  const answer = await askFilters(question);
+  // What was sent out is kept: the words, and what came back.
+  await logAccess({
+    orgId: session.org.id, actor: session.member, action: "assistant.asked", subject: { type: "setting", id: "Plain-language filters" },
+    reason: String(question ?? "").trim().slice(0, 300), meta: answer.ok ? { filters: answer.filters, understood: answer.understood } : { failed: answer.error },
+  });
+  return answer;
 }

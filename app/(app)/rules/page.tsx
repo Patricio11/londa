@@ -160,7 +160,6 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
       </div>
 
       <RulesEditor
-        key={rules.version}
         rules={rules}
         counts={run ? run.stats.flaggedBySignal : null}
         countsWeek={week?.week ?? null}

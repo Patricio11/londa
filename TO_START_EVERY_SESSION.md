@@ -101,7 +101,12 @@ releasing the lock on the record, with a reason.
   with a switch and one threshold in a fixed range, a preview that writes nothing, versions with a note.
   English Keep drafts with tokens filled and the fixed safer-gambling message (helpline 0800 006 008), as a
   guarded door. Plain-language filters, off unless there is a key and an admin switches them on.
-  See `docs/completed/PHASE_8_COMPLETE.md`, which lists choices still to be confirmed.
+  See `docs/completed/PHASE_8_COMPLETE.md`. Its choices were confirmed by the owner on 2026-12-04, bar one
+  open question: whether past weeks keep the rules they were first scored with.
+- **Built:** the audit log made complete (2026-12-04). Every action writes who did it: uploads, discards,
+  scoring, locks the rules place (actor "Londa"), packs opened to print, assistant questions, and every
+  refusal. `tests/unit/audit.test.ts` fails when an action is added with no record.
+  See `docs/completed/AUDIT_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.

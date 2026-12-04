@@ -2,7 +2,7 @@
 // upload route and the command line all go through here, so there is one pipeline, not three.
 
 import { rebuildModel } from "@/lib/model/rebuild";
-import { runRecentWeeks } from "@/lib/run/run";
+import { runRecentWeeks, type RunSummary } from "@/lib/run/run";
 import { randomUUID } from "node:crypto";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import {
@@ -68,12 +68,14 @@ export async function receiveUpload(who: Who, fileName: string, kindHint: string
 
   if (!kind) {
     await createImport({ ...base, kind: "unknown", status: "uploaded" });
+    await logAccess({ orgId: who.orgId, actor: who.member, action: "import.uploaded", subject: { type: "import", id }, reason: `File ${cleanName}, kind not yet known`, meta: { fileName: cleanName, fileHash: saved.hash } });
     return id;
   }
 
   const savedMapping = await getSavedMapping(who.orgId, kind);
   const mapping = suggestMapping(headers, kind, savedMapping);
   await createImport({ ...base, kind, status: "uploaded", mapping });
+  await logAccess({ orgId: who.orgId, actor: who.member, action: "import.uploaded", subject: { type: "import", id }, reason: `${kind} file ${cleanName}`, meta: { fileName: cleanName, fileHash: saved.hash } });
 
   // Week two: the saved mapping fits, so the file goes straight to the check.
   if (savedMappingFits(headers, kind, savedMapping)) await runCheck(who, id, kind, mapping);
@@ -151,7 +153,7 @@ export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean 
     try {
       await rebuildModel(who.orgId);
       // New data can change what any recent week says, so the recent weeks are scored again.
-      await runRecentWeeks(who.orgId, now);
+      await logScored(who, await runRecentWeeks(who.orgId, now), `After importing ${record.fileName}`);
     } catch (error) {
       console.error("The player model or the weekly runs could not be brought up to date after an import.", error);
     }
@@ -173,6 +175,17 @@ export async function abandonImport(who: Who, id: string): Promise<void> {
   if (!record || (record.status !== "uploaded" && record.status !== "checked")) return;
   await removeStaged(record.stagedPath);
   await updateImport(who.orgId, id, { status: "abandoned", stagedPath: null });
+  await logAccess({ orgId: who.orgId, actor: who.member, action: "import.discarded", subject: { type: "import", id }, reason: `${record.kind} file ${record.fileName}`, meta: { fileName: record.fileName } });
+}
+
+/** The weekly lists were scored: who set it off, which weeks, under which rules, and how many players it locked. */
+export async function logScored(who: Who, runs: RunSummary[], why: string): Promise<void> {
+  if (runs.length === 0) return;
+  const newest = runs.at(-1)!;
+  await logAccess({
+    orgId: who.orgId, actor: who.member, action: "weeks.scored", subject: { type: "weeks", id: `${runs[0]!.weekId} to ${newest.weekId}` }, reason: why,
+    meta: { weeks: runs.length, ruleSetVersion: newest.ruleSetVersion, newLocks: runs.reduce((sum, r) => sum + r.newLocks, 0) },
+  });
 }
 
 export async function earlierImportOfSameFile(orgId: string, record: ImportRecord): Promise<ImportRecord | null> {
