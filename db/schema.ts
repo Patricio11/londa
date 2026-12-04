@@ -567,3 +567,28 @@ export const promoLists = pgTable(
   },
   (t) => [index("promo_lists_org_idx").on(t.orgId, t.builtAt)],
 );
+
+/**
+ * A month's evidence pack (ROADMAP.md Phase 7). A row is made when the pack is generated. Until
+ * it is signed the figures are worked out from the records every time it is opened. Signing
+ * freezes it: the document as it stood is stored with its hash and is never changed again.
+ */
+export const packs = pgTable(
+  "packs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** The month, as "2026-11". */
+    month: text("month").notNull(),
+    generatedByMemberId: uuid("generated_by_member_id").notNull().references(() => orgMembers.id),
+    generatedByLabel: text("generated_by_label").notNull(),
+    generatedAt: at("generated_at").notNull(),
+    signedByMemberId: uuid("signed_by_member_id").references(() => orgMembers.id),
+    signedByLabel: text("signed_by_label"),
+    signedAt: at("signed_at"),
+    /** The whole document as signed, and its SHA-256. Null until signed. */
+    html: text("html"),
+    hash: text("hash"),
+  },
+  (t) => [unique("packs_org_month").on(t.orgId, t.month)],
+);

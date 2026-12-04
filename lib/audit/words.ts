@@ -1,0 +1,37 @@
+// The audit log in words. Every action Londa writes has a label here, and a test checks that
+// none is missing, so the Audit screen never shows a raw code.
+
+import type { AuditAction } from "@/lib/audit/logAccess";
+
+export const AUDIT_LABEL: Record<AuditAction, string> = {
+  "demo.member_switched": "Switched demo member",
+  "player.opened": "Opened a player page",
+  "list.saved": "Saved a promo list",
+  "list.exported": "Exported a promo list",
+  "lock.released": "Released a Protect lock",
+  "review.placed": "Placed a player under review",
+  "review.ended": "Ended a review",
+  "rules.changed": "Changed the rules",
+  "pack.generated": "Generated an evidence pack",
+  "pack.signed": "Signed an evidence pack",
+  "audit.exported": "Exported the audit log",
+  "import.committed": "Committed an import",
+  "import.refused": "An import was refused",
+  "owner.assigned": "Assigned an owner",
+  "keep.contacted": "Marked a player contacted",
+  "protect.action_recorded": "Recorded a Protect action",
+};
+
+export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];
+
+const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set" };
+
+/** What the entry was about: "Player P-10134", "Pack 2026-11". A promo list or an import shows its name when the entry kept one. */
+export function subjectWords(type: string | null, id: string | null, meta: Record<string, unknown> | null): string {
+  if (!type) return "";
+  const name = typeof meta?.name === "string" ? meta.name : typeof meta?.fileName === "string" ? meta.fileName : null;
+  const label = SUBJECT[type] ?? type;
+  if (name && (type === "promo_list" || type === "import")) return `${label} ${name}`;
+  // A long identifier says nothing to a reader.
+  return id && id.length <= 24 ? `${label} ${id}` : label;
+}

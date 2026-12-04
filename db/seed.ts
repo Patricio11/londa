@@ -25,7 +25,7 @@ export async function seed(): Promise<void> {
     await db.transaction(async (tx) => {
       const [org] = await tx
         .insert(schema.orgs)
-        .values({ name: "Sample Bookmaker", isSample: true, createdAt: now })
+        .values({ name: "Sample Bookmaker", licenceNumber: "SAMPLE-0000", licensingBoard: "Sample licensing board", isSample: true, createdAt: now })
         .returning({ id: schema.orgs.id });
       if (!org) throw new Error("seed: the operator was not created");
       await tx

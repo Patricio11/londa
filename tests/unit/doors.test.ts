@@ -25,6 +25,7 @@ const READS_ONLY = [
   "lib/guard/standing.ts", // the loader itself
   "lib/guard/promotable.ts", // the rule itself
   "lib/guard/doors.ts", // the list of doors
+  "lib/pack/figures.ts", // counts how many players the lock held each week, for the evidence pack: figures only, no codes leave
   "lib/results/keep.ts", // counts who was open to contact and who was in the comparison group: figures only, no codes leave
   "app/(app)/players/[code]/page.tsx", // one player's own page: shows the lock, and the contact button asks the action
 ];
@@ -51,7 +52,9 @@ describe("every door is on the list", () => {
 
   it("no route sends a file out without being a door", () => {
     const senders = files.filter((file) => /route\.ts$/.test(file) && /text\/csv|content-disposition/i.test(readFileSync(file, "utf8")));
-    expect(senders.filter((file) => !doorFiles.includes(file))).toEqual([]);
+    // Files that leave Londa and are not lists of players to contact. Reviewed by hand.
+    const records = ["app/(app)/audit/export/route.ts"]; // the audit log, for the operator's own board or regulator
+    expect(senders.filter((file) => !doorFiles.includes(file) && !records.includes(file))).toEqual([]);
     expect(senders).toContain("app/(app)/lists/[id]/export/route.ts");
   });
 });

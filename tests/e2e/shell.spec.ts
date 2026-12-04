@@ -111,9 +111,9 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
 });
 
 test("a screen that is not built says so", async ({ page }) => {
-  await page.goto("/evidence");
+  await page.goto("/rules");
   await expect(page.getByRole("heading", { name: "Not built yet" })).toBeVisible();
-  await expect(page.getByText("Evidence arrives in Phase 7 of the roadmap.")).toBeVisible();
+  await expect(page.getByText("Rules arrives in Phase 8 of the roadmap.")).toBeVisible();
   await page.goto("/no-such-screen");
   await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
 });

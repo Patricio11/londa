@@ -93,6 +93,10 @@ releasing the lock on the record, with a reason.
   refused by the lock rule, the Results tabs on Keep and Protect, weeks pooled and on their own,
   "too few to say" under 20 players, and the Desk's last-week line reading from the same figures.
   See `docs/completed/PHASE_6_COMPLETE.md`.
+- **Built:** Phase 7, the evidence pack and the audit log (2026-12-04). A four page pack for each month,
+  every figure worked out from the records, generated then signed by a protection officer, frozen with
+  its hash once signed, printing to four A4 pages. The audit screen with filters, search and an audited
+  export. The sample licence number is SAMPLE-0000. See `docs/completed/PHASE_7_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -101,7 +105,7 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 7, the evidence pack and the audit log.
+- **Next:** Phase 8, the Rules screen, message drafts and plain-language filters.
 
 ---
 

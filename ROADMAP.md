@@ -346,18 +346,18 @@ comparison group appears in any promo list or export, and no locked player is ev
 
 ---
 
-## Phase 7: The evidence pack and the audit log
+## Phase 7: The evidence pack and the audit log (shipped 2026-12-04)
 *Goal: the document an operator hands to its board.*
 
-- [ ] `/evidence/[month]` as a document sheet: operator name and licence number, period, players
+- [x] `/evidence/[month]` as a document sheet: operator name and licence number, period, players
       flagged by level, time from flag to first action (median and longest), actions by type,
       exclusions and breaks handled and whether same-day, promotions withheld by the lock, rule
       set versions in force, imports covering the period, a signature block.
-- [ ] Every figure in the pack is a query over stored records, not a stored number.
-- [ ] Generate, review, **sign** (named protection officer, timestamp). A signed pack is frozen:
+- [x] Every figure in the pack is a query over stored records, not a stored number.
+- [x] Generate, review, **sign** (named protection officer, timestamp). A signed pack is frozen:
       the HTML and its hash are stored and later data changes do not alter it.
-- [ ] Clean print in black on white with the level marks intact. The sample ribbon prints.
-- [ ] `/audit`: who opened, exported, released, changed or generated what, filterable, exportable
+- [x] Clean print in black on white with the level marks intact. The sample ribbon prints.
+- [x] `/audit`: who opened, exported, released, changed or generated what, filterable, exportable
       (and that export is itself audited).
 
 **Done when:** a month's pack generates from the sample data, prints to four clean pages, can be
