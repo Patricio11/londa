@@ -102,6 +102,29 @@ waiting for its code, is not written as a sign-in.
 - **Controls that looked like text:** Reset sign-in, Remove, Withdraw and Sign out are buttons
   with a border now. The platform owner's phone tab says "Requests", not "Requests t…".
 
+## 7. Sign-in limits (added on 2026-12-04, after the phase was committed)
+
+Checking the limits found a hole: Better Auth's own limits apply only to requests that reach
+`/api/auth` over HTTP. Londa's forms call it from server actions, which those limits never see. So
+a password could have been guessed without end. Now:
+
+- **Wrong passwords:** five for one address within 15 minutes hold that address for 15 minutes,
+  even from the right password. Twenty from one network address hold that network address. A
+  right password starts the count again. Kept in Postgres (`sign_in_attempts`, migration 0012),
+  so the limits hold across servers and restarts, and run on real time, not the pinned clock.
+- **Forgotten-password links:** three an hour for one address, ten from one network address. The
+  hold applies to any address alike, so it says nothing about which have accounts.
+- **The code:** five wrong codes in a row hold the code for 15 minutes (Better Auth's own lock,
+  tightened from ten).
+- **The side door is shut.** `/api/auth` now answers only the two links Londa's emails carry
+  (the reset link and email verification). Signing in through it directly gives 404.
+- **Each hold is written to the audit log**, with which limit held it.
+
+Proven by `tests/unit/limits.test.ts` (6: the counts, the end of a hold, a right password
+starting again) and by the twelfth browser test in `accounts.spec.ts`, which guesses at each
+limit on the production build and reads the audit log. The authenticator's square now has four
+cells of white around it, as the QR standard asks.
+
 ## Proof
 
 On the production build (`npm run build`, then the tests' own `next start`), 2026-12-04:
@@ -159,10 +182,12 @@ These were chosen so the phase could be built. The owner confirmed them all. Eac
   not run.
 - **A real AI test** from the Integrations card. The tests use the stand-in; the OpenAI and
   Anthropic calls that read the model were not made from the card.
-- **Sign-in limits.** Better Auth's rate limits are on in production and off in the tests, and
-  were never exercised. Phase 12 is where they are set and tested.
+- **Sign-in limits behind a real proxy.** The limit by network address reads the address the proxy
+  in front of Londa names (`X-Forwarded-For`). The test sends that header itself. In production the
+  proxy must set it and drop any the visitor sends, or the limit by network address can be dodged.
+  The limit by email address does not depend on it. Hosting is Phase 12.
 - **A real authenticator app.** Codes were worked out in the test as an app would. No phone
-  scanned the QR square, and the square was not seen in the dark theme.
+  scanned the QR square. It was seen in the dark theme, black on white (screenshot 15).
 - **Row-Level Security.** Isolation rests on every query naming the operator, checked by test and
   by review. The database itself does not yet refuse: that is Phase 11.
 - **Without sample data.** The tests run with `SAMPLE_DATA=1`. The signed-out redirect to

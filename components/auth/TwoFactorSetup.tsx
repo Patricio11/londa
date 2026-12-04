@@ -10,7 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 
 /** The code to scan. Always black on white, with a quiet margin, whatever the theme: that is what a phone camera reads. */
 function QrCode({ text }: { text: string }) {
-  const { data, size } = encode(text, { border: 2 });
+  const { data, size } = encode(text, { border: 4 }); // Four cells of white all round, as the QR standard asks.
   const cells: string[] = [];
   data.forEach((row, y) => row.forEach((on, x) => (on ? cells.push(`M${x} ${y}h1v1h-1z`) : null)));
   return (

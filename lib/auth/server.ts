@@ -86,7 +86,7 @@ export const auth = betterAuth({
       }
     }),
   },
-  plugins: [twoFactor({ issuer: "Londa" }), nextCookies()],
+  plugins: [twoFactor({ issuer: "Londa", accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 } }), nextCookies()],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

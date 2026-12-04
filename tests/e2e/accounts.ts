@@ -39,8 +39,9 @@ export interface Person {
 }
 
 /** Accepts the newest invitation to `email` in a new browser, and sets up the app when the role asks for it. */
-export async function join(browser: Browser, sql: Sql, email: string, name: string, opts: { twoFactor: boolean; viewport?: { width: number; height: number } }): Promise<Person> {
+export async function join(browser: Browser, sql: Sql, email: string, name: string, opts: { twoFactor: boolean; viewport?: { width: number; height: number }; dark?: boolean; qrShot?: string }): Promise<Person> {
   const context = await browser.newContext({ viewport: opts.viewport ?? { width: 1280, height: 800 } });
+  if (opts.dark) await context.addInitScript(() => localStorage.setItem("londa-theme", "dark"));
   const page = await context.newPage();
   await page.goto(`/invite/${await inviteToken(sql, email)}`);
   await page.getByLabel("Your name").fill(name);
@@ -50,7 +51,7 @@ export async function join(browser: Browser, sql: Sql, email: string, name: stri
   let secret: string | null = null;
   if (opts.twoFactor) {
     await expect(page).toHaveURL(/\/account\/security$/);
-    secret = await setUpApp(page);
+    secret = await setUpApp(page, PASSWORD, opts.qrShot);
   } else {
     await expect(page).not.toHaveURL(/\/invite\//);
   }
@@ -58,11 +59,16 @@ export async function join(browser: Browser, sql: Sql, email: string, name: stri
 }
 
 /** The three steps on the security page. Gives back the key, as an authenticator app would keep it. */
-export async function setUpApp(page: Page, password = PASSWORD): Promise<string> {
+export async function setUpApp(page: Page, password = PASSWORD, qrShot?: string): Promise<string> {
   await page.getByLabel("Your password").fill(password);
   await page.getByTestId("two-factor-begin").click();
   const secret = (await page.getByTestId("totp-secret").textContent())!.trim();
   await expect(page.getByTestId("backup-codes").locator("li")).toHaveCount(10);
+  // The square is black on white in either theme: an app's camera reads dark cells on a light ground.
+  const qr = page.getByTestId("totp-qr");
+  expect(await qr.locator("rect").evaluate((el) => getComputedStyle(el).fill)).toBe("rgb(255, 255, 255)");
+  expect(await qr.locator("path").evaluate((el) => getComputedStyle(el).fill)).toBe("rgb(0, 0, 0)");
+  if (qrShot) await page.screenshot({ path: qrShot, fullPage: true });
   await page.getByLabel("Six-digit code").fill(await freshCode(secret));
   await page.getByTestId("two-factor-finish").click();
   await expect(page).not.toHaveURL(/\/account\/security$/);

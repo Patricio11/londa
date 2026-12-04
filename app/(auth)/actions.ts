@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { isAPIError } from "better-auth/api";
 import { auditForEmail, auditForUser } from "@/lib/auth/audit";
 import { acceptInvitation } from "@/lib/auth/invitations";
+import { checkHold, recordTry, requestIp, waitWords } from "@/lib/auth/limits";
 import { auth, PASSWORD_MIN } from "@/lib/auth/server";
 import { siteOrigin } from "@/lib/origin";
 import { getGate, getSignedInUser, ORG_COOKIE } from "@/lib/session";
@@ -27,6 +28,7 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim()
 function said(e: unknown, fallback: string): string {
   if (!isAPIError(e)) return fallback;
   const code = (e.body as { code?: string } | undefined)?.code ?? "";
+  if (isCodeHeld(e)) return "Too many wrong codes. The code is held for 15 minutes.";
   if (e.statusCode === 429 || code.includes("TOO_MANY")) return "Too many tries. Wait a minute, then try again.";
   if (code === "INVALID_EMAIL_OR_PASSWORD") return "The email or the password is wrong.";
   if (code === "EMAIL_NOT_VERIFIED") return "This address has not been confirmed yet. Open the link in your invitation first.";
@@ -35,21 +37,37 @@ function said(e: unknown, fallback: string): string {
   if (code === "INVALID_TOKEN") return "This link has expired or has been used. Ask for a new one.";
   if (code.includes("PASSWORD_TOO_SHORT")) return `The password needs at least ${PASSWORD_MIN} characters.`;
   if (code.includes("PASSWORD_TOO_LONG")) return "The password can be at most 128 characters.";
-  if (code.includes("LOCKED") || code.includes("TOO_MANY_ATTEMPTS")) return "Too many wrong codes. Wait a few minutes, then try again.";
   return fallback;
+}
+
+/** Better Auth's hold on the code: five wrong in a row (lib/auth/server.ts). */
+function isCodeHeld(e: unknown): boolean {
+  if (!isAPIError(e)) return false;
+  const code = (e.body as { code?: string } | undefined)?.code ?? "";
+  return code.includes("LOCKED") || code.includes("TOO_MANY_ATTEMPTS");
 }
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
   if (!email || !password) return { error: "Write your email and your password." };
+  // Too many wrong passwords for this address, or from this network address: held, even with the right one.
+  const ip = await requestIp();
+  const hold = await checkHold("password", email, ip);
+  if (hold) {
+    await auditForEmail(email, "auth.sign_in_refused", hold.by === "email" ? "Held: too many wrong passwords for this address in 15 minutes." : "Held: too many wrong passwords from the same network address in 15 minutes.");
+    return { error: `Too many wrong passwords. Signing in is held for ${waitWords(hold)}.` };
+  }
   let twoFactor = false;
   try {
     const result = (await auth.api.signInEmail({ body: { email, password, rememberMe: true }, headers: await headers() })) as { twoFactorRedirect?: boolean };
     twoFactor = Boolean(result?.twoFactorRedirect);
   } catch (e) {
+    const code = isAPIError(e) ? ((e.body as { code?: string } | undefined)?.code ?? "") : "";
+    if (code === "INVALID_EMAIL_OR_PASSWORD") await recordTry("password", email, ip, false);
     return { error: said(e, "Signing in did not work. Try again.") };
   }
+  await recordTry("password", email, ip, true);
   if (twoFactor) {
     (await cookies()).set(PENDING_COOKIE, email, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 600 });
     redirect("/sign-in/code");
@@ -69,7 +87,8 @@ export async function verifyCodeAction(_: FormState, form: FormData): Promise<Fo
     if (backup) await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers: h });
     else await auth.api.verifyTOTP({ body: { code, trustDevice }, headers: h });
   } catch (e) {
-    if (email) await auditForEmail(email, "auth.sign_in_refused", backup ? "The backup code was wrong." : "The authenticator code was wrong.");
+    const reason = isCodeHeld(e) ? "Held: five wrong codes in a row. The code is held for 15 minutes." : backup ? "The backup code was wrong." : "The authenticator code was wrong.";
+    if (email) await auditForEmail(email, "auth.sign_in_refused", reason);
     return { error: said(e, "That code did not work. Sign in again.") };
   }
   jar.delete(PENDING_COOKIE);
@@ -92,6 +111,14 @@ export async function signOutAction(): Promise<void> {
 export async function forgotPasswordAction(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").toLowerCase();
   if (!email.includes("@")) return { error: "Write the email you sign in with." };
+  // Held for any address alike, so the hold says nothing about whether it has an account.
+  const ip = await requestIp();
+  const hold = await checkHold("reset", email, ip);
+  if (hold) {
+    await auditForEmail(email, "auth.reset_refused", hold.by === "email" ? "Held: three links asked for this address within the hour." : "Held: too many links asked for from the same network address within the hour.");
+    return { error: `Too many links asked for. Ask again in ${waitWords(hold)}.` };
+  }
+  await recordTry("reset", email, ip, true);
   try {
     await auth.api.requestPasswordReset({ body: { email, redirectTo: `${await siteOrigin()}/reset-password` }, headers: await headers() });
   } catch (e) {

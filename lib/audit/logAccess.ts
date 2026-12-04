@@ -41,6 +41,7 @@ export type AuditAction =
   | "auth.sign_in_refused"
   | "auth.signed_out"
   | "auth.reset_requested"
+  | "auth.reset_refused"
   | "auth.password_reset"
   | "auth.two_factor_on"
   | "auth.sign_in_reset"

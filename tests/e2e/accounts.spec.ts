@@ -174,7 +174,9 @@ test("an operator admin invites staff; each role signs in to its own view, and t
   expect(await railLabels(lead.page)).toEqual(["Desk", "Keep", "Protect", "Promo lists", "Players", "Consent"]);
   people.lead = lead;
 
-  const officer = await join(browser, sql, "officer@second.test", "Lindiwe T", { twoFactor: true });
+  // The officer sets up the app in the dark theme.
+  const officer = await join(browser, sql, "officer@second.test", "Lindiwe T", { twoFactor: true, dark: true, qrShot: `${SHOTS}/15-dark-set-up-the-app.png` });
+  await expect(officer.page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(officer.page).toHaveURL(/\/desk$/);
   expect(await railLabels(officer.page)).toContain("Evidence");
   expect(await railLabels(officer.page)).not.toContain("Imports");
@@ -424,4 +426,85 @@ test("the new screens hold at 1280px, 820px and 360px, and in the dark theme", a
   }
   for (const { page } of screens) await page.evaluate(() => localStorage.removeItem("londa-theme"));
   await out.close();
+});
+
+test("sign-in limits: guessing is held, by address, by network address and at the code, and each hold is written down", async ({ browser }) => {
+  // The lead chose a new password in the reset test.
+  const LEAD_PASSWORD = "a different long sentence";
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const tryPassword = async (email: string, password: string) => {
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(password);
+    await page.getByTestId("sign-in").click();
+    return page.getByTestId("sign-in-form").locator("p[role=alert]");
+  };
+
+  // Five wrong passwords for one address hold it, even from the right password.
+  for (let i = 0; i < 5; i++) await expect(await tryPassword("viewer@second.test", `wrong guess number ${i}`)).toHaveText("The email or the password is wrong.");
+  await expect(await tryPassword("viewer@second.test", PASSWORD)).toHaveText("Too many wrong passwords. Signing in is held for 15 minutes.");
+  expect((await audits("auth.sign_in_refused", "Second Bookmaker")).filter((a) => a.actor === "Musa V").map((a) => a.reason)).toEqual([
+    ...Array(5).fill("The password was wrong, or the account is not confirmed."),
+    "Held: too many wrong passwords for this address in 15 minutes.",
+  ]);
+  // Another address is not held.
+  await signIn(page, "lead@second.test", null, LEAD_PASSWORD);
+  await page.context().clearCookies();
+
+  // Twenty wrong passwords from one network address hold it for everyone there, and only there.
+  const crowd = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "203.0.113.9" } });
+  const there = await crowd.newPage();
+  for (let i = 0; i < 20; i++) {
+    await there.goto("/sign-in");
+    await there.getByLabel("Email").fill(`guess${i}@nowhere.test`);
+    await there.getByLabel("Password").fill("not a password anyone has");
+    await there.getByTestId("sign-in").click();
+    await expect(there.getByTestId("sign-in-form").locator("p[role=alert]")).toHaveText("The email or the password is wrong.");
+  }
+  await there.goto("/sign-in");
+  await there.getByLabel("Email").fill("lead@second.test");
+  await there.getByLabel("Password").fill(LEAD_PASSWORD);
+  await there.getByTestId("sign-in").click();
+  await expect(there.getByTestId("sign-in-form").locator("p[role=alert]")).toHaveText("Too many wrong passwords. Signing in is held for 15 minutes.");
+  expect((await audits("auth.sign_in_refused", "Second Bookmaker")).map((a) => a.reason)).toContain("Held: too many wrong passwords from the same network address in 15 minutes.");
+  await crowd.close();
+  await signIn(page, "lead@second.test", null, LEAD_PASSWORD);
+  await page.context().clearCookies();
+
+  // Three links an hour for one address; the fourth is held, and written down.
+  for (let i = 0; i < 3; i++) {
+    await page.goto("/forgot-password");
+    await page.getByLabel("Email").fill("admin@second.test");
+    await page.getByTestId("send-reset").click();
+    await expect(page.getByTestId("reset-sent")).toBeVisible();
+  }
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill("admin@second.test");
+  await page.getByTestId("send-reset").click();
+  await expect(page.locator("p[role=alert]").filter({ hasText: "Too many links" })).toHaveText("Too many links asked for. Ask again in 60 minutes.");
+  expect((await audits("auth.reset_refused", "Second Bookmaker")).map((a) => a.reason)).toEqual(["Held: three links asked for this address within the hour."]);
+
+  // Five wrong codes hold the code, even the right one, for fifteen minutes.
+  const officer = people.officer!;
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(officer.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByTestId("sign-in").click();
+  await expect(page).toHaveURL(/\/sign-in\/code$/);
+  for (let i = 0; i < 5; i++) {
+    await page.getByLabel("Code from your authenticator app").fill(String(100000 + i));
+    await page.getByTestId("verify-code").click();
+    await expect(page.getByTestId("code-form").locator("p[role=alert]")).toContainText(/wrong|Too many/);
+  }
+  await page.getByLabel("Code from your authenticator app").fill(await freshCode(officer.secret!));
+  await page.getByTestId("verify-code").click();
+  await expect(page.getByTestId("code-form").locator("p[role=alert]")).toHaveText("Too many wrong codes. The code is held for 15 minutes.");
+  await expect(page).toHaveURL(/\/sign-in\/code$/);
+  expect((await audits("auth.sign_in_refused", "Second Bookmaker")).filter((r) => r.actor === "Lindiwe T").map((r) => r.reason)).toContain("Held: five wrong codes in a row. The code is held for 15 minutes.");
+
+  // And the side door is shut: Better Auth's own sign-in, past these limits, does not answer.
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email: "lead@second.test", password: LEAD_PASSWORD } })).status()).toBe(404);
+  expect((await page.request.get("/api/auth/get-session")).status()).toBe(404);
+  await context.close();
 });

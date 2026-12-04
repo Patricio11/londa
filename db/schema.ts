@@ -110,6 +110,25 @@ export const twoFactors = pgTable(
 );
 
 /**
+ * Tries at the sign-in and the forgotten-password forms, kept to hold an address that is being
+ * guessed at (lib/auth/limits.ts). Platform-level, like the accounts. Old rows are pruned.
+ */
+export const signInAttempts = pgTable(
+  "sign_in_attempts",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    /** "password" (a sign-in with a password) or "reset" (a forgotten-password request). */
+    kind: text("kind").notNull(),
+    email: text("email").notNull(),
+    /** The network address the try came from, as the proxy in front says. Null when there is none. */
+    ip: text("ip"),
+    ok: boolean("ok").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("sign_in_attempts_email_idx").on(t.kind, t.email, t.at), index("sign_in_attempts_ip_idx").on(t.kind, t.ip, t.at)],
+);
+
+/**
  * Staff at an operator. One person may hold several roles. A member of the sample operator may
  * have no sign-in: the demo switcher stands in for one there. A removed member keeps the row, so
  * every record they made still names them.

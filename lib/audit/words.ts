@@ -39,6 +39,7 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "auth.sign_in_refused": "Sign-in refused",
   "auth.signed_out": "Signed out",
   "auth.reset_requested": "Asked to reset the password",
+  "auth.reset_refused": "Password reset refused",
   "auth.password_reset": "Reset the password",
   "auth.two_factor_on": "Set up the authenticator app",
   "auth.sign_in_reset": "Reset someone's sign-in",
