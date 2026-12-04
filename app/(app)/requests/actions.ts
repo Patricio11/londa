@@ -10,11 +10,10 @@ import { getRun } from "@/db/queries/work";
 import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
-import { logScored } from "@/lib/import/flow";
+import { requestWeekScore } from "@/lib/jobs/request";
 import { getPack } from "@/lib/pack/store";
 import { askPlatform, decideRequest, isReopened, REQUEST_KIND_LABEL, type RequestKind, withdrawRequest } from "@/lib/platform/requests";
 import { isFrozen } from "@/lib/run/frozen";
-import { runWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { parseWeekId } from "@/lib/week";
 import { isProduct, PRODUCT_LABEL } from "@/lib/engine/products";
@@ -140,8 +139,8 @@ export async function scoreReopenedWeek(_: WorkState, form: FormData): Promise<W
   const now = getClock().now();
   if (!week || !run) return { error: "That week has no lists." };
   if (!isReopened(run.reopenedUntil, now)) return { error: "That week is frozen. Ask the platform owner to reopen it first." };
-  const scored = await runWeek(session.org.id, week, now);
-  await logScored({ orgId: session.org.id, member: session.member }, [scored], `Week ${week.week} scored again, reopened by the platform owner`);
+  // In the background: the Desk shows it under way, and the audit entry is written when it is done (lib/jobs/work.ts).
+  await requestWeekScore({ orgId: session.org.id, member: session.member }, week.id);
   refresh();
   return { ok: true };
 }

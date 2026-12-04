@@ -4,16 +4,22 @@
 
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
+import { atGate, inOrg } from "@/db/context";
 import { orgMembers, users } from "@/db/schema";
 import { logAccess, type AuditAction } from "@/lib/audit/logAccess";
 
 export async function auditForUser(userId: string, action: AuditAction, reason?: string, meta?: Record<string, unknown>): Promise<void> {
-  const memberships = await db
-    .select({ id: orgMembers.id, orgId: orgMembers.orgId, displayName: orgMembers.displayName })
-    .from(orgMembers)
-    .where(and(eq(orgMembers.userId, userId), isNull(orgMembers.removedAt)));
+  // Nobody is signed in yet, so the memberships are read at the gate and each entry is written as that operator's.
+  const memberships = await atGate(() =>
+    db
+      .select({ id: orgMembers.id, orgId: orgMembers.orgId, displayName: orgMembers.displayName })
+      .from(orgMembers)
+      .where(and(eq(orgMembers.userId, userId), isNull(orgMembers.removedAt))),
+  );
   for (const m of memberships) {
-    await logAccess({ orgId: m.orgId, actor: { id: m.id, displayName: m.displayName }, action, subject: { type: "member", id: m.displayName }, reason, meta });
+    await inOrg(m.orgId, () =>
+      logAccess({ orgId: m.orgId, actor: { id: m.id, displayName: m.displayName }, action, subject: { type: "member", id: m.displayName }, reason, meta }),
+    );
   }
 }
 

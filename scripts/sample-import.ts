@@ -5,7 +5,8 @@ import { createReadStream, existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebStream } from "node:stream/web";
-import { sql } from "@/db/client";
+import { sql, tidy } from "@/db/client";
+import { atGate, workAs } from "@/db/context";
 import { getImport } from "@/db/queries/imports";
 import { getDemoOrg, listMembers } from "@/db/queries/orgs";
 import { getClock } from "@/lib/clock";
@@ -17,8 +18,9 @@ import { runRecentWeeks } from "@/lib/run/run";
 const dirArg = process.argv.indexOf("--dir");
 const dir = dirArg >= 0 ? (process.argv[dirArg + 1] ?? "sample-data") : "sample-data";
 
-const org = await getDemoOrg();
+const org = await atGate(getDemoOrg);
 if (!org) throw new Error("No sample operator. Run npm run db:reset first.");
+workAs(org.id);
 const admin = (await listMembers(org.id)).find((m) => m.roles.includes("operator_admin"));
 if (!admin) throw new Error("The sample operator has no operator admin.");
 const who: Who = { orgId: org.id, member: admin };
@@ -55,6 +57,8 @@ for (const kind of FILE_KINDS) {
 // The player model is brought up to date once, after the last file.
 const started = clock.now().getTime();
 const model = await rebuildModel(org.id);
+// As the import itself does after a large change: the planner is told what the model now holds.
+if (model.playerDays >= 20_000) await tidy("player_days", "player_facts", "player_baselines");
 console.log(
   "player model".padEnd(18),
   `${model.playerDays} player days, ${model.players} players, ${model.marketDays} market days, ${model.baselines} baselines`,

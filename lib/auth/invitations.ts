@@ -6,6 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
+import { atGate, inOrg } from "@/db/context";
 import { invitations, orgMembers, orgs, users } from "@/db/schema";
 import { logAccess } from "@/lib/audit/logAccess";
 import { auth, PASSWORD_MIN } from "@/lib/auth/server";
@@ -123,12 +124,15 @@ export type InvitationState =
 
 export async function readInvitation(token: string): Promise<InvitationState> {
   if (!token || token.length > 100) return { state: "missing" };
-  const [row] = await db
-    .select({ inv: invitations, orgName: orgs.name, orgKind: orgs.kind })
-    .from(invitations)
-    .innerJoin(orgs, eq(orgs.id, invitations.orgId))
-    .where(eq(invitations.tokenHash, hashOf(token)))
-    .limit(1);
+  // Whoever holds the link is not signed in to that operator yet: the invitation is read at the gate.
+  const [row] = await atGate(() =>
+    db
+      .select({ inv: invitations, orgName: orgs.name, orgKind: orgs.kind })
+      .from(invitations)
+      .innerJoin(orgs, eq(orgs.id, invitations.orgId))
+      .where(eq(invitations.tokenHash, hashOf(token)))
+      .limit(1),
+  );
   if (!row) return { state: "missing" };
   const inv = row.inv;
   if (inv.acceptedAt) return { state: "used" };
@@ -168,6 +172,11 @@ export async function acceptInvitation(token: string, who: { name: string; passw
   }
 
   const now = getClock().now();
+  // From here the work is the inviting operator's: the claim, the membership and the audit entry.
+  return inOrg(found.orgId, () => joinOperator(found, userId, name, now));
+}
+
+async function joinOperator(found: Extract<InvitationState, { state: "open" }>, userId: string, name: string, now: Date): Promise<Accepted> {
   const memberId = await db.transaction(async (tx) => {
     // Claimed in the same statement that checks it is still open, so a link works once.
     const claimed = await tx

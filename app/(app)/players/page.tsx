@@ -16,6 +16,9 @@ import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { bringUpToDate } from "./actions";
+import { JobProgress } from "@/components/jobs/JobProgress";
+import { MODEL_SUBJECT } from "@/lib/jobs/request";
+import { openJobFor } from "@/lib/jobs/store";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { GROUP_LABEL, PRODUCT_GROUPS, PRODUCT_LABEL, productOf } from "@/lib/engine/products";
 import { Segmented } from "@/components/ui/Segmented";
@@ -58,10 +61,12 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   const now = getClock().now();
   const today = localDayOf(now);
   const orgId = session.org.id;
-  const [counts, list, behind] = await Promise.all([
+  // `updating` is the work that brings the figures up to date, while it is waiting or under way.
+  const [counts, list, behind, updating] = await Promise.all([
     countPlayers(orgId, now),
     listPlayers(orgId, { q, sort, dir, page, pageSize: PAGE_SIZE, now, group }),
     modelIsBehind(orgId),
+    openJobFor(orgId, MODEL_SUBJECT),
   ]);
 
   const href = (o: { sort?: PlayerSort; dir?: "asc" | "desc"; page?: number; group?: string | null }) => {
@@ -105,7 +110,11 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
         ]}
       />
 
-      {behind ? (
+      {updating ? (
+        <div data-testid="model-behind">
+          <JobProgress id={updating.id} title="Bringing the figures up to date" initial={{ status: updating.status, step: updating.step, done: updating.done, total: updating.total }} />
+        </div>
+      ) : behind ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-rule-strong bg-sheet-2 px-5 py-3" data-testid="model-behind">
           <p className="max-w-[640px] font-medium">
             An import has landed that these figures do not include yet. Last active dates and products may be out of date.

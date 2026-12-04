@@ -34,7 +34,10 @@ export function reasonFamily(reason: string): string {
 
 const UNKNOWN_PER_FIELD = 50;
 
-export async function checkFile(path: string, kind: FileKind, mapping: Mapping, headers: readonly string[], now: Date, reading?: Reading | null): Promise<CheckResult> {
+/** How often a long read says how far it has got. */
+export const PROGRESS_EVERY = 2000;
+
+export async function checkFile(path: string, kind: FileKind, mapping: Mapping, headers: readonly string[], now: Date, reading?: Reading | null, onRows?: (rowsRead: number) => void): Promise<CheckResult> {
   const scanner = new PiiScanner(headers);
   const byReason = new Map<string, number>();
   const firstProblems: Problem[] = [];
@@ -47,6 +50,7 @@ export async function checkFile(path: string, kind: FileKind, mapping: Mapping, 
 
   for await (const { line, record, result } of scanFile(path, kind, mapping, now, reading)) {
     rowsRead += 1;
+    if (onRows && rowsRead % PROGRESS_EVERY === 0) onRows(rowsRead);
     scanner.row(record);
     if (result.ok) {
       rowsOk += 1;

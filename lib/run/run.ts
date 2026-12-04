@@ -217,15 +217,21 @@ export async function newestRunnableWeek(orgId: string): Promise<Week | null> {
  * Scores the newest week and the weeks behind it, oldest first, so each week can see the harm
  * recorded in the weeks before it. Weeks from before the data begins are left out.
  */
-export async function runRecentWeeks(orgId: string, now: Date, weeks = BACKFILL_WEEKS): Promise<RunSummary[]> {
+export async function runRecentWeeks(orgId: string, now: Date, weeks = BACKFILL_WEEKS, onWeek?: (done: number, total: number) => void): Promise<RunSummary[]> {
   const newest = await newestRunnableWeek(orgId);
   if (!newest) return [];
   const [row] = await sql<Array<{ oldest: string }>>`select min(day)::text as oldest from player_days where org_id = ${orgId}`;
   const oldest = dayFromIso(row!.oldest);
-  const out: RunSummary[] = [];
+  const due: Week[] = [];
   for (let back = weeks; back >= 0; back--) {
     const week = shiftWeek(newest, -back);
-    if (asOfFor(week) < oldest) continue;
+    if (asOfFor(week) >= oldest) due.push(week);
+  }
+  // Each week is its own transaction. Stopped part way, the weeks already scored stand, and
+  // scoring them again from the start gives the same lists.
+  const out: RunSummary[] = [];
+  for (const week of due) {
+    onWeek?.(out.length, due.length);
     out.push(await runWeek(orgId, week, now));
   }
   return out;

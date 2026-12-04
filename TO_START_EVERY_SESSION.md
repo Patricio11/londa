@@ -135,7 +135,7 @@ releasing the lock on the record, with a reason.
   Integrations (AI and Resend, keys encrypted with `LONDA_SECRETS_KEY`, switched on only after a test). Team and
   Settings for an operator admin. The demo still needs no sign-in, only with sample data on, and never as a real
   person. The first platform owner: `npm run platform:owner` (info@londaza.com), which prints the link while email
-  is off. Isolation is by query and review; Row-Level Security is Phase 11. See
+  is off. Isolation was by query and review until Phase 11 added Row-Level Security. See
   `docs/completed/PHASE_10_COMPLETE.md`, whose choices (session 7 days, no trusted devices, 12 character
   passwords) the owner confirmed on 2026-12-04.
 - **Built:** Phase 10A, every game (2026-12-04, asked by the owner before Phase 11). Products named (sports, horse
@@ -153,20 +153,30 @@ releasing the lock on the record, with a reason.
   for products and statuses (shown on the Match step to confirm), any separator, all remembered for next week. The
   sample reshaped as another platform's export (`npm run sample:reshape`) imports to identical figures. See
   `docs/completed/PHASE_10A_COMPLETE.md`.
+- **Built:** Phase 11, isolation and scale (2026-12-05). The product connects as `londa_app`, a role that cannot
+  bypass Row-Level Security, and every operator table is behind a forced policy: with no operator set there are no
+  rows. The request carries its operator into every query (`db/context.ts`); scripts and jobs open a scope
+  (`inOrg`, `atGate`, `asPlatform`, and `workAs` for a one-operator script). The platform owner reaches the registry
+  and requests, never a player record. Checking and committing a file, the player model and the weekly lists run as
+  background jobs (`pg-boss`, table `jobs`) with a progress line, one at a time for an operator, and pick themselves up
+  after an interruption. A file set ten times the demo's size (50 000 players, 4.4 million rows) imports and scores in
+  26 min 34 s. See `docs/completed/PHASE_11_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
 - **Look approved:** the design preview (identity and screens) on 2026-12-03.
 - **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440. `.env` needs
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `LONDA_SECRETS_KEY` (see `.env.example`). Then
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `LONDA_SECRETS_KEY` (see `.env.example`). `DATABASE_URL` is the owner's
+  (migrations, tests); away from this machine `DATABASE_APP_URL` must name `londa_app`. A new table with `org_id`
+  needs `SELECT londa_protect('table', 'operator');` in its migration, or the isolation test fails. Then
   `npm run platform:owner` and open the printed link to be the platform owner.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 5 (see `ROADMAP.md`, Legal gate). The fifth, added 2026-12-04, asks
   whether casino-style play, lucky numbers and virtual sports may be scored and ever promoted.
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
 - **Next:** a person follows `docs/DEMO.md` unaided (the last box of the Part A gate), the Legal gate
-  (question 5 decides whether casino play may ever be promoted) and the Validation track. In Part B, Phase 11:
-  isolation and scale (Row-Level Security first).
+  (question 5 decides whether casino play may ever be promoted) and the Validation track. In Part B, Phase 12:
+  security and data handling (hosting in a South African region, where the isolation test must be run again).
 
 ---
 

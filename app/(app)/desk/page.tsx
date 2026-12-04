@@ -13,7 +13,9 @@ import { formatCount, formatDateTime, formatDayWithYear, weekLabel } from "@/lib
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { frozenWords, isFrozen } from "@/lib/run/frozen";
+import { JobProgress } from "@/components/jobs/JobProgress";
 import { AskReopenWeekButton, ScoreAgainButton } from "@/components/requests/RequestButtons";
+import { openJobFor } from "@/lib/jobs/store";
 import { isReopened, latestRequestFor, REQUEST_STATUS_LABEL } from "@/lib/platform/requests";
 import { getSession } from "@/lib/session";
 import { resultSentence } from "@/lib/results/compare";
@@ -104,6 +106,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   // A frozen week can be reopened only at the platform owner's grant, asked for by an operator admin.
   const frozen = isFrozen(view.run.firstScoredAt, now, view.run.reopenedUntil);
   const reopened = isReopened(view.run.reopenedUntil, now);
+  // A reopened week being scored again in the background.
+  const scoring = reopened ? await openJobFor(session.org.id, week.id) : null;
   const request = mayImport && (frozen || reopened) ? await latestRequestFor(session.org.id, "reopen_week", week.id) : null;
 
   const freshness = freshnessOf(newest, now);
@@ -140,7 +144,11 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
       {mayImport && (frozen || reopened) ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]" data-testid="reopen-line">
-          {reopened ? (
+          {scoring ? (
+            <div className="w-full max-w-[640px]">
+              <JobProgress id={scoring.id} title={`Scoring Week ${week.week} again`} initial={{ status: scoring.status, step: scoring.step, done: scoring.done, total: scoring.total }} />
+            </div>
+          ) : reopened ? (
             <ScoreAgainButton weekId={week.id} week={week.week} />
           ) : request?.status === "pending" ? (
             <span className="text-ink-2" data-testid="reopen-pending">

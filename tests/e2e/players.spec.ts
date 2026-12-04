@@ -6,7 +6,7 @@ import type { ReadableStream as WebStream } from "node:stream/web";
 import { SAMPLE_FILES } from "@/lib/sample/csv";
 import type { Who } from "@/lib/import/flow";
 import { FIXED_NOW } from "../../playwright.config";
-import { DB, resetDb, writeSmallSample } from "./helpers";
+import { DB, resetDb, sampleOperator, writeSmallSample } from "./helpers";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -35,8 +35,8 @@ test.beforeAll(async () => {
   resetDb();
   mkdirSync(SHOTS, { recursive: true });
   files = writeSmallSample(DIR);
-  const { getDemoOrg, listMembers } = await import("@/db/queries/orgs");
-  const org = (await getDemoOrg())!;
+  const { listMembers } = await import("@/db/queries/orgs");
+  const org = await sampleOperator();
   who = { orgId: org.id, member: (await listMembers(org.id)).find((m) => m.roles.includes("operator_admin"))! };
 });
 

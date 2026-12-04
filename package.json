@@ -21,7 +21,8 @@
     "sample:reshape": "tsx scripts/sample-reshape.ts",
     "model:rebuild": "tsx --env-file=.env scripts/model-rebuild.ts",
     "engine:run": "tsx --env-file=.env scripts/engine-run.ts",
-    "platform:owner": "tsx --env-file=.env scripts/platform-owner.ts"
+    "platform:owner": "tsx --env-file=.env scripts/platform-owner.ts",
+    "worker": "tsx --env-file=.env scripts/worker.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -37,6 +38,7 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.87.0",
     "next": "^16.5.0",
+    "pg-boss": "^12.41.0",
     "playwright-core": "1.65.2",
     "postgres": "^4.2.0",
     "react": "^19.3.1",

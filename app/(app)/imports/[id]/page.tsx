@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { importRejects } from "@/db/schema";
 import { getImport, getOrgZone, getSavedShape } from "@/db/queries/imports";
 import { CommitForm } from "@/components/imports/CommitForm";
+import { JobProgress } from "@/components/jobs/JobProgress";
 import { MatchForm } from "@/components/imports/MatchForm";
 import { LinkButton } from "@/components/ui/Button";
 import { LedgerLine } from "@/components/ui/LedgerLine";
@@ -14,6 +15,7 @@ import { formatCount, formatDateTime, formatDayRange } from "@/lib/format";
 import type { CheckResult } from "@/lib/import/check";
 import { earlierImportOfSameFile } from "@/lib/import/flow";
 import { importerOrNull } from "@/lib/import/guard";
+import { latestJobFor } from "@/lib/jobs/store";
 import { FIELDS, IMPORT_STEPS, isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { suggestMapping } from "@/lib/import/map";
 import type { FileProfile } from "@/lib/import/profile";
@@ -69,6 +71,36 @@ export default async function ImportPage({
     </p>
   );
 
+  // Reading a file and writing it are done in the background (Phase 11). While either is under way
+  // the page shows how far it has got, and reads itself again when the work ends.
+  const job = await latestJobFor(who.orgId, record.id);
+  if (job && (job.status === "queued" || job.status === "running")) {
+    const committing = job.kind === "import.commit";
+    return (
+      <>
+        <Steps steps={IMPORT_STEPS} current={committing ? 3 : 2} />
+        {fileLine}
+        <JobProgress
+          id={job.id}
+          title={committing ? "Committing the file" : "Checking the file"}
+          initial={{ status: job.status, step: job.step, done: job.done, total: job.total }}
+        />
+        <p className="text-ink-2">
+          {committing
+            ? "Every good row is written in one step, or nothing at all. Then the player model and this week's lists are brought up to date."
+            : "The whole file is being read. Nothing is saved until you commit."}
+        </p>
+      </>
+    );
+  }
+  // The last piece of work stopped without finishing: said plainly, above the step it left the file at.
+  const stopped =
+    job?.status === "failed" && ((job.kind === "import.check" && record.status === "uploaded") || (job.kind === "import.commit" && record.status !== "refused")) ? (
+      <p role="alert" className="rounded-tag border border-rule-strong bg-sheet-2 px-3 py-2 font-medium" data-testid="job-failed">
+        {job.error} {record.status === "committed" ? "The rows of this file are saved. The lists may be behind: bring them up to date on Players." : "Nothing was saved."}
+      </p>
+    ) : null;
+
   if (record.status === "refused") {
     return (
       <>
@@ -102,6 +134,7 @@ export default async function ImportPage({
       <>
         <Steps steps={IMPORT_STEPS} current={1} />
         {fileLine}
+        {stopped}
         <p className="text-ink-2" data-testid="file-shape" data-delimiter={delimiter}>
           {profile ? `Londa read the first ${formatCount(profile.rows)} rows. ` : ""}The columns are separated by {DELIMITER_WORD[delimiter]}.
         </p>
@@ -117,6 +150,7 @@ export default async function ImportPage({
       <>
         <Steps steps={IMPORT_STEPS} current={2} />
         {fileLine}
+        {stopped}
         <LedgerLine
           label="What the check found"
           figures={[
@@ -182,6 +216,7 @@ export default async function ImportPage({
     <>
       <Steps steps={IMPORT_STEPS} current={4} />
       {fileLine}
+      {stopped}
       <h2 className="text-[15px] font-semibold" data-testid="import-committed">
         File committed {record.committedAt ? formatDateTime(record.committedAt) : ""}
       </h2>

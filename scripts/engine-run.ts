@@ -3,14 +3,16 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { sql } from "@/db/client";
+import { atGate, workAs } from "@/db/context";
 import { getDemoOrg } from "@/db/queries/orgs";
 import { getClock } from "@/lib/clock";
 import { checkAgainstManifest } from "@/lib/run/check";
 import { runRecentWeeks } from "@/lib/run/run";
 import type { Manifest } from "@/lib/sample/generate";
 
-const org = await getDemoOrg();
+const org = await atGate(getDemoOrg);
 if (!org) throw new Error("No sample operator. Run npm run db:reset first.");
+workAs(org.id);
 
 const clock = getClock();
 const started = clock.now().getTime();

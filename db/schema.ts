@@ -914,3 +914,40 @@ export const packIssues = pgTable(
   },
   (t) => [index("pack_issues_org_month_idx").on(t.orgId, t.month)],
 );
+
+/**
+ * Work done in the background (Phase 11): checking and committing a file, bringing the player
+ * model up to date, scoring weeks. One row per piece of work, so the screen can show how far it
+ * has got, and so work that was interrupted is picked up where it stopped.
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The order the work was asked for in. The clock can be pinned, so the time alone does not say. */
+    seq: bigserial("seq", { mode: "number" }).notNull(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** "import.check", "import.commit", "model.update" or "week.score". */
+    kind: text("kind").notNull(),
+    /** What the work is about: an import's id or a week's id. Null for the whole model. */
+    subject: text("subject"),
+    /** "queued", "running", "done" or "failed". */
+    status: text("status").notNull().default("queued"),
+    /** Where it has got to, in words for the screen, with a count when there is one. */
+    step: text("step"),
+    done: integer("done"),
+    total: integer("total"),
+    /** The sentence shown when it failed. */
+    error: text("error"),
+    /** What the work needs that is not on its subject, and what it has already finished. */
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    byMemberId: uuid("by_member_id").references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    /** How many times it has been started. More than one means it was interrupted and picked up again. */
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: at("created_at").notNull(),
+    startedAt: at("started_at"),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("jobs_org_subject_idx").on(t.orgId, t.subject, t.createdAt), index("jobs_org_status_idx").on(t.orgId, t.status)],
+);

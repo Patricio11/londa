@@ -617,18 +617,23 @@ semicolons, the operator's own product words) imports to the same figures as the
 
 ---
 
-## Phase 11: Isolation and scale
-- [ ] Row-Level Security on every operator-scoped table, forced, with the request path running as
+## Phase 11: Isolation and scale (complete 2026-12-05)
+- [x] Row-Level Security on every operator-scoped table, forced, with the request path running as
       a role that cannot bypass it. A test connects as that role and proves: no context means no
       rows, operator A cannot read or write operator B, platform access works only with the
-      audited flag.
-- [ ] Imports and weekly runs move to background jobs (`pg-boss`) with progress on screen.
-- [ ] Load test with a file set ten times the demo size. Record import time and run time. Add the
-      indexes the query plans ask for, not ones guessed in advance.
-- [ ] Rollups and runs resume cleanly after being interrupted.
+      audited flag. *(The flag is a platform owner's membership, checked by the database. Player
+      records have no platform policy at all.)*
+- [x] Imports and weekly runs move to background jobs (`pg-boss`) with progress on screen.
+- [x] Load test with a file set ten times the demo size. Record import time and run time. Add the
+      indexes the query plans ask for, not ones guessed in advance. *(50 000 players, 4.4 million
+      rows: files 12 min 26 s, model 7 min 8 s, 14 weeks 6 min 56 s. One covering index and one
+      query rewritten.)*
+- [x] Rollups and runs resume cleanly after being interrupted. *(A worker killed three times mid-work
+      ends in the same database as an import nobody interrupted.)*
 
 **Done when:** the isolation test is green as the restricted role, and a ten-times data set
-imports and scores within a time written down in the phase document.
+imports and scores within a time written down in the phase document. Both shown in
+`docs/completed/PHASE_11_COMPLETE.md`. Ticked 2026-12-05.
 
 ---
 

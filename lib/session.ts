@@ -10,6 +10,7 @@
 
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
+import { atGate, setRequestContext } from "@/db/context";
 import { getDemoOrg, listMembers, membershipsOf, type Member, type Membership, type Org } from "@/db/queries/orgs";
 import { auth } from "@/lib/auth/server";
 import { isSampleData } from "@/lib/env";
@@ -60,7 +61,22 @@ export const getSignedInUser = cache(async (): Promise<SessionUser | null> => {
   }
 });
 
+/**
+ * Who is asking. Working it out reads the registry of operators and staff at the gate (read only).
+ * Once it is known, the request is given its operator, and from then on the database lets every
+ * query the request makes see that operator's rows and no other's (db/context.ts).
+ */
 export const getGate = cache(async (): Promise<Gate> => {
+  const gate = await atGate(resolveGate);
+  if (gate.kind === "ok") {
+    const { org, member } = gate.session;
+    const platform = org.kind === "platform" && member.roles.includes("platform_admin") ? member.id : undefined;
+    setRequestContext({ orgId: org.id, platform });
+  }
+  return gate;
+});
+
+async function resolveGate(): Promise<Gate> {
   const user = await getSignedInUser();
   const jar = await cookies();
   if (user) {
@@ -88,7 +104,7 @@ export const getGate = cache(async (): Promise<Gate> => {
   const member = demoStaff.find((m) => m.id === picked) ?? demoStaff.find((m) => m.roles.includes("operator_admin")) ?? demoStaff[0];
   if (!member) return { kind: "signed_out" };
   return { kind: "ok", session: { org, member, members, demo: true, user: null, memberships: [] } };
-});
+}
 
 /** The session for work at an operator, or null: signed out, held at a gate, or nothing set up. */
 export const getSession = cache(async (): Promise<Session | null> => {

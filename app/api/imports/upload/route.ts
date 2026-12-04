@@ -2,6 +2,7 @@ import type { ReadableStream as WebStream } from "node:stream/web";
 import { getImport } from "@/db/queries/imports";
 import { ImportError, receiveUpload } from "@/lib/import/flow";
 import { importerOrNull } from "@/lib/import/guard";
+import { requestStoredCheck } from "@/lib/jobs/request";
 import { UploadTooLarge } from "@/lib/import/store";
 
 export const runtime = "nodejs";
@@ -22,7 +23,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const id = await receiveUpload(who, fileName, null, request.body as unknown as WebStream<Uint8Array>);
+    // A file that needs no questions goes straight to its check, which runs in the background.
+    const id = await receiveUpload(who, fileName, null, request.body as unknown as WebStream<Uint8Array>, { check: (id) => requestStoredCheck(who, id) });
     const record = await getImport(who.orgId, id);
     return Response.json({ id, status: record?.status ?? "uploaded" });
   } catch (error) {

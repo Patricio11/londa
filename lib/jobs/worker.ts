@@ -1,0 +1,28 @@
+// The worker: takes jobs from the queue and runs them. It runs inside the product's own server
+// (instrumentation.ts) so a small installation needs nothing else, and on its own as
+// `npm run worker` where the work should not share a process with the screens.
+
+import { getBoss, queueName, RETRY_LIMIT, type Ticket } from "@/lib/jobs/queue";
+import { giveUp, runJob } from "@/lib/jobs/work";
+
+const store = globalThis as unknown as { londaWorker?: Promise<string> };
+
+/** Starts taking work. Safe to call more than once: the second call does nothing. */
+export function startWorker(): Promise<string> {
+  store.londaWorker ??= (async () => {
+    const boss = await getBoss();
+    // Work the queue gave up on (its worker died every time it was tried): the record is closed, so the screen says so.
+    await boss.work<Ticket>(`${queueName()}-given-up`, { pollingIntervalSeconds: 2, batchSize: 1 }, async ([job]) => {
+      if (job) await giveUp(job.data);
+    });
+    return boss.work<Ticket>(
+      queueName(),
+      // Several operators' work at once. The queue itself lets only one job run for each operator.
+      { pollingIntervalSeconds: 0.5, batchSize: 1, localConcurrency: 4 },
+      async ([job]) => {
+        if (job) await runJob(job.data, job.retryCount >= RETRY_LIMIT);
+      },
+    );
+  })();
+  return store.londaWorker;
+}

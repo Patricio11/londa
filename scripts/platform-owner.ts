@@ -5,15 +5,16 @@
 
 import { eq } from "drizzle-orm";
 import { db, sql } from "@/db/client";
+import { atGate, inOrg } from "@/db/context";
 import { orgs } from "@/db/schema";
 import { invite } from "@/lib/auth/invitations";
 
 const email = process.argv[2] && !process.argv[2].startsWith("-") ? process.argv[2] : (process.env.LONDA_OWNER_EMAIL ?? "info@londaza.com");
 const origin = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
-const [platform] = await db.select({ id: orgs.id }).from(orgs).where(eq(orgs.kind, "platform")).limit(1);
+const [platform] = await atGate(() => db.select({ id: orgs.id }).from(orgs).where(eq(orgs.kind, "platform")).limit(1));
 if (!platform) throw new Error("Londa's own side is missing. Run npm run db:reset first.");
-const result = await invite({ orgId: platform.id, email, roles: ["platform_admin"], by: { id: null, displayName: "Londa set-up", orgId: platform.id }, origin });
+const result = await inOrg(platform.id, () => invite({ orgId: platform.id, email, roles: ["platform_admin"], by: { id: null, displayName: "Londa set-up", orgId: platform.id }, origin }));
 await sql.end();
 if (!result.ok) {
   console.error(result.error);

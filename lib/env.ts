@@ -8,3 +8,22 @@ export function databaseUrl(): string {
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
   return url;
 }
+
+const LOCAL = new Set(["localhost", "127.0.0.1"]);
+
+/**
+ * Where the product itself connects: as `londa_app`, the role that cannot step around Row-Level
+ * Security (Phase 11). DATABASE_URL stays the owner's, for migrations and for the tests' own reading.
+ * On this machine the address is worked out from the owner's. Anywhere else it must be given.
+ */
+export function appDatabaseUrl(): string {
+  const given = process.env.DATABASE_APP_URL;
+  if (given) return given;
+  const owner = new URL(databaseUrl());
+  if (!LOCAL.has(owner.hostname)) {
+    throw new Error("DATABASE_APP_URL is not set. The product connects as the restricted role londa_app, never as the owner.");
+  }
+  owner.username = "londa_app";
+  owner.password = "londa_app";
+  return owner.toString();
+}

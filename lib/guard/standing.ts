@@ -55,18 +55,20 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
     from players p
     left join player_facts pf on pf.org_id = p.org_id and pf.player_code = p.player_code
     left join run_players rp on rp.org_id = p.org_id and rp.run_id = ${o.runId}::uuid and rp.player_code = p.player_code
-    left join lateral (
-      select id, level, since, last_harm_as_of from locks l
-      where l.org_id = p.org_id and l.player_code = p.player_code and l.kind = 'protect'
+    -- The newest lock of each kind for each player, read once and joined. Asking the locks table
+    -- again for every player took over a second at 50 000 players (Phase 11 load test).
+    left join (
+      select distinct on (l.player_code) l.player_code, id, level, since, last_harm_as_of from locks l
+      where l.org_id = ${orgId} and (${one}::text is null or l.player_code = ${one}) and l.kind = 'protect'
         and l.since <= ${asOf}::date and (l.ended_at is null or l.ended_at > ${until}::timestamptz)
-      order by l.created_at desc limit 1
-    ) lk on true
-    left join lateral (
-      select id, since, placed_by_label, place_note, created_at from locks l
-      where l.org_id = p.org_id and l.player_code = p.player_code and l.kind = 'under_review'
+      order by l.player_code, l.created_at desc
+    ) lk on lk.player_code = p.player_code
+    left join (
+      select distinct on (l.player_code) l.player_code, id, since, placed_by_label, place_note, created_at from locks l
+      where l.org_id = ${orgId} and (${one}::text is null or l.player_code = ${one}) and l.kind = 'under_review'
         and l.created_at < ${o.week.end.toISOString()}::timestamptz and (l.ended_at is null or l.ended_at > ${until}::timestamptz)
-      order by l.created_at desc limit 1
-    ) rv on true
+      order by l.player_code, l.created_at desc
+    ) rv on rv.player_code = p.player_code
     where p.org_id = ${orgId} and (${one}::text is null or p.player_code = ${one})`;
 
   const out = new Map<string, Standing>();

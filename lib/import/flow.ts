@@ -1,5 +1,6 @@
 // The four steps as the server runs them: upload, match columns, check, commit. The screens, the
 // upload route and the command line all go through here, so there is one pipeline, not three.
+import { sql, tidy } from "@/db/client";
 
 import { rebuildModel } from "@/lib/model/rebuild";
 import { runRecentWeeks, type RunSummary } from "@/lib/run/run";
@@ -35,7 +36,14 @@ async function refuse(who: Who, id: string, stagedPath: string | null, refusal: 
 }
 
 /** Step 1. Saves the file, reads its header, and refuses it at once if a column name is personal. */
-export async function receiveUpload(who: Who, fileName: string, kindHint: string | null, body: WebStream<Uint8Array>): Promise<string> {
+export async function receiveUpload(
+  who: Who,
+  fileName: string,
+  kindHint: string | null,
+  body: WebStream<Uint8Array>,
+  /** How a file that needs no questions is checked. A screen hands it to a job; a script checks it there and then. */
+  opts: { check?: (id: string) => Promise<unknown> } = {},
+): Promise<string> {
   const cleanName = fileName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "upload.csv";
   if (!/\.csv$/i.test(cleanName)) throw new ImportError("Only .csv files can be imported.");
 
@@ -89,7 +97,8 @@ export async function receiveUpload(who: Who, fileName: string, kindHint: string
 
   // Week two: the saved mapping fits and every word in the file is known, so the file goes straight to the check.
   if (shape && savedMappingFits(headers, kind, shape.mapping) && unmatchedWords(kind, mapping, reading, profile).length === 0) {
-    await runCheck(who, id, kind, mapping, reading);
+    if (opts.check) await opts.check(id);
+    else await runCheck(who, id, kind, mapping, reading);
   }
   return id;
 }
@@ -128,11 +137,21 @@ async function staged(who: Who, id: string, allowed: ImportRecord["status"][]): 
   return record as ImportRecord & { stagedPath: string; headers: string[] };
 }
 
+/** A change of this many rows is worth counting the table afresh for. */
+const LARGE_CHANGE = 20_000;
+const TABLE_OF: Record<FileKind, string> = {
+  players: "players", deposits: "deposits", withdrawals: "withdrawals", games: "games", bets: "bets", sessions: "game_sessions",
+  bonuses: "bonuses", limits: "limit_changes", sends: "sends",
+};
+
+/** Told where a long piece of work has got to: the words for the screen, and a count when there is one. */
+export type Progress = (p: { step: string; done?: number; total?: number | null }) => void;
+
 /**
- * Steps 2 and 3. Records the mapping and the reading, reads the whole file, changes nothing else.
- * Without a reading, the one Londa proposes for the file is used.
+ * Steps 2 and 3, the quick part. Records the mapping and the reading, and says at once when a
+ * needed column has not been chosen. Nothing of the file is read yet.
  */
-export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Mapping, given?: Reading | null): Promise<void> {
+export async function prepareCheck(who: Who, id: string, kind: FileKind, mapping: Mapping, given?: Reading | null): Promise<void> {
   const record = await staged(who, id, ["uploaded", "checked"]);
 
   // Only our own field names, pointing only at columns the file really has.
@@ -145,22 +164,34 @@ export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Ma
   // Words a check found stay on the Match step for this file, answered or not, until it is committed.
   const found = (record.reading as Reading | null)?.unknown;
   const asStored = (found?.length ? { ...reading, unknown: found } : reading) as Record<string, unknown>;
+  await updateImport(who.orgId, id, { kind, mapping: clean, reading: asStored, status: "uploaded", checkResult: null });
   const missing = missingRequired(kind, clean);
-  if (missing.length > 0) {
-    await updateImport(who.orgId, id, { kind, mapping: clean, reading: asStored, status: "uploaded", checkResult: null });
-    throw new ImportError(`Choose a column for: ${missing.join(", ")}.`);
-  }
+  if (missing.length > 0) throw new ImportError(`Choose a column for: ${missing.join(", ")}.`);
+}
 
-  const result = await checkFile(record.stagedPath, kind, clean, record.headers, getClock().now(), reading);
+/**
+ * Steps 2 and 3, the long part. Reads the whole file with the mapping and the reading recorded by
+ * prepareCheck, and changes nothing else. Stopped part way, it is simply read again.
+ */
+export async function checkStaged(who: Who, id: string, progress?: Progress): Promise<void> {
+  const record = await staged(who, id, ["uploaded"]);
+  if (!isFileKind(record.kind) || !record.mapping) throw new ImportError("Match the columns before checking.");
+  const kind = record.kind;
+  const stored = (record.reading ?? {}) as Reading;
+  const reading = cleanReading(kind, stored, stored.delimiter ?? ",", await getOrgZone(who.orgId));
+  // The first rows were counted when the file arrived. A longer file has no total until it is read.
+  const profiled = (record.profile as FileProfile | null)?.rows ?? null;
+  const total = profiled !== null && profiled < PROFILE_ROWS ? profiled : null;
+  progress?.({ step: "Reading the file", done: 0, total });
+
+  const result = await checkFile(record.stagedPath, kind, record.mapping, record.headers, getClock().now(), reading, (rows) =>
+    progress?.({ step: "Reading the file", done: rows, total }),
+  );
   if (result.pii.length > 0) {
-    await updateImport(who.orgId, id, { kind, mapping: clean, reading: asStored });
     await refuse(who, id, record.stagedPath, refusalText(result.pii));
     return;
   }
   await updateImport(who.orgId, id, {
-    kind,
-    mapping: clean,
-    reading: asStored,
     status: "checked",
     checkResult: result as unknown as Record<string, unknown>,
     rowsRead: result.rowsRead,
@@ -168,21 +199,41 @@ export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Ma
   });
 }
 
-/** Step 4. One transaction. Saves the mapping for next week and writes the audit row. */
+/** Steps 2 and 3 in one go, for a script or a test. The screens hand the long part to a job (lib/jobs/request.ts). */
+export async function runCheck(who: Who, id: string, kind: FileKind, mapping: Mapping, given?: Reading | null): Promise<void> {
+  await prepareCheck(who, id, kind, mapping, given);
+  await checkStaged(who, id);
+}
+
 /**
+ * Step 4. The file is written in one transaction, the mapping is saved for next week and the audit
+ * row is written. Then the player model is brought up to date and the recent weeks are scored.
+ *
  * `rebuild: false` leaves the player model and the weekly runs for the caller to bring up to date, which a script
  * loading several files in a row does once at the end.
+ *
+ * `resume` is for work picked up again after it was interrupted: a file whose rows are already
+ * written is not written twice, and what was left undone is done.
  */
-export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean } = {}): Promise<CommitResult | null> {
+export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean; progress?: Progress; resume?: boolean } = {}): Promise<CommitResult | null> {
+  const before = await getImport(who.orgId, id);
+  if (opts.resume && before?.status === "committed" && isFileKind(before.kind)) {
+    await afterCommit(who, before, before.kind, getClock().now(), opts);
+    return null;
+  }
   const record = await staged(who, id, ["checked"]);
   if (!isFileKind(record.kind) || !record.mapping) throw new ImportError("Match the columns before committing.");
+  const kind = record.kind;
   const now = getClock().now();
-  const reading = record.reading ? cleanReading(record.kind, record.reading, ((record.reading as Reading).delimiter ?? ","), await getOrgZone(who.orgId)) : null;
+  const reading = record.reading ? cleanReading(kind, record.reading, ((record.reading as Reading).delimiter ?? ","), await getOrgZone(who.orgId)) : null;
+  const total = record.rowsRead ?? null;
+  opts.progress?.({ step: "Writing the rows", done: 0, total });
 
   let result: CommitResult;
   try {
     result = await commitFile({
-      orgId: who.orgId, importId: id, path: record.stagedPath, kind: record.kind, mapping: record.mapping, headers: record.headers, now, reading,
+      orgId: who.orgId, importId: id, path: record.stagedPath, kind, mapping: record.mapping, headers: record.headers, now, reading,
+      onRows: (rows) => opts.progress?.({ step: "Writing the rows", done: rows, total }),
     });
   } catch (error) {
     if (error instanceof PiiRefused) {
@@ -191,33 +242,69 @@ export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean 
     }
     throw error;
   }
-
-  await removeStaged(record.stagedPath);
-  await updateImport(who.orgId, id, { profile: null });
   // Next week's file of this kind is read the same way without being asked.
-  await saveMapping(who.orgId, record.kind, record.mapping, now, reading);
+  await saveMapping(who.orgId, kind, record.mapping, now, reading);
+  // A large file changes what the planner should expect of its table (Phase 11 load test).
+  if (result.rowsAdded + result.rowsUpdated >= LARGE_CHANGE) await tidy(TABLE_OF[kind]);
+  await afterCommit(who, { ...record, rowsRead: result.rowsRead, rowsAdded: result.rowsAdded, rowsUpdated: result.rowsUpdated, rowsSetAside: result.rowsSetAside }, kind, now, opts);
+  return result;
+}
+
+/** Whether the audit log already says this file was committed. */
+async function hasCommitEntry(orgId: string, importId: string): Promise<boolean> {
+  const [row] = await sql<Array<{ there: boolean }>>`
+    select exists (select 1 from audit_log where org_id = ${orgId} and action = 'import.committed' and subject_id = ${importId}) as there`;
+  return row?.there ?? false;
+}
+
+/**
+ * What follows the rows being written. Every part can be done again without harm, so work that was
+ * interrupted here is picked up by doing it all once more: the file is removed if it is still held,
+ * the audit row is written if it is not there yet, the model takes in the days still marked, and
+ * the weeks are scored afresh.
+ */
+async function afterCommit(who: Who, record: ImportRecord, kind: FileKind, now: Date, opts: { rebuild?: boolean; progress?: Progress }): Promise<void> {
+  if (record.stagedPath) {
+    await removeStaged(record.stagedPath);
+    await updateImport(who.orgId, record.id, { profile: null, stagedPath: null });
+  }
+  if (!(await hasCommitEntry(who.orgId, record.id))) {
+    await logAccess({
+      orgId: who.orgId,
+      actor: who.member,
+      action: "import.committed",
+      subject: { type: "import", id: record.id },
+      reason: `${kind} file ${record.fileName}`,
+      meta: { fileHash: record.fileHash, rowsRead: record.rowsRead, rowsAdded: record.rowsAdded, rowsUpdated: record.rowsUpdated, rowsSetAside: record.rowsSetAside },
+    });
+  }
   // The rows are safe. Bringing the player model up to date is a separate step: if it fails, the
   // import stands, the touched days stay marked, and the next rebuild picks them up.
   // Messages sent change nothing the weeks are scored from.
-  if (opts.rebuild !== false && record.kind !== "sends") {
-    try {
-      // A new game list can move any session to another product, so the model is rebuilt whole.
-      await rebuildModel(who.orgId, { full: record.kind === "games" });
-      // New data can change what any recent week says, so the recent weeks are scored again.
-      await logScored(who, await runRecentWeeks(who.orgId, now), `After importing ${record.fileName}`);
-    } catch (error) {
-      console.error("The player model or the weekly runs could not be brought up to date after an import.", error);
-    }
+  if (opts.rebuild === false || kind === "sends") return;
+  try {
+    await bringUpToDate(who, `After importing ${record.fileName}`, { full: kind === "games", progress: opts.progress });
+  } catch (error) {
+    console.error("The player model or the weekly runs could not be brought up to date after an import.", error);
+    // In a job the error is the job's to see, so it is tried again. A script or a test carries on as before.
+    if (opts.progress) throw error;
   }
-  await logAccess({
-    orgId: who.orgId,
-    actor: who.member,
-    action: "import.committed",
-    subject: { type: "import", id },
-    reason: `${record.kind} file ${record.fileName}`,
-    meta: { fileHash: record.fileHash, rowsRead: result.rowsRead, rowsAdded: result.rowsAdded, rowsUpdated: result.rowsUpdated, rowsSetAside: result.rowsSetAside },
-  });
-  return result;
+}
+
+/**
+ * Brings the player model up to date and scores the recent weeks again. The model is one
+ * transaction: stopped part way it changes nothing and the touched days stay marked. Each week is
+ * its own. So doing this again after an interruption ends in the same place.
+ */
+export async function bringUpToDate(who: Who, why: string, opts: { full?: boolean; progress?: Progress } = {}): Promise<RunSummary[]> {
+  opts.progress?.({ step: "Bringing the player model up to date" });
+  // A new game list can move any session to another product, so the model is rebuilt whole.
+  const model = await rebuildModel(who.orgId, { full: opts.full });
+  if (model.playerDays >= LARGE_CHANGE) await tidy("player_days", "player_facts", "player_baselines");
+  // New data can change what any recent week says, so the recent weeks are scored again.
+  const runs = await runRecentWeeks(who.orgId, getClock().now(), undefined, (done, total) => opts.progress?.({ step: "Scoring the weeks", done, total }));
+  await logScored(who, runs, why);
+  return runs;
 }
 
 /** Walks away from an upload before it is committed. The file is removed. */

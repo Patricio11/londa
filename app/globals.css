@@ -406,3 +406,20 @@
 [data-theme="dark"] .only-light {
   display: none;
 }
+
+/* Background work with no count yet: a bar that moves, so the screen is plainly alive. Still for
+   anyone who asked for less motion. */
+@keyframes job-progress-moving {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.job-progress-moving {
+  animation: job-progress-moving 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-progress-moving {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
+  }
+}

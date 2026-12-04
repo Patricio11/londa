@@ -3,7 +3,7 @@
 // its id and is only written when something about it is different.
 
 import { sql } from "@/db/client";
-import { reasonFamily } from "@/lib/import/check";
+import { PROGRESS_EVERY, reasonFamily } from "@/lib/import/check";
 import { EVENT_TIME, FIELDS, type FileKind, type Mapping } from "@/lib/import/kinds";
 import { PiiScanner, type PiiFinding } from "@/lib/import/pii-guard";
 import { ROW_KEY, scanFile } from "@/lib/import/scan";
@@ -108,6 +108,8 @@ export async function commitFile(a: {
   headers: readonly string[];
   now: Date;
   reading?: Reading | null;
+  /** Told how many rows have been read, every so often, for the progress line. */
+  onRows?: (rowsRead: number) => void;
 }): Promise<CommitResult> {
   const scanner = new PiiScanner(a.headers);
   const eventField = EVENT_TIME[a.kind];
@@ -157,6 +159,7 @@ export async function commitFile(a: {
 
     for await (const { line, record, result } of scanFile(a.path, a.kind, a.mapping, a.now, a.reading)) {
       out.rowsRead += 1;
+      if (a.onRows && out.rowsRead % PROGRESS_EVERY === 0) a.onRows(out.rowsRead);
       scanner.row(record);
       if (result.ok) {
         good.push(result.row);
@@ -187,7 +190,7 @@ export async function commitFile(a: {
       update imports set
         status = 'committed', rows_read = ${out.rowsRead}, rows_added = ${out.rowsAdded}, rows_updated = ${out.rowsUpdated},
         rows_set_aside = ${out.rowsSetAside}, data_from = ${textOf(out.dataFrom)}, data_to = ${textOf(out.dataTo)},
-        committed_at = ${textOf(a.now)}, staged_path = null
+        committed_at = ${textOf(a.now)}
       where id = ${a.importId} and org_id = ${a.orgId}`;
   });
 

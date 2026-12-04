@@ -10,7 +10,7 @@ import type { Who } from "@/lib/import/flow";
 import type { RunSummary } from "@/lib/run/run";
 import { SAMPLE_FILES } from "@/lib/sample/csv";
 import { FIXED_NOW } from "../../playwright.config";
-import { DB, resetDb, writeSmallSample } from "./helpers";
+import { DB, resetDb, sampleOperator, writeSmallSample } from "./helpers";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -41,11 +41,11 @@ test.beforeAll(async () => {
   test.setTimeout(180_000);
   resetDb();
   files = writeSmallSample("test-results/engine");
-  const { getDemoOrg, listMembers } = await import("@/db/queries/orgs");
+  const { listMembers } = await import("@/db/queries/orgs");
   const flow = await import("@/lib/import/flow");
   const { getImport } = await import("@/db/queries/imports");
   const { isFileKind } = await import("@/lib/import/kinds");
-  const org = (await getDemoOrg())!;
+  const org = await sampleOperator();
   orgId = org.id;
   const who: Who = { orgId, member: (await listMembers(orgId)).find((m) => m.roles.includes("operator_admin"))! };
   for (const kind of SAMPLE_FILES) {

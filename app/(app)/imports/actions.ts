@@ -4,7 +4,9 @@ import { logAccess } from "@/lib/audit/logAccess";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getImport, updateImport } from "@/db/queries/imports";
-import { abandonImport, ImportError, runCheck, runCommit } from "@/lib/import/flow";
+import { abandonImport, ImportError } from "@/lib/import/flow";
+import { requestCheck, requestCommit } from "@/lib/jobs/request";
+import { openJobFor } from "@/lib/jobs/store";
 import { importerOrNull } from "@/lib/import/guard";
 import { FIELDS, isFileKind, NO_COLUMN, type Mapping } from "@/lib/import/kinds";
 import { type MoneyUnit, type Reading, SET_ASIDE, type TimeLayout } from "@/lib/import/read";
@@ -15,7 +17,7 @@ export interface StepState {
 
 const NOT_ALLOWED: StepState = { error: "Importing files is not part of your role." };
 
-/** Steps 2 and 3: take the chosen columns and check the file. */
+/** Steps 2 and 3: take the chosen columns, then read the file in the background. The page shows how far it has got. */
 export async function checkAction(_previous: StepState, form: FormData): Promise<StepState> {
   const who = await importerOrNull();
   if (!who) return NOT_ALLOWED;
@@ -45,7 +47,7 @@ export async function checkAction(_previous: StepState, form: FormData): Promise
     reading.values![field.name] = words;
   }
   try {
-    await runCheck(who, id, kind, mapping, reading);
+    await requestCheck(who, id, kind, mapping, reading);
   } catch (error) {
     if (error instanceof ImportError) return { error: error.message };
     throw error;
@@ -54,13 +56,13 @@ export async function checkAction(_previous: StepState, form: FormData): Promise
   return { error: null };
 }
 
-/** Step 4: commit. One transaction. */
+/** Step 4: commit, in the background. The rows are written in one transaction, then the lists are brought up to date. */
 export async function commitAction(_previous: StepState, form: FormData): Promise<StepState> {
   const who = await importerOrNull();
   if (!who) return NOT_ALLOWED;
   const id = String(form.get("id") ?? "");
   try {
-    await runCommit(who, id);
+    await requestCommit(who, id);
   } catch (error) {
     if (error instanceof ImportError) return { error: error.message };
     throw error;
@@ -76,6 +78,8 @@ export async function reopenAction(form: FormData): Promise<void> {
   const id = String(form.get("id") ?? "");
   const record = await getImport(who.orgId, id);
   if (record?.status !== "checked") return;
+  // Not while the file is being written.
+  if (await openJobFor(who.orgId, id)) return;
   // Words the check could not match come back to the Match step, so the admin can say what each is.
   const before = ((record.reading ?? {}) as { unknown?: Array<{ field: string; value: string }> }).unknown ?? [];
   const found = (record.checkResult as { unknownValues?: Array<{ field: string; value: string }> } | null)?.unknownValues ?? [];
@@ -89,6 +93,8 @@ export async function reopenAction(form: FormData): Promise<void> {
 export async function discardAction(form: FormData): Promise<void> {
   const who = await importerOrNull();
   if (!who) return;
+  // Not while the file is being read or written: the work is left to finish.
+  if (await openJobFor(who.orgId, String(form.get("id") ?? ""))) return;
   await abandonImport(who, String(form.get("id") ?? ""));
   revalidatePath("/imports");
   redirect("/imports");

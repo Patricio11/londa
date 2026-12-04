@@ -13,7 +13,7 @@ import { FIXED_NOW } from "../../playwright.config";
 import { formatCount } from "@/lib/format";
 import { SAMPLE_FILES, type SampleFile } from "@/lib/sample/csv";
 import { reshape } from "@/lib/sample/reshape";
-import { DB, importSmallSample, resetDb } from "./helpers";
+import { DB, importSmallSample, resetDb, sampleOperator, fingerprintOf, type Prints } from "./helpers";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -29,39 +29,17 @@ test.afterAll(async () => {
   await sql.end();
 });
 
-type Prints = Record<string, { rows: number; md5: string }>;
-
-/** Every row of every table the figures come from, less the ids of the operator and of the import. */
-async function fingerprint(): Promise<Prints> {
-  const [org] = await sql`select id from orgs where kind = 'operator' order by created_at limit 1`;
-  const orgId = org!.id as string;
-  const strip = "'{org_id,import_id,first_import_id,last_import_id,id}'::text[]";
-  const queries: Record<string, string> = Object.fromEntries(
-    ["players", "deposits", "withdrawals", "bets", "games", "game_sessions", "bonuses", "limit_changes", "sends", "player_days", "player_facts", "player_baselines", "standing_events"].map(
-      (t) => [t, `select (to_jsonb(t) - ${strip})::text j from ${t} t where org_id = $1`],
-    ),
-  );
-  queries.runs = "select (to_jsonb(r) - '{id,org_id,rule_set_id,ran_at,first_scored_at,reopened_until}'::text[])::text j from runs r where org_id = $1";
-  queries.run_players = "select (r.week_id || ' ' || (to_jsonb(p) - '{org_id,run_id}'::text[])::text) j from run_players p join runs r on r.id = p.run_id where p.org_id = $1";
-  queries.flags = "select (r.week_id || ' ' || (to_jsonb(f) - '{id,org_id,run_id}'::text[])::text) j from flags f join runs r on r.id = f.run_id where f.org_id = $1";
-  queries.locks = "select (to_jsonb(l) - '{id,org_id,created_at,placed_by_member_id,ended_by_member_id}'::text[])::text j from locks l where org_id = $1";
-  const out: Prints = {};
-  for (const [name, q] of Object.entries(queries)) {
-    const [r] = await sql.unsafe(`select count(*)::int as rows, coalesce(md5(string_agg(j, '|' order by j)), '') as md5 from (${q}) x`, [orgId]);
-    out[name] = { rows: r!.rows as number, md5: r!.md5 as string };
-  }
-  return out;
-}
+const fingerprint = () => fingerprintOf(sql);
 
 /** Files through the real pipeline with what Londa proposes, the way week two runs: no screen, no answers. */
 async function importShaped(kinds: readonly SampleFile[]): Promise<void> {
   const { createReadStream } = await import("node:fs");
   const { Readable } = await import("node:stream");
-  const { getDemoOrg, listMembers } = await import("@/db/queries/orgs");
+  const { listMembers } = await import("@/db/queries/orgs");
   const flow = await import("@/lib/import/flow");
   const { getImport } = await import("@/db/queries/imports");
   const { isFileKind } = await import("@/lib/import/kinds");
-  const org = (await getDemoOrg())!;
+  const org = await sampleOperator();
   const who = { orgId: org.id, member: (await listMembers(org.id)).find((m) => m.roles.includes("operator_admin"))! };
   for (const kind of kinds) {
     const stream = Readable.toWeb(createReadStream(join(SHAPED, `${kind}.csv`))) as Parameters<typeof flow.receiveUpload>[3];
