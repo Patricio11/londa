@@ -54,6 +54,7 @@ export function BarList({
           const bar = (
             <span
               tabIndex={0}
+              role="img"
               aria-label={`${item.label}: ${words(item.value)}`}
               className="group relative flex h-6 min-w-0 flex-1 items-center rounded-[2px] focus-visible:outline-offset-2"
             >

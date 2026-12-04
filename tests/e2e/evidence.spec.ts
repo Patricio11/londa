@@ -218,11 +218,11 @@ test("a signed pack is frozen: later records change nothing, byte for byte, and 
     where r.week_id = '2026-W49' and rp.protect_level <> 'none' and rp.player_code <> ${first} order by rp.player_code limit 1`;
   await recordAction(page, next!.player_code as string, "Called after the pack was signed.");
   expect((await sql`select count(*)::int as n from actions where week_id = '2026-W49'`)[0]!.n).toBe(2);
-  // And a later import: all six files go through the real pipeline again, and the model is rebuilt.
+  // And a later import: all seven files go through the real pipeline again, and the model is rebuilt.
   const imports = async () => (await sql`select count(*)::int as n from audit_log where action = 'import.committed'`)[0]!.n as number;
   const importsBefore = await imports();
   await importSmallSample("test-results/evidence-sample-later");
-  expect(await imports()).toBe(importsBefore + 6);
+  expect(await imports()).toBe(importsBefore + 7);
 
   await page.goto(`/evidence/${MONTH}`);
   await expect(page.getByTestId("pack-document")).toHaveAttribute("data-signed", "true");

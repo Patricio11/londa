@@ -155,8 +155,15 @@
     background: var(--blue-soft);
     color: var(--ink);
   }
+  /* The ring's colour is set on everything, so a colour transition never fades it in from the
+     text colour: it is blue the instant it shows. */
+  *,
+  ::before,
+  ::after {
+    outline-color: var(--blue);
+  }
   :focus {
-    outline: none;
+    outline-style: none;
   }
   :focus-visible {
     outline: 2px solid var(--blue);
@@ -365,8 +372,37 @@
     --ink-3: #333333;
     --ribbon: #ffffff;
     --on-ribbon: #000000;
+    /* Paper is white whatever the screen's theme, so the marks take their light-theme colours. */
+    --blue: #1f3a5f;
+    --blue-soft: #e3e9f1;
+    --ochre: #8f5712;
+    --ochre-soft: #f3e6cf;
+    --clay: #a8432f;
+    --clay-soft: #f4ddd6;
+    --lock: #2e5e57;
+    --lock-soft: #dce9e5;
+    --viz-keep: #c08a10;
+    --viz-protect: #b0384e;
+    --viz-blue: #2f6bb3;
+    --viz-muted: #9b9588;
   }
   .no-print {
     display: none !important;
   }
+  /* The margin marks and the lock tags carry meaning, so their colour prints. */
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* Pictures made in both themes: each shows in its own. */
+.only-dark {
+  display: none;
+}
+[data-theme="dark"] .only-dark {
+  display: block;
+}
+[data-theme="dark"] .only-light {
+  display: none;
 }

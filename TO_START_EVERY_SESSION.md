@@ -118,6 +118,16 @@ releasing the lock on the record, with a reason.
   page. The games a player plays. Downloads in PDF, Excel and CSV for the audit log, promo lists and the pack
   (PDF needs Chromium on the server: `npx playwright install chromium`). The assistant uses OpenAI for now: its key goes in
   `.env` as `OPENAI_API_KEY` (model in `OPENAI_MODEL`, default `gpt-4.1-mini`); `ANTHROPIC_API_KEY` still works. See `docs/completed/PLATFORM_AND_INSIGHTS_COMPLETE.md`.
+- **Built:** Phase 9, states, small screens, print and the demo gate (2026-12-04). This completes Part A.
+  The walk test opens every route for every role at three widths in both themes, with an axe sweep.
+  Print gives black on white with a printed-by line. Skeletons are shaped like their screens, and the Desk
+  says when data is stale. Keyboard: a skip link, and a ring that is blue the instant it shows.
+  **Messages sent**, a seventh file (`sends.csv`), is checked against who was locked, excluded or without
+  consent when each message went out, and the pack counts the breaches. The landing page at `/` is built
+  from real screens (`scripts/landing-shots.mjs`). `docs/DEMO.md` is the seven-minute demo, followed by
+  `tests/e2e/demo.spec.ts` on a laptop and a phone in both themes. See `docs/completed/PHASE_9_COMPLETE.md`
+  and `docs/completed/PART_A_COMPLETE.md`. Still open: a person to follow the demo unaided, and the
+  landing page's contact address (`LONDA_CONTACT_EMAIL`).
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -126,7 +136,8 @@ releasing the lock on the record, with a reason.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
-- **Next:** Phase 9, states, small screens, print, the demo gate.
+- **Next:** a person follows `docs/DEMO.md` unaided (the last box of the Part A gate), the Legal gate
+  and the Validation track, then Part B, Phase 10: accounts, operators, roles.
 
 ---
 

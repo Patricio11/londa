@@ -1,5 +1,6 @@
 // One generated player's activity, written row by row in the format of ROADMAP.md Appendix A.
 
+import type { SendRow } from "@/lib/sample/sends";
 import type { LocalDay } from "@/lib/week";
 
 const DAY_MS = 86_400_000;
@@ -55,6 +56,7 @@ export interface Sink {
   bet(row: BetRow): void;
   bonus(row: BonusRow): void;
   limit(row: LimitRow): void;
+  send(row: SendRow): void;
 }
 
 /**

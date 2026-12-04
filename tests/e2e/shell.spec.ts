@@ -8,7 +8,11 @@ const SHOTS = "screenshots/phase-0";
 test.beforeAll(resetDb);
 
 test("the app boots in both themes with the ribbon showing", async ({ page }) => {
+  // The landing page, with the ribbon, opens the demo on the Desk.
   await page.goto("/");
+  await expect(page.getByTestId("landing")).toBeVisible();
+  await expect(page.getByTestId("sample-ribbon")).toHaveText("Sample dataThese players are not real.");
+  await page.getByTestId("open-demo").click();
   await expect(page).toHaveURL(/\/desk$/);
   await expect(page.getByTestId("sample-ribbon")).toHaveText("Sample dataThese players are not real.");
   await expect(page.getByRole("heading", { level: 1, name: "Desk" })).toBeVisible();
@@ -91,9 +95,9 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
   await page.getByRole("menuitemradio", { name: /Nomsa K/ }).click();
   await expect(page.getByTestId("current-role")).toHaveText("Viewer");
 
-  // A viewer sees Desk, Evidence and Audit only. The ribbon is still there.
+  // A viewer sees Desk, Messages sent, Evidence and Audit only. The ribbon is still there.
   const rail = page.getByTestId("rail");
-  await expect(rail.getByRole("link")).toHaveText(["Desk", "Evidence", "Audit"]);
+  await expect(rail.getByRole("link")).toHaveText(["Desk", "Messages sent", "Evidence", "Audit"]);
   await expect(page.getByTestId("sample-ribbon")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/desk-viewer.png`, fullPage: true });
 
@@ -167,7 +171,7 @@ test("on a phone the menu is a bottom tab bar with More, not a hamburger", async
   await bar.getByRole("button", { name: "More" }).click();
   const sheet = page.getByRole("dialog", { name: "More" });
   await expect(sheet.getByRole("link")).toHaveText([
-    "Players", "Consent", "Exclusions", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings", "Requests",
+    "Players", "Consent", "Exclusions", "Messages sent", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings", "Requests",
   ]);
   await page.screenshot({ path: `${SHOTS}/phone-more-sheet.png` });
   await sheet.getByRole("button", { name: "Switch to dark theme" }).click();

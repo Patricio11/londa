@@ -407,15 +407,17 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
 
 ---
 
-## Phase 9: States, small screens, print, the demo gate
+## Phase 9: States, small screens, print, the demo gate (complete 2026-12-04)
 *Goal: a stranger can walk the whole product with nothing broken.*
 
-- [ ] Loading, empty, stale, blocked, error and read-only states on every screen (`DESIGN.md` 9).
-- [ ] 360px and 820px passes, measured by a test that walks every route and fails on sideways
-      scroll, not judged by eye.
-- [ ] Dark theme pass. Print pass on the pack, a player page and a list.
-- [ ] Keyboard pass and an automated accessibility sweep.
-- [ ] The landing page, built from real screens with the ribbon showing.
+- [x] Loading, empty, stale, blocked, error and read-only states on every screen (`DESIGN.md` 9).
+      2026-12-04.
+- [x] 360px and 820px passes, measured by a test that walks every route and fails on sideways
+      scroll, not judged by eye. 2026-12-04 (`tests/e2e/walk.spec.ts`).
+- [x] Dark theme pass. Print pass on the pack, a player page and a list. 2026-12-04.
+- [x] Keyboard pass and an automated accessibility sweep. 2026-12-04.
+- [x] The landing page, built from real screens with the ribbon showing. 2026-12-04. The
+      contact address is still to be set.
 - [x] **Clocks on the Protect list.** Act now within 1 working day, Concern within 3, Watch
       within 5, in South African working days. A clock on every row, Due today and Overdue on
       the Desk, on time in the results and the pack. Shipped early, 2026-12-04
@@ -428,14 +430,18 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
 - [x] **Requests to the platform owner.** Reopen a frozen week, re-issue a signed pack: asked
       with a note, granted or declined with a note, all audited. The audit log stays locked for
       everyone, the platform owner included (confirmed by the owner, 2026-12-04). Shipped early.
-- [ ] **The sent-campaign check.** A seventh file: what the operator's own tool sent, and to
+- [x] **The sent-campaign check.** A seventh file: what the operator's own tool sent, and to
       whom. Londa names every message that reached a locked, excluded or no-consent player,
-      and the pack counts them. Proven on a generated campaign file.
-- [ ] A written demo script in `docs/DEMO.md`: seven minutes, Desk to pack.
-- [ ] `docs/completed/PART_A_COMPLETE.md` including the false-alarm numbers from Phase 3.
+      and the pack counts them. Proven on a generated campaign file. 2026-12-04.
+- [x] A written demo script in `docs/DEMO.md`: seven minutes, Desk to pack. 2026-12-04.
+- [x] `docs/completed/PART_A_COMPLETE.md` including the false-alarm numbers from Phase 3. 2026-12-04.
 
 **Done when:** someone who has never seen it follows the demo script unaided on a laptop and a
 phone, in either theme, and reaches the signed pack with no dead end. **This is the Part A gate.**
+
+- [x] Followed by a machine on a laptop and a phone, in both themes, 2026-12-04
+      (`tests/e2e/demo.spec.ts`).
+- [ ] Followed unaided by a person who has never seen it.
 
 ---
 

@@ -14,7 +14,8 @@ export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 export class UploadTooLarge extends Error {}
 
 function stagingDir(): string {
-  return resolve(process.env.LONDA_STAGING_DIR ?? ".londa/staging");
+  // Read at run time, so the build does not trace the whole project for it.
+  return resolve(/* turbopackIgnore: true */ process.cwd(), process.env.LONDA_STAGING_DIR ?? ".londa/staging");
 }
 
 export async function saveUpload(importId: string, body: WebStream<Uint8Array>): Promise<{ path: string; hash: string; bytes: number }> {

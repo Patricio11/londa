@@ -53,7 +53,7 @@ test.beforeAll(async () => {
     const record = await getImport(orgId, id);
     if (record?.status === "uploaded" && isFileKind(record.kind) && record.mapping) await flow.runCheck(who, id, record.kind, record.mapping);
     // The last file brings the model up to date and scores the weeks, as an import from the screens does.
-    await flow.runCommit(who, id, { rebuild: kind === SAMPLE_FILES.at(-1) });
+    await flow.runCommit(who, id, { rebuild: kind === "limits" });
   }
   const [stored] = await sql`select count(*)::int as n from runs`;
   expect(stored!.n).toBeGreaterThan(5);

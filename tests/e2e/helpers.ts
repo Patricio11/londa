@@ -24,6 +24,7 @@ export function writeSmallSample(dir: string, players = 300): Record<SampleFile,
     bet: (r) => lines.bets.push(LINE.bets(r)),
     bonus: (r) => lines.bonuses.push(LINE.bonuses(r)),
     limit: (r) => lines.limits.push(LINE.limits(r)),
+    send: (r) => lines.sends.push(LINE.sends(r)),
   };
   const manifest = generateBookmaker({ seed: 3, players, weeks: 14, end: localDayOf(new Date("2026-11-29T12:00:00+02:00")) }, sink);
   const files = Object.fromEntries(
@@ -55,7 +56,7 @@ export async function importSmallSample(dir: string, players = 300): Promise<Ret
     const id = await flow.receiveUpload(who, `${kind}.csv`, kind, stream);
     const record = await getImport(org.id, id);
     if (record?.status === "uploaded" && isFileKind(record.kind) && record.mapping) await flow.runCheck(who, id, record.kind, record.mapping);
-    await flow.runCommit(who, id, { rebuild: kind === SAMPLE_FILES.at(-1) });
+    await flow.runCommit(who, id, { rebuild: kind === "limits" });
   }
   return { ...files, orgId: org.id };
 }

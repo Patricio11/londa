@@ -1,9 +1,10 @@
 // The sample bookmaker (ROADMAP.md Phase 1.1). Pure: a seed, a size and an end day go in, rows
 // come out. It reads no clock and no file. Every player here is invented.
 
-import { atLocal, basePlayer, Ledger, type DepositMethod, type Ms, type Product, type Sink } from "@/lib/sample/ledger";
+import { atLocal, basePlayer, Ledger, type DepositMethod, type Ms, type PlayerRow, type Product, type Sink } from "@/lib/sample/ledger";
 import { PLANTED_COUNT, writePlanted, type Planted } from "@/lib/sample/planted";
 import { makeRng, mix, type Rng } from "@/lib/sample/rng";
+import { writeSends, type PlantedSend } from "@/lib/sample/sends";
 import { formatDayWithYear } from "@/lib/format";
 import { isoOfDay, type LocalDay, weekdayOf, ymdOf } from "@/lib/week";
 
@@ -31,6 +32,8 @@ export interface Manifest {
    * anyone else nobody planted is a false alarm.
    */
   stopped: Record<string, string>;
+  /** Planted messages in the sent file, each with what the sent-campaign check must say. */
+  sends: PlantedSend[];
 }
 
 const R = 100;
@@ -243,11 +246,15 @@ function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink
   return { code, lastActive };
 }
 
-export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
+export function generateBookmaker(o: GenOptions, out: Sink): Manifest {
   if (weekdayOf(o.end) !== 6) throw new Error("generateBookmaker: the last day of data must be a Sunday");
   if (o.players < PLANTED_COUNT + 1) throw new Error(`generateBookmaker: needs at least ${PLANTED_COUNT + 1} players`);
   if (o.players > 79_000) throw new Error("generateBookmaker: at most 79 000 players, so codes never meet the planted ones");
   if (o.weeks < 12) throw new Error("generateBookmaker: needs at least 12 weeks, or the baselines have nothing to stand on");
+
+  // Every player row is kept, so the campaigns can go to those who opted in.
+  const players: PlayerRow[] = [];
+  const sink: Sink = { ...out, player: (row) => { players.push(row); out.player(row); } };
 
   const start = o.end - o.weeks * 7 + 1;
   const cutoff = atLocal(o.end, 23, 59) + 59_000;
@@ -258,6 +265,7 @@ export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
     const made = regular(i, o, start, cutoff, sink);
     if (made.lastActive < o.end) stopped[made.code] = isoOfDay(made.lastActive);
   }
+  const sends = writeSends(out, players, o.end, o.seed);
 
   return {
     generator: "londa-sample",
@@ -269,6 +277,7 @@ export function generateBookmaker(o: GenOptions, sink: Sink): Manifest {
     dataTo: formatDayWithYear(o.end),
     planted,
     stopped,
+    sends,
   };
 }
 

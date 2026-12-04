@@ -1,7 +1,8 @@
-// The six files an operator exports (ROADMAP.md Appendix A): their fields, the names a column
-// might go by, and the table each lands in.
+// The files an operator exports (ROADMAP.md Appendix A): their fields, the names a column might
+// go by, and the table each lands in. Six describe the players. The seventh, the messages the
+// operator's own tool sent, is read only to check them against who was held back (Phase 9).
 
-export const FILE_KINDS = ["players", "deposits", "withdrawals", "bets", "bonuses", "limits"] as const;
+export const FILE_KINDS = ["players", "deposits", "withdrawals", "bets", "bonuses", "limits", "sends"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
 export const KIND_LABEL: Record<FileKind, string> = {
@@ -11,6 +12,7 @@ export const KIND_LABEL: Record<FileKind, string> = {
   bets: "Bets",
   bonuses: "Bonuses",
   limits: "Limit changes",
+  sends: "Messages sent",
 };
 
 export function isFileKind(value: unknown): value is FileKind {
@@ -99,6 +101,14 @@ export const FIELDS: Record<FileKind, readonly FieldSpec[]> = {
     f("old_value", "Old value", "cents", false, { aka: ["previous_value", "from"], allowZero: true }),
     f("new_value", "New value", "cents", false, { aka: ["value", "to"], allowZero: true }),
   ],
+  sends: [
+    f("send_id", "Message id", "text", true, { aka: ["message_id", "id", "reference"] }),
+    PLAYER,
+    f("sent_at", "Sent", "time", true, { aka: ["sent", "delivered_at", "timestamp", "date"] }),
+    f("channel", "Channel", "enum", true, { values: ["sms", "whatsapp", "email", "app", "push", "other"], aka: ["medium"] }),
+    f("campaign", "Campaign", "text", true, { aka: ["campaign_name", "journey"] }),
+    f("purpose", "Purpose", "enum", false, { values: ["marketing", "service"], aka: ["message_type", "type", "category"] }),
+  ],
 };
 
 /** The field whose time says what period a file covers. The players file is a snapshot and has none. */
@@ -109,6 +119,7 @@ export const EVENT_TIME: Record<FileKind, string | null> = {
   bets: "placed_at",
   bonuses: "granted_at",
   limits: "at",
+  sends: "sent_at",
 };
 
 /** Londa field name to the file's own column name. Null means the file has no such column. */

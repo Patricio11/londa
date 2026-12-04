@@ -7,7 +7,7 @@ type Size = "md" | "sm";
 
 const BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-panel border font-medium whitespace-nowrap " +
-  "transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-50";
+  "transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-50 print:hidden";
 
 const VARIANT: Record<Variant, string> = {
   primary: "border-action bg-action text-on-action hover:border-action-press hover:bg-action-press",

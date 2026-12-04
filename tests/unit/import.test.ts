@@ -54,7 +54,7 @@ describe("the PII guard", () => {
     ]);
   });
 
-  it("leaves every column of our own six files alone", () => {
+  it("leaves every column of our own seven files alone", () => {
     for (const fields of Object.values(FIELDS)) {
       expect(piiByHeader(fields.map((f) => f.name))).toEqual([]);
       for (const f of fields) expect(piiByHeader([...(f.aka ?? [])])).toEqual([]);

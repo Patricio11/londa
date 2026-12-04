@@ -82,7 +82,7 @@ export function DownloadMenu({
   }
 
   return (
-    <div className={cx("flex flex-col gap-2", align === "end" ? "items-end" : "items-start")}>
+    <div className={cx("flex flex-col gap-2 print:hidden", align === "end" ? "items-end" : "items-start")}>
       <Radix.Root>
         <Radix.Trigger className={buttonClass(variant)} disabled={busy !== null} aria-busy={busy !== null} data-testid={testId}>
           {busy ? <LoaderCircle aria-hidden="true" size={16} strokeWidth={1.75} className="animate-spin" /> : <Download aria-hidden="true" size={16} strokeWidth={1.75} />}

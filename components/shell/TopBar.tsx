@@ -29,18 +29,20 @@ export function TopBar({
   const title = NAV.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.label ?? "Londa";
 
   return (
-    <header className="no-print sticky top-[var(--ribbon-h)] z-20 flex min-h-14 flex-wrap items-center gap-x-6 gap-y-1 border-b border-rule bg-sheet px-4 py-2 desk:px-6">
+    <header className="sticky top-[var(--ribbon-h)] z-20 flex print:static print:px-0 min-h-14 flex-wrap items-center gap-x-6 gap-y-1 border-b border-rule bg-sheet px-4 py-2 desk:px-6">
       <h1 className="text-[20px] font-semibold tracking-[-0.01em]">{title}</h1>
       {currentWeekId ? <WeekPicker currentWeekId={currentWeekId} /> : null}
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
         {freshness}
         {canSearchPlayers ? (
           // Below 821px the Players screen carries its own search box, so the bar stays short.
-          <form action="/players" role="search" className="hidden desk:block">
+          <form action="/players" role="search" className="hidden desk:block print:hidden">
             <SearchField key={q} name="q" label="Search by player code" placeholder="Player code" defaultValue={q} slashFocuses className="w-[200px]" />
           </form>
         ) : null}
-        <AccountMenu current={current} members={members} />
+        <div className="print:hidden">
+          <AccountMenu current={current} members={members} />
+        </div>
       </div>
     </header>
   );

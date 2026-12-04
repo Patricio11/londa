@@ -32,7 +32,7 @@ export function SearchField({ label, slashFocuses, className, id, ...rest }: Sea
   }, [slashFocuses]);
 
   return (
-    <div className={cx("relative min-w-0", className)}>
+    <div className={cx("relative min-w-0 print:hidden", className)}>
       <label htmlFor={fieldId} className="sr-only">
         {label}
       </label>

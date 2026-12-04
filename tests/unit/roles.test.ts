@@ -40,10 +40,10 @@ describe("who can do what (Appendix F)", () => {
   });
 
   it("shows each role the right rail", () => {
-    expect(ids(["viewer"])).toEqual(["desk", "evidence", "audit"]);
+    expect(ids(["viewer"])).toEqual(["desk", "sent", "evidence", "audit"]);
     expect(ids(["retention_lead"])).toEqual(["desk", "keep", "protect", "lists", "players", "consent"]);
-    expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "evidence", "audit", "rules", "requests"]);
-    expect(ids(["operator_admin"])).toHaveLength(14);
+    expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "sent", "evidence", "audit", "rules", "requests"]);
+    expect(ids(["operator_admin"])).toHaveLength(15);
     expect(ids(["platform_admin"])).toEqual(["platform"]);
   });
 });

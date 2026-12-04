@@ -10,7 +10,7 @@ export interface Segment {
 /** A short row of choices where one is always chosen. Each is a link, so the choice lives in the address. */
 export function Segmented({ label, segments, testId }: { label: string; segments: readonly Segment[]; testId?: string }) {
   return (
-    <nav aria-label={label} data-testid={testId} className="inline-flex overflow-hidden rounded-panel border border-rule-strong bg-sheet">
+    <nav aria-label={label} data-testid={testId} className="inline-flex overflow-hidden print:hidden rounded-panel border border-rule-strong bg-sheet">
       {segments.map((s) => (
         <Link
           key={s.href}

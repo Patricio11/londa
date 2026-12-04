@@ -13,6 +13,7 @@ export const ROW_KEY: Record<FileKind, readonly string[]> = {
   bets: ["bet_id"],
   bonuses: ["bonus_id"],
   limits: ["player_code", "at", "kind"],
+  sends: ["send_id"],
 };
 
 function keyOf(kind: FileKind, row: Row): string {

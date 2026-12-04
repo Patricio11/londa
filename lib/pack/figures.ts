@@ -9,6 +9,7 @@ import { LOCK_REASONS, type LockReason } from "@/lib/guard/promotable";
 import { loadStandings, lockReasons } from "@/lib/guard/standing";
 import { type Month, weeksIn } from "@/lib/pack/month";
 import { median } from "@/lib/results/compare";
+import { checkSends, type SendBreachKind } from "@/lib/sends/check";
 import type { RunStats } from "@/lib/run/run";
 import { clockFor } from "@/lib/work/clocks";
 import { PROTECT_ACTIONS } from "@/lib/work/kinds";
@@ -62,6 +63,12 @@ export interface PackDocument {
   ruleSets: Array<{ version: number; createdAt: string; note: string; weeks: number[] }>;
   skipped: Array<{ signalId: string; why: string }>;
   imports: Array<{ fileName: string; kind: string; dataFrom: string | null; dataTo: string | null; rows: number; committedAt: string; by: string }>;
+  /**
+   * The sent-campaign check for the month: what the operator's own tool sent, and how many of
+   * those messages reached a player held back. Null when no file of messages sent covers the month.
+   * Absent in packs made before Phase 9.
+   */
+  sends?: { messages: number; reached: number; byKind: Record<SendBreachKind, number> } | null;
 }
 
 const response = (waits: readonly number[], flagged: number, onTime: number): Response => ({
@@ -181,6 +188,7 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
     where i.org_id = ${orgId} and i.status = 'committed'
       and (i.data_from is null or i.data_from < ${to}::timestamptz) and (i.data_to is null or i.data_to >= ${from}::timestamptz)
     order by i.committed_at, i.file_name`;
+  const sendCheck = imports.some((i) => i.kind === "sends") ? await checkSends(orgId, new Date(from), new Date(to)) : null;
   const dayOf = (v: string | null) => (v ? isoOfDay(localDayOf(new Date(v))) : null);
 
   return {
@@ -206,6 +214,7 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
     lists: { built: lists.length, heldBack, exports: exported?.n ?? 0, droppedAtExport: exported?.dropped ?? 0 },
     ruleSets: ruleRows.filter((r) => versions.has(r.version)).map((r) => ({ version: r.version, createdAt: new Date(r.created_at).toISOString(), note: r.note, weeks: versions.get(r.version)! })),
     skipped: [...skipped].map(([signalId, why]) => ({ signalId, why })).sort((a, b) => a.signalId.localeCompare(b.signalId)),
+    sends: sendCheck ? { messages: sendCheck.messages, reached: sendCheck.breaches.length, byKind: sendCheck.byKind } : null,
     imports: imports.map((i) => ({
       fileName: i.file_name, kind: i.kind, dataFrom: dayOf(i.data_from), dataTo: dayOf(i.data_to), rows: i.rows,
       committedAt: new Date(i.committed_at).toISOString(), by: i.by ?? "",

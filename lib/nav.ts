@@ -23,6 +23,7 @@ export const NAV: readonly NavItem[] = [
   { id: "players", label: "Players", href: "/players", group: "Records", needs: ["player.open"], phase: 2 },
   { id: "consent", label: "Consent", href: "/consent", group: "Records", needs: ["consent.read"], phase: 5 },
   { id: "exclusions", label: "Exclusions", href: "/exclusions", group: "Records", needs: ["exclusions.read"], phase: 5 },
+  { id: "sent", label: "Messages sent", href: "/sent", group: "Records", needs: ["evidence_and_audit.read"], phase: 9 },
   { id: "evidence", label: "Evidence", href: "/evidence", group: "Records", needs: ["evidence_and_audit.read"], phase: 7 },
   { id: "audit", label: "Audit", href: "/audit", group: "Records", needs: ["evidence_and_audit.read"], phase: 7 },
   { id: "imports", label: "Imports", href: "/imports", group: "Setup", needs: ["imports.run"], phase: 1 },

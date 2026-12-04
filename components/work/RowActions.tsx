@@ -193,6 +193,7 @@ export function OwnerControl({
           </Button>
         )}
       </MenuTrigger>
+      {owner ? <span className="hidden h-7 w-7 items-center justify-center rounded-full border border-rule-strong font-mono text-[11px] font-medium print:inline-flex" aria-hidden="true">{owner.initials}</span> : null}
       <MenuContent>
         <MenuLabel>Owner of {code}</MenuLabel>
         <MenuRadioGroup value={owner?.id ?? "none"} onValueChange={choose}>

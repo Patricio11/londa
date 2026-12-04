@@ -60,6 +60,7 @@ const IN_ORDER: Record<FileKind, Array<[string, string]>> = {
   bets: [["placed_at", "settled_at"]],
   bonuses: [["granted_at", "wagering_met_at"]],
   limits: [],
+  sends: [],
 };
 
 const DAY_MS = 86_400_000;

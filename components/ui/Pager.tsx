@@ -44,7 +44,7 @@ export function Pager({
     );
   };
   return (
-    <nav aria-label={`Pages of ${noun}`} className="flex flex-wrap items-center justify-between gap-3">
+    <nav aria-label={`Pages of ${noun}`} className="flex flex-wrap print:hidden items-center justify-between gap-3">
       <p className="text-[13px] text-ink-2" data-testid="pager-range">
         <span className="font-mono">{formatCount(first)}</span> to <span className="font-mono">{formatCount(last)}</span> of{" "}
         <span className="font-mono">{formatCount(total)}</span> {total === 1 ? nounOne : noun}

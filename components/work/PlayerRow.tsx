@@ -46,9 +46,9 @@ export function PlayerRow({
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 px-4 py-2.5 @[720px]:flex-row @[720px]:items-center">
-        <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 @[720px]:flex-row @[720px]:items-baseline">
-          <div className="flex shrink-0 items-center gap-2 @[720px]:w-[88px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 px-4 py-2.5 @[960px]:flex-row @[960px]:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 @[960px]:flex-row @[960px]:items-baseline">
+          <div className="flex shrink-0 items-center gap-2 @[960px]:w-[88px]">
             {href ? (
               // The link is stretched over the row. Buttons sit above it.
               <Link href={href} prefetch={false} className="after:absolute after:inset-0 hover:text-blue">
@@ -58,38 +58,41 @@ export function PlayerRow({
               code
             )}
           </div>
-          <p className="min-w-0 flex-1 leading-[1.45]" data-testid="reason-line">
-            {first ? (
-              <>
-                {first.text}
-                {more > 0 ? <span className="ml-2 text-[12px] whitespace-nowrap text-ink-3">+{more} more</span> : null}
-              </>
-            ) : row.list === "protect" ? (
-              <span className="text-ink-3">The reasons are for the protection officer.</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="leading-[1.45]" data-testid="reason-line">
+              {first ? (
+                <>
+                  {first.text}
+                  {more > 0 ? <span className="ml-2 text-[12px] whitespace-nowrap text-ink-3">+{more} more</span> : null}
+                </>
+              ) : row.list === "protect" ? (
+                <span className="text-ink-3">The reasons are for the protection officer.</span>
+              ) : null}
+            </p>
+            {/* The deadline for a first action, under the reason it is about. */}
+            {row.clock ? (
+              <span
+                data-testid="row-clock"
+                data-state={row.clock.state}
+                className={cx(
+                  "text-[13px]",
+                  row.clock.state === "overdue" ? "font-semibold text-clay" : row.clock.state === "due_today" ? "font-semibold text-ink" : "text-ink-3",
+                )}
+              >
+                {row.clock.words}
+              </span>
             ) : null}
-          </p>
+          </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
-          <span className="font-medium @[720px]:w-[78px]" data-testid="level-word">
+          <span className="font-medium @[960px]:w-[78px]" data-testid="level-word">
             {row.levelLabel}
           </span>
-          {row.clock ? (
-            <span
-              data-testid="row-clock"
-              data-state={row.clock.state}
-              className={cx(
-                "@[720px]:w-[178px]",
-                row.clock.state === "overdue" ? "font-semibold text-clay" : row.clock.state === "due_today" ? "font-semibold text-ink" : "text-ink-3",
-              )}
-            >
-              {row.clock.words}
-            </span>
-          ) : null}
           {row.lockReason ? <span className="relative z-10"><LockTag reason={row.lockReason} /></span> : null}
-          {row.lastActive ? <span className="text-ink-3 @[720px]:w-[150px]">Last active {row.lastActive}</span> : null}
+          {row.lastActive ? <span className="text-ink-3 @[960px]:w-[150px]">Last active {row.lastActive}</span> : null}
           {owner ? <span className="relative z-10">{owner}</span> : null}
-          {action ? <span className="relative z-10 flex items-center @[720px]:min-w-[132px] @[720px]:justify-end">{action}</span> : null}
+          {action ? <span className="relative z-10 flex items-center @[960px]:min-w-[132px] @[960px]:justify-end">{action}</span> : null}
         </div>
       </div>
     </li>

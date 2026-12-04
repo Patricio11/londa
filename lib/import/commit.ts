@@ -18,6 +18,7 @@ const TABLE: Record<FileKind, string> = {
   bets: "bets",
   bonuses: "bonuses",
   limits: "limit_changes",
+  sends: "sends",
 };
 
 /** The times in each file that place a row on a day. A bet moves two days: placed and settled. */
@@ -28,6 +29,8 @@ const DAY_COLUMNS: Record<FileKind, readonly string[]> = {
   bets: ["placed_at", "settled_at"],
   bonuses: ["granted_at"],
   limits: ["at"],
+  // A message changes nothing about how a player plays, so the model is not told about it.
+  sends: [],
 };
 
 // Postgres takes at most 65 535 parameters in one statement. 3 000 rows of 15 columns stays under it.

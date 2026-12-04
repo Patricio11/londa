@@ -230,6 +230,26 @@ export const limitChanges = pgTable(
   (t) => [unique("limit_changes_natural_key").on(t.orgId, t.playerCode, t.at, t.kind)],
 );
 
+/**
+ * The seventh file (Phase 9): what the operator's own sending tool sent, and to whom. Londa sends
+ * nothing. It reads this file to name every message that reached a player it held back.
+ */
+export const sends = pgTable(
+  "sends",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    sendId: text("send_id").notNull(),
+    playerCode: text("player_code").notNull(),
+    sentAt: at("sent_at").notNull(),
+    channel: text("channel").notNull(),
+    campaign: text("campaign").notNull(),
+    /** marketing or service. Empty in the file means marketing: the stricter reading. */
+    purpose: text("purpose"),
+    importId: uuid("import_id").notNull().references(() => imports.id),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.sendId] }), index("sends_player_idx").on(t.orgId, t.playerCode, t.sentAt), index("sends_at_idx").on(t.orgId, t.sentAt)],
+);
+
 // ---------------------------------------------------------------------------------------------
 // The player model (Phase 2). Everything below is rebuilt from the raw rows above and can be
 // thrown away and built again. Days are South African days.

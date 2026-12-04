@@ -30,20 +30,22 @@ export function AccountMenu({ current, members }: { current: MenuMember; members
   return (
     <Menu>
       <MenuTrigger
-        aria-label={`Demo role: ${current.displayName}, ${current.roleLabel}. Change who you are.`}
         data-testid="account-menu"
         disabled={pending}
         className="flex h-10 items-center gap-2.5 rounded-panel pr-2 pl-1 text-left transition-colors duration-[120ms] hover:bg-sheet-2 disabled:opacity-60"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-rule-strong bg-sheet-2 text-[12px] font-medium">
+        <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border border-rule-strong bg-sheet-2 text-[12px] font-medium">
           {current.initials}
         </span>
         <span className="hidden flex-col leading-tight sm:flex">
-          <span className="text-[13px] font-medium">{current.displayName}</span>
+          <span className="text-[13px] font-medium">{current.displayName}</span>{" "}
           <span className="text-[12px] text-ink-3" data-testid="current-role">
             {current.roleLabel}
           </span>
         </span>
+        {/* The name is the words on the button, so a voice user can say what they see. On a phone only the initials show. */}
+        <span className="sr-only sm:hidden">{current.displayName} {current.roleLabel}</span>
+        <span className="sr-only">, demo role: change who you are</span>
       </MenuTrigger>
       <MenuContent>
         <MenuLabel>Demo role switcher</MenuLabel>

@@ -55,6 +55,7 @@ const sink: Sink = {
   bet: (r) => put("bets", LINE.bets(r)),
   bonus: (r) => put("bonuses", LINE.bonuses(r)),
   limit: (r) => put("limits", LINE.limits(r)),
+  send: (r) => put("sends", LINE.sends(r)),
 };
 
 const manifest = generateBookmaker({ seed, players, weeks, end }, sink);

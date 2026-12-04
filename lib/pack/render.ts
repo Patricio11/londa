@@ -28,7 +28,7 @@ const plural = (count: number, one: string, many: string) => `${n(count)} ${coun
 const marks = (count: number) => `<span class="lp-marks" aria-hidden="true">${"<i></i>".repeat(count)}</span>`;
 
 const KIND_LABEL: Record<string, string> = {
-  players: "Players", deposits: "Deposits", withdrawals: "Withdrawals", bets: "Bets", bonuses: "Bonuses", limits: "Limit changes",
+  players: "Players", deposits: "Deposits", withdrawals: "Withdrawals", bets: "Bets", bonuses: "Bonuses", limits: "Limit changes", sends: "Messages sent",
 };
 
 export const PACK_CSS = `
@@ -173,7 +173,9 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
         doc.lists.built === 0
           ? "."
           : `. Held back from them: ${VISIBLE_LOCKS.filter((r) => doc.lists.heldBack[r]).map((r) => `${n(doc.lists.heldBack[r]!)} ${LOCK_REASON_LABEL[r].toLowerCase()}`).join(", ") || "nobody for a lock"}${doc.lists.heldBack.no_marketing_consent ? `, and ${n(doc.lists.heldBack.no_marketing_consent)} with no marketing consent` : ""}.`
-      } ${plural(doc.lists.exports, "export was", "exports were")} made${doc.lists.droppedAtExport > 0 ? `, and ${plural(doc.lists.droppedAtExport, "player locked after a list was saved was", "players locked after a list was saved were")} left out at export` : ""}.</p></div>`,
+      } ${plural(doc.lists.exports, "export was", "exports were")} made${doc.lists.droppedAtExport > 0 ? `, and ${plural(doc.lists.droppedAtExport, "player locked after a list was saved was", "players locked after a list was saved were")} left out at export` : ""}.</p>` +
+      sendsParagraph(doc) +
+      `</div>`,
   );
 
   // Page 4: rule sets, imports, signature.
@@ -207,6 +209,26 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
   );
 
   return `<style>${PACK_CSS}</style><div class="lp">${one}${two}${three}${four}</div>`;
+}
+
+/** Section 5's last word: what the operator's own sending tool sent, read against who was held back. */
+function sendsParagraph(doc: PackDocument): string {
+  if (doc.sends === undefined) return "";
+  if (doc.sends === null) {
+    return `<p data-pack="sends">No file of messages sent covers this month, so this pack cannot say whether a message reached a player who was held back.</p>`;
+  }
+  const s = doc.sends;
+  const parts = [
+    s.byKind.locked ? `${n(s.byKind.locked)} locked` : "",
+    s.byKind.self_excluded ? `${n(s.byKind.self_excluded)} self-excluded` : "",
+    s.byKind.no_consent ? `${n(s.byKind.no_consent)} with no marketing consent` : "",
+  ].filter(Boolean);
+  return (
+    `<p data-pack="sends">The operator's sending tool sent ${plural(s.messages, "message", "messages")} in the month, by its own file. ` +
+    (s.reached === 0
+      ? "None reached a player who was locked, self-excluded or without marketing consent when it was sent.</p>"
+      : `${plural(s.reached, "message", "messages")} reached a player held back when it was sent: ${parts.join(", ")}. A message can count under more than one. Each is named on the Messages sent screen.</p>`)
+  );
 }
 
 /** The pack as a page of its own, for printing and for keeping. The fragment inside is untouched. */

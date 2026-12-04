@@ -149,7 +149,8 @@ export async function runCommit(who: Who, id: string, opts: { rebuild?: boolean 
   await saveMapping(who.orgId, record.kind, record.mapping, now);
   // The rows are safe. Bringing the player model up to date is a separate step: if it fails, the
   // import stands, the touched days stay marked, and the next rebuild picks them up.
-  if (opts.rebuild !== false) {
+  // Messages sent change nothing the weeks are scored from.
+  if (opts.rebuild !== false && record.kind !== "sends") {
     try {
       await rebuildModel(who.orgId);
       // New data can change what any recent week says, so the recent weeks are scored again.

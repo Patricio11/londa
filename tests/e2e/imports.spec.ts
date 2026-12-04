@@ -68,7 +68,7 @@ test("the generated files import through the screens", async ({ page }) => {
              (select count(*)::int from limit_changes where org_id = ${org!.id}) as limits,
              (select count(*)::int from audit_log where action = 'import.committed') as audited`;
     expect(counts).toMatchObject({
-      players: files.players.rows, deposits: files.deposits.rows, bets: files.bets.rows, limits: files.limits.rows, audited: 6,
+      players: files.players.rows, deposits: files.deposits.rows, bets: files.bets.rows, limits: files.limits.rows, audited: 7,
     });
   } finally {
     await sql.end();
@@ -210,7 +210,7 @@ test("only an operator admin can upload: the server refuses everyone else", asyn
 test("the history lists every file, and every screen holds at 1280px, 820px and 360px", async ({ page }) => {
   await page.goto("/imports");
   const table = page.getByTestId("imports-table");
-  await expect(table.locator('tbody tr[data-status="committed"]')).toHaveCount(8);
+  await expect(table.locator('tbody tr[data-status="committed"]')).toHaveCount(9);
   await expect(table.locator('tbody tr[data-status="refused"]')).toHaveCount(2);
   await expect(table).toContainText("Mon 24 Aug to Sun 29 Nov 2026");
   await page.screenshot({ path: `${SHOTS}/8-history.png`, fullPage: true });

@@ -8,6 +8,7 @@ import { LockTag } from "@/components/ui/LockTag";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { WorkRows } from "@/components/work/WorkRows";
 import { getClock } from "@/lib/clock";
+import { freshnessOf, LISTS_STALE_AFTER_DAYS } from "@/lib/freshness";
 import { formatCount, formatDateTime, formatDayWithYear, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
@@ -21,7 +22,7 @@ import { DEADLINE_WORDS } from "@/lib/work/clocks";
 import { weeklyCounts } from "@/lib/work/trend";
 import { buildWeek } from "@/lib/work/view";
 import { TrendChart } from "@/components/charts/TrendChart";
-import { dayFromIso, resolveWeek } from "@/lib/week";
+import { dayFromIso, localDayOf, resolveWeek } from "@/lib/week";
 
 export const metadata: Metadata = { title: "Desk" };
 
@@ -104,8 +105,21 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const reopened = isReopened(view.run.reopenedUntil, now);
   const request = mayImport && (frozen || reopened) ? await latestRequestFor(session.org.id, "reopen_week", week.id) : null;
 
+  const freshness = freshnessOf(newest, now);
+
   return (
     <>
+      {freshness.state === "stale" ? (
+        // Stale: the Desk says so in words (DESIGN.md 5.2), and names what it stops.
+        <BlockedState
+          title="The lists are out of date"
+          action={mayImport ? <LinkButton href="/imports/new" variant="primary">Import this week&apos;s files</LinkButton> : undefined}
+        >
+          The newest data is to {formatDayWithYear(localDayOf(newest.dataTo))}, {freshness.dataAgeDays} days
+          ago. The players below are as they stood then. No promotional list is exported on data more than{" "}
+          {LISTS_STALE_AFTER_DAYS} days old{mayImport ? "." : ". Ask your operator admin to import this week's files."}
+        </BlockedState>
+      ) : null}
       <LedgerLine
         label={`${label.week} at a glance`}
         figures={[

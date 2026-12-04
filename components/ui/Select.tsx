@@ -39,7 +39,7 @@ export function Select({
 }) {
   const id = useId();
   return (
-    <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
+    <div className={cx("flex min-w-0 flex-col gap-1.5 print:hidden", className)}>
       <label id={`${id}-label`} htmlFor={id} className={cx("text-[12px] font-medium tracking-[0.04em] text-ink-3 uppercase", labelHidden && "sr-only")}>
         {label}
       </label>

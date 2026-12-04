@@ -1,14 +1,6 @@
-import { Skeleton } from "@/components/ui/State";
+import { ListSkeleton } from "@/components/ui/Skeletons";
 
-/** A skeleton that matches the Desk: one strip, then two trays. */
+/** Most screens are lists. The Desk, the player page and the documents have their own. */
 export default function Loading() {
-  return (
-    <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-6">
-      <Skeleton className="h-[72px] w-full" />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-6">
-        <Skeleton className="h-[160px]" />
-        <Skeleton className="h-[160px]" />
-      </div>
-    </div>
-  );
+  return <ListSkeleton />;
 }

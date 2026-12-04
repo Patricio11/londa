@@ -20,9 +20,11 @@ export function RhythmChart({ weeks, band }: { weeks: readonly RhythmWeek[]; ban
   const pct = (cents: number) => `${(cents / top) * 100}%`;
   return (
     <div data-testid="rhythm-chart">
-      <div className="relative h-24 border-b border-rule-strong" aria-hidden="true">
+      {/* Each bar can be reached with the keyboard and says its own figure. */}
+      <div className="relative h-24 border-b border-rule-strong" role="group" aria-label="Deposits per week">
         {band ? (
           <div
+            aria-hidden="true"
             data-testid="rhythm-band"
             className="absolute inset-x-0 border-y border-rule-strong bg-sheet-2"
             style={{ bottom: pct(band.lowCents), height: `max(2px, ${pct(band.highCents - band.lowCents)})` }}
@@ -31,7 +33,7 @@ export function RhythmChart({ weeks, band }: { weeks: readonly RhythmWeek[]; ban
         <div className="absolute inset-0 flex items-end">
           {weeks.map((w) => (
             <Tooltip key={w.label} label={`Week of ${w.label}: ${w.amount}`} side="top">
-              <span tabIndex={0} className="group flex h-full flex-1 items-end justify-center">
+              <span tabIndex={0} role="img" aria-label={`Week of ${w.label}: ${w.amount}`} className="group flex h-full flex-1 items-end justify-center">
                 <span
                   className="w-[5px] rounded-t-[2px] bg-ink-2 group-hover:bg-ink group-focus-visible:bg-ink"
                   style={{ height: w.cents > 0 ? `max(2px, ${pct(w.cents)})` : "0" }}
@@ -45,13 +47,6 @@ export function RhythmChart({ weeks, band }: { weeks: readonly RhythmWeek[]; ban
         <span>{weeks[0]?.label}</span>
         <span>{weeks.at(-1)?.label}</span>
       </div>
-      <ul className="sr-only">
-        {weeks.map((w) => (
-          <li key={w.label}>
-            Week of {w.label}: {w.amount}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

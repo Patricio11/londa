@@ -12,7 +12,8 @@ export async function getNewestImport(orgId: string): Promise<NewestImport | nul
   const [row] = await db
     .select({ dataTo: imports.dataTo, committedAt: imports.committedAt })
     .from(imports)
-    .where(and(eq(imports.orgId, orgId), eq(imports.status, "committed"), isNotNull(imports.dataTo), isNotNull(imports.committedAt)))
+    // The messages-sent file says nothing about how players stand, so it never makes the lists look fresh.
+    .where(and(eq(imports.orgId, orgId), eq(imports.status, "committed"), ne(imports.kind, "sends"), isNotNull(imports.dataTo), isNotNull(imports.committedAt)))
     .orderBy(desc(imports.dataTo))
     .limit(1);
   if (!row?.dataTo || !row.committedAt) return null;

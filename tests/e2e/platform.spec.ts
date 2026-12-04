@@ -87,6 +87,7 @@ test("a frozen week is reopened only at the platform owner's grant, each step wi
   // The platform owner: no Desk, no week and no import line; requests to decide.
   await signInAs(page, "Ayanda N", "Platform owner");
   await page.goto("/");
+  await page.getByTestId("open-demo").click();
   await expect(page).toHaveURL(/\/requests$/);
   await expect(page.getByTestId("requests-count")).toContainText("1 waiting");
   await page.screenshot({ path: `${SHOTS}/01-owner-requests.png` });

@@ -3,12 +3,14 @@ import { Suspense, type ReactNode } from "react";
 import { getNewestImport } from "@/db/queries/imports";
 import { FreshnessLine } from "@/components/shell/FreshnessLine";
 import { Rail } from "@/components/shell/Rail";
+import { SkipLink } from "@/components/shell/SkipLink";
 import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
 import type { MenuMember } from "@/components/shell/AccountMenu";
 import { BlockedState } from "@/components/ui/State";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { getClock } from "@/lib/clock";
+import { formatDateTime } from "@/lib/format";
 import { freshnessOf } from "@/lib/freshness";
 import { can, ROLE_LABEL } from "@/lib/guard/roles";
 import { navFor } from "@/lib/nav";
@@ -48,6 +50,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <TooltipProvider>
+      <SkipLink />
       <div className="flex min-h-[calc(100dvh-var(--ribbon-h))]">
         <Suspense>
           <Rail orgName={session.org.name} items={nav} initiallyCollapsed={collapsed} />
@@ -62,7 +65,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               canSearchPlayers={can(session.member.roles, "player.open")}
             />
           </Suspense>
-          <main className="flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-6 pb-[calc(24px+var(--tabbar-h))] desk:px-6">
+          <main id="main" tabIndex={-1} className="flex w-full max-w-[1280px] scroll-mt-[calc(var(--ribbon-h)+64px)] flex-col gap-6 px-4 pt-6 pb-[calc(24px+var(--tabbar-h))] desk:px-6 print:px-0 print:pt-3 print:pb-0">
+            {/* On paper the page says whose it is, who printed it and when. */}
+            <p className="hidden text-[12px] text-ink-3 print:block" data-testid="print-line">
+              {session.org.name}. Printed by {session.member.displayName}, {toMenuMember(session.member).roleLabel}, on{" "}
+              {formatDateTime(now)}.
+            </p>
             {children}
           </main>
         </div>

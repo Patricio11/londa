@@ -65,6 +65,7 @@ export function detectKind(fileName: string, headers: readonly string[]): FileKi
     [/bet|wager|ticket/, "bets"],
     [/bonus/, "bonuses"],
     [/limit/, "limits"],
+    [/send|sent|message|campaign/, "sends"],
   ];
   for (const [pattern, kind] of byName) if (pattern.test(base)) return kind;
 

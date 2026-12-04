@@ -25,7 +25,7 @@ export function FilterBar({ filters }: { filters: readonly FilterSpec[] }) {
     router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
   };
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-3" data-testid="filters">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-3 print:hidden" data-testid="filters">
       {filters.map((f) => {
         const all = f.options[0]!.value;
         return (

@@ -357,6 +357,13 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
 
 export const PLANTED_COUNT = PATTERNS.length;
 
+/** The code of the planted player with this pattern. */
+export function plantedCodeOf(pattern: string): string {
+  const index = PATTERNS.findIndex((p) => p.pattern === pattern);
+  if (index < 0) throw new Error(`plantedCodeOf: no pattern ${pattern}`);
+  return plantedCode(index);
+}
+
 /** Planted codes sit apart from generated ones (P-10000 and up), so they are easy to find. */
 export function plantedCode(index: number): string {
   return `P-${String(90001 + index)}`;

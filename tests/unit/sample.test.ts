@@ -1,9 +1,11 @@
+import { parse } from "csv-parse/sync";
 import { describe, expect, it } from "vitest";
 import { HEADERS, LINE } from "@/lib/sample/csv";
 import { generateBookmaker, type GenOptions } from "@/lib/sample/generate";
 import type { BetRow, BonusRow, DepositRow, LimitRow, PlayerRow, Sink, WithdrawalRow } from "@/lib/sample/ledger";
 import { atLocal } from "@/lib/sample/ledger";
 import { PLANTED_COUNT } from "@/lib/sample/planted";
+import type { SendRow } from "@/lib/sample/sends";
 import { FIELDS, type FileKind, type Mapping } from "@/lib/import/kinds";
 import { validateRow } from "@/lib/import/validate";
 import { localDayOf } from "@/lib/week";
@@ -14,11 +16,11 @@ const OPTS: GenOptions = { seed: 7, players: 400, weeks: 16, end: END };
 function collect(o: GenOptions) {
   const got = {
     players: [] as PlayerRow[], deposits: [] as DepositRow[], withdrawals: [] as WithdrawalRow[],
-    bets: [] as BetRow[], bonuses: [] as BonusRow[], limits: [] as LimitRow[],
+    bets: [] as BetRow[], bonuses: [] as BonusRow[], limits: [] as LimitRow[], sends: [] as SendRow[],
   };
   const sink: Sink = {
     player: (r) => got.players.push(r), deposit: (r) => got.deposits.push(r), withdrawal: (r) => got.withdrawals.push(r),
-    bet: (r) => got.bets.push(r), bonus: (r) => got.bonuses.push(r), limit: (r) => got.limits.push(r),
+    bet: (r) => got.bets.push(r), bonus: (r) => got.bonuses.push(r), limit: (r) => got.limits.push(r), send: (r) => got.sends.push(r),
   };
   return { got, manifest: generateBookmaker(o, sink) };
 }
@@ -115,7 +117,7 @@ describe("the sample bookmaker", () => {
       const headers = HEADERS[kind].split(",");
       const mapping: Mapping = Object.fromEntries(FIELDS[kind].map((f) => [f.name, f.name]));
       for (const row of rows) {
-        const cells = line(row).split(",");
+        const cells = (parse(line(row)) as string[][])[0]!;
         const record = Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ""]));
         const result = validateRow(kind, record, mapping, now);
         if (!result.ok) throw new Error(`${kind}: ${result.reason}: ${line(row)}`);
@@ -127,6 +129,27 @@ describe("the sample bookmaker", () => {
     check("bets", a.got.bets, LINE.bets);
     check("bonuses", a.got.bonuses, LINE.bonuses);
     check("limits", a.got.limits, LINE.limits);
+    check("sends", a.got.sends, LINE.sends);
+  });
+
+  it("sends campaigns only to players who opted in first, and plants the messages the check must judge", () => {
+    const byCode = new Map(a.got.players.map((p) => [p.player_code, p]));
+    const planted = new Set(a.manifest.sends.map((s) => s.sendId));
+    const campaigns = a.got.sends.filter((s) => !planted.has(s.send_id));
+    expect(campaigns.length).toBeGreaterThan(50);
+    for (const s of campaigns) {
+      const p = byCode.get(s.player_code)!;
+      expect(p.marketing_opt_in && p.opt_in_at! <= s.sent_at && !p.self_excluded && p.break_until === null).toBe(true);
+      expect(s.player_code < "P-90000").toBe(true);
+    }
+    // Five breaches, one of each kind at least, and three controls that look close but are allowed.
+    const kinds = a.manifest.sends.map((s) => s.expect);
+    expect(kinds.filter((k) => k !== null)).toHaveLength(5);
+    expect(new Set(kinds)).toEqual(new Set(["locked", "self_excluded", "no_consent", null]));
+    for (const s of a.manifest.sends) expect(a.got.sends.find((r) => r.send_id === s.sendId)?.player_code).toBe(s.code);
+    // A campaign name with a comma is quoted, so the line still has six cells.
+    const comma = campaigns.find((s) => s.campaign.includes(","))!;
+    expect((parse(LINE.sends(comma)) as string[][])[0]).toHaveLength(6);
   });
 
   it("refuses an end day that is not a Sunday", () => {
