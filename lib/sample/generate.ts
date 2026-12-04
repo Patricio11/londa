@@ -1,6 +1,7 @@
 // The sample bookmaker (ROADMAP.md Phase 1.1). Pure: a seed, a size and an end day go in, rows
 // come out. It reads no clock and no file. Every player here is invented.
 
+import { CASUAL_SLOTS, GAMES, gameOf, LIVE_AND_TABLES } from "@/lib/sample/games";
 import { atLocal, basePlayer, Ledger, type DepositMethod, type Ms, type PlayerRow, type Product, type Sink } from "@/lib/sample/ledger";
 import { PLANTED_COUNT, writePlanted, type Planted } from "@/lib/sample/planted";
 import { makeRng, mix, type Rng } from "@/lib/sample/rng";
@@ -39,15 +40,27 @@ export interface Manifest {
 const R = 100;
 const round10 = (cents: number) => Math.max(10 * R, Math.round(cents / (10 * R)) * 10 * R);
 
-type Archetype = "occasional" | "weekend_football" | "lucky_daily" | "mixed" | "high";
+type Archetype = "occasional" | "weekend_football" | "lucky_daily" | "mixed" | "high" | "slots_evening" | "sports_and_slots" | "live_tables";
 
+// Players choose what they play. Most bet on sport or numbers; a good share play casino games,
+// on their own or beside their betting (ROADMAP.md Phase 10A).
 const ARCHETYPES: ReadonlyArray<readonly [Archetype, number]> = [
-  ["occasional", 55],
-  ["weekend_football", 20],
-  ["lucky_daily", 12],
-  ["mixed", 10],
+  ["occasional", 45],
+  ["weekend_football", 17],
+  ["lucky_daily", 10],
+  ["mixed", 8],
   ["high", 3],
+  ["slots_evening", 9],
+  ["sports_and_slots", 6],
+  ["live_tables", 2],
 ];
+
+/** Archetypes that play casino games, and on which weekdays (Monday first) a session is casino. */
+const CASINO_DAYS: Partial<Record<Archetype, readonly boolean[]>> = {
+  slots_evening: [true, true, true, true, true, true, true],
+  sports_and_slots: [true, true, true, true, false, false, false],
+  live_tables: [true, true, true, true, true, true, true],
+};
 
 // Vouchers and instant EFT are the main ways money arrives.
 const METHODS: ReadonlyArray<readonly [DepositMethod, number]> = [
@@ -65,6 +78,9 @@ const DEPOSIT_RANGE: Record<Archetype, readonly [number, number]> = {
   lucky_daily: [20, 60],
   mixed: [50, 300],
   high: [500, 3000],
+  slots_evening: [50, 250],
+  sports_and_slots: [50, 250],
+  live_tables: [200, 1000],
 };
 
 /** Chance of a session on each weekday, Monday first. */
@@ -74,6 +90,9 @@ const ACTIVE: Record<Archetype, readonly number[]> = {
   lucky_daily: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6],
   mixed: [0.2, 0.2, 0.2, 0.2, 0.25, 0.5, 0.5],
   high: [0.45, 0.45, 0.45, 0.45, 0.45, 0.5, 0.5],
+  slots_evening: [0.3, 0.3, 0.3, 0.3, 0.4, 0.45, 0.4],
+  sports_and_slots: [0.25, 0.25, 0.25, 0.25, 0.15, 0.8, 0.6],
+  live_tables: [0.2, 0.2, 0.2, 0.2, 0.3, 0.35, 0.3],
 };
 
 /** Which leagues have fixtures on each weekday, Monday first. Thursday has none. */
@@ -128,6 +147,10 @@ function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink
   const method = rng.weighted(METHODS);
   const favouriteDraw = rng.pick(DRAWS);
   const nightOwl = rng.chance(0.02);
+  // A casino player has a couple of favourite games and a usual stake a round.
+  const live = archetype === "live_tables";
+  const favourites = [rng.pick(live ? LIVE_AND_TABLES : CASUAL_SLOTS), rng.pick(live ? LIVE_AND_TABLES : CASUAL_SLOTS)];
+  const roundStake = live ? rng.pick([500, 1000, 2000]) : rng.pick([50, 100, 100, 200, 500]);
 
   if (rng.chance(0.06)) p.deposit_limit_daily_cents = round10(typicalDeposit * rng.int(2, 5));
 
@@ -169,25 +192,55 @@ function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink
     const bump = paydayBump(day);
     if (!rng.chance(Math.min(0.95, (ACTIVE[archetype][wd] ?? 0) * bump))) continue;
 
+    // A casino evening: a session or two on favourite games, rarely past midnight.
+    if (CASINO_DAYS[archetype]?.[wd]) {
+      let t = atLocal(day, rng.int(17, 22), rng.int(0, 59));
+      if (nightOwl && rng.chance(0.3)) t = atLocal(day, rng.int(0, 3), rng.int(0, 59));
+      if (L.balance < roundStake * 50) {
+        L.deposit(t, round10(typicalDeposit * rng.between(0.6, 1.6) * bump), method);
+        t += rng.int(2, 8) * 60_000;
+      }
+      const sessions = rng.chance(0.25) ? 2 : 1;
+      for (let i = 0; i < sessions; i++) {
+        const game = gameOf(favourites[i % favourites.length]!);
+        const minutes = rng.int(live ? 25 : 15, live ? 90 : 100);
+        const staked = Math.round(minutes * game.pace) * roundStake;
+        // Most sessions return a little under the stake. Some win, a few win big.
+        const roll = rng.next();
+        const back = roll < 0.03 ? rng.between(2, 5) : roll < 0.2 ? rng.between(1, 1.5) : rng.between(0.8, 1);
+        L.session(t, minutes, game, roundStake, Math.round(staked * back) - staked);
+        t += (minutes + rng.int(16, 40)) * 60_000;
+      }
+      if (L.balance > typicalDeposit * 4 && rng.chance(0.6)) {
+        const requested = atLocal(day + 1, rng.int(8, 11), rng.int(0, 59));
+        const amount = Math.max(10 * R, Math.floor((L.balance * rng.between(0.6, 1)) / (10 * R)) * 10 * R);
+        L.withdraw(requested, amount, rng.weighted([["paid", 93], ["cancelled_by_player", 4], ["rejected", 3]] as const), requested + rng.int(4, 30) * 3_600_000);
+      }
+      continue;
+    }
+
     // What is on today for this player.
     const fixtures = FIXTURES[wd] ?? [];
     const drawsToday = DRAWS.filter((d) => d.days.includes(wd));
     const wantsSports =
-      archetype === "weekend_football" || (archetype !== "lucky_daily" && rng.chance(archetype === "occasional" ? 0.6 : 0.5));
+      archetype === "weekend_football" || archetype === "sports_and_slots" || (archetype !== "lucky_daily" && rng.chance(archetype === "occasional" ? 0.6 : 0.5));
     let product: Product;
     let market: string;
     let minute: number; // minutes into the day
     let settleAfter: number;
+    let gameId: string | undefined;
     if (wantsSports && fixtures.length > 0) {
       product = "sports";
       market = rng.pick(fixtures);
       minute = wd >= 5 ? rng.int(11 * 60, 20 * 60) : rng.int(17 * 60, 21 * 60);
       settleAfter = rng.int(110, 180);
-    } else if (archetype === "weekend_football") {
+    } else if (archetype === "weekend_football" || archetype === "sports_and_slots" || archetype === "slots_evening" || archetype === "live_tables") {
       continue; // No fixtures, no session.
     } else if (archetype === "high" && rng.chance(0.15)) {
-      product = "other";
-      market = "Virtual sports";
+      const game = gameOf(rng.pick(["VS-001", "VS-002"] as const));
+      product = "virtual_sports";
+      market = game.game_name;
+      gameId = game.game_id;
       minute = rng.int(18 * 60, 23 * 60);
       settleAfter = 5;
     } else {
@@ -222,7 +275,7 @@ function regular(index: number, o: GenOptions, start: LocalDay, cutoff: Ms, sink
       const payout = win ? Math.round((stake * multiple) / R) * R : 0;
       const fromBonus = bonusLeft > 0;
       if (fromBonus) bonusLeft = Math.max(0, bonusLeft - stake);
-      L.bet(t, product, market, stake, payout, { settleAfterMin: Math.max(5, settleAfter - i * 2), bonus: fromBonus });
+      L.bet(t, product, market, stake, payout, { settleAfterMin: Math.max(5, settleAfter - i * 2), bonus: fromBonus, gameId });
       t += rng.int(3, 20) * 60_000;
     }
 
@@ -258,6 +311,9 @@ export function generateBookmaker(o: GenOptions, out: Sink): Manifest {
 
   const start = o.end - o.weeks * 7 + 1;
   const cutoff = atLocal(o.end, 23, 59) + 59_000;
+
+  // The operator's game list comes first: every session and virtual bet names a game on it.
+  for (const g of GAMES) out.game({ game_id: g.game_id, game_name: g.game_name, product: g.product, provider: g.provider });
 
   const planted = writePlanted(sink, start, o.end, cutoff);
   const stopped: Record<string, string> = {};

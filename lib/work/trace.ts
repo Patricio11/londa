@@ -3,7 +3,9 @@
 // an estimate, worked out the same way the model does: money leaves on a stake and on a
 // withdrawal request, and comes back when a request is cancelled or rejected.
 
+import { isCasino, productOf } from "@/lib/engine/products";
 import type { RuleSet } from "@/lib/engine/rules";
+import { SITTING_GAP_MINUTES } from "@/lib/engine/sittings";
 import type { Ms, Values } from "@/lib/engine/types";
 import type { LocalDay } from "@/lib/week";
 
@@ -15,7 +17,7 @@ const hourOf = (at: Ms): number => Math.floor((((at + OFFSET_MS) % DAY_MS) + DAY
 const endOf = (day: LocalDay): Ms => (day + 1) * DAY_MS - OFFSET_MS;
 
 export type TraceKind =
-  | "deposit" | "bet" | "payout" | "withdrawal" | "wd_paid" | "wd_cancelled" | "wd_rejected" | "bonus" | "bonus_met" | "limit" | "missed";
+  | "deposit" | "bet" | "payout" | "withdrawal" | "wd_paid" | "wd_cancelled" | "wd_rejected" | "bonus" | "bonus_met" | "limit" | "missed" | "session";
 
 export interface TraceEvent {
   at: Ms;
@@ -24,6 +26,12 @@ export interface TraceEvent {
   b: string | null;
   cents: number | null;
   cents2: number | null;
+  /**
+   * A game session (Phase 10A) sits at the moment it ended, when what it won or lost reaches the
+   * balance, as the signals count it. a is the game, b the product, cents staked, cents2 won.
+   */
+  startedAt?: Ms | null;
+  rounds?: number | null;
 }
 
 export interface TraceFlag {
@@ -66,6 +74,8 @@ function movement(e: TraceEvent): number {
     case "bet":
     case "withdrawal":
       return -cents;
+    case "session":
+      return (e.cents2 ?? 0) - cents;
     default:
       return 0;
   }
@@ -114,9 +124,11 @@ export function buildTrace(o: {
     const mark: TraceMark = { list: f.list, signalId: f.signalId };
     let hit: TraceRow[] = [];
     const known = rows.filter((r) => r.at < end);
+    const sessions = known.filter((r) => r.kind === "session");
+    const minutesOf = (r: TraceRow) => (r.at - (r.startedAt ?? r.at)) / 60_000;
     switch (f.signalId) {
       case "K1": {
-        const last = known.findLast((r) => r.kind === "bet" && r.day === n(v.lastBetDay));
+        const last = known.findLast((r) => (r.kind === "bet" || r.kind === "session") && r.day === n(v.lastBetDay));
         hit = last ? [last] : [];
         break;
       }
@@ -155,7 +167,7 @@ export function buildTrace(o: {
         let was = o.openingCents;
         for (const r of known) {
           if (r.kind === "deposit" && r.b === "success" && emptiedAt !== null && r.at >= from && r.at - emptiedAt <= within) hit.push(r);
-          if (r.kind === "bet" && was > near && r.balanceCents <= near) emptiedAt = r.at;
+          if ((r.kind === "bet" || (r.kind === "session" && r.moveCents < 0)) && was > near && r.balanceCents <= near) emptiedAt = r.at;
           else if (r.balanceCents > near) emptiedAt = null;
           was = r.balanceCents;
         }
@@ -165,7 +177,9 @@ export function buildTrace(o: {
         hit = known.filter((r) => r.kind === "wd_cancelled" && list(v.cancelledDays).includes(r.day));
         break;
       case "P5":
-        hit = known.filter((r) => r.kind === "bet" && r.at >= since(n(v.days)) && hourOf(r.at) < 5);
+        hit = v.minutes !== undefined
+          ? sessions.filter((r) => r.at >= since(n(v.days)) && (hourOf(r.startedAt ?? r.at) < 5 || hourOf(r.at) < 5 || dayOf(r.startedAt ?? r.at) !== r.day))
+          : known.filter((r) => r.kind === "bet" && r.at >= since(n(v.days)) && hourOf(r.at) < 5);
         break;
       case "P6": {
         const within = (o.rules?.P6.withinMinutes ?? 60) * 60_000;
@@ -180,7 +194,12 @@ export function buildTrace(o: {
       }
       case "P7": {
         const high = n(v.usualCents) * (o.rules?.P7.multiple ?? 2);
-        hit = known.filter((r) => r.kind === "bet" && r.at >= since(n(v.days)) && (r.cents ?? 0) >= high);
+        const product = typeof v.product === "string" ? v.product : null;
+        hit = known.filter((r) => {
+          if ((r.startedAt ?? r.at) < since(n(v.days))) return false;
+          if (r.kind === "bet") return (product === null || productOf(r.a) === product) && (r.cents ?? 0) >= high;
+          return r.kind === "session" && product !== null && productOf(r.b) === product && (r.rounds ?? 0) > 0 && (r.cents ?? 0) / r.rounds! >= high;
+        });
         break;
       }
       case "P8":
@@ -190,12 +209,69 @@ export function buildTrace(o: {
             r.cents !== null && (r.cents2 === null || r.cents2 > r.cents),
         );
         break;
+      // Every game (Phase 10A): the sessions behind each flag.
+      case "P9": {
+        const long = (o.rules?.P9.minHours ?? 4) * 60;
+        hit = sittingsOfRows(sessions).filter((s) => s.end >= since(n(v.days)) && (s.end - s.start) / 60_000 >= long).flatMap((s) => s.rows);
+        break;
+      }
+      case "P11": {
+        const t = o.rules?.P11;
+        const sittings = sittingsOfRows(sessions);
+        const perRound = (s: TraceRow[]) => {
+          const rounds = s.reduce((sum, r) => sum + (r.rounds ?? 0), 0);
+          return rounds > 0 ? s.reduce((sum, r) => sum + (r.cents ?? 0), 0) / rounds : null;
+        };
+        for (let i = 1; i < sittings.length; i++) {
+          const before = sittings[i - 1]!;
+          const after = sittings[i]!;
+          const loss = before.rows.reduce((sum, r) => sum + (r.cents ?? 0) - (r.cents2 ?? 0), 0);
+          const was = perRound(before.rows);
+          const now = perRound(after.rows);
+          if (after.start < since(n(v.days)) || loss < (t?.minLossCents ?? 50_000) || after.start - before.end > (t?.withinMinutes ?? 60) * 60_000) continue;
+          if (was === null || now === null || now < was * (t?.stakeMultiple ?? 2)) continue;
+          hit.push(...before.rows, ...after.rows);
+        }
+        hit = [...new Set(hit)];
+        break;
+      }
+      case "P12": {
+        const pace = o.rules?.P12.minRoundsPerMinute ?? 12;
+        hit = sessions.filter((r) => r.at >= since(n(v.days)) && minutesOf(r) > 0 && (r.rounds ?? 0) / minutesOf(r) >= pace);
+        break;
+      }
+      case "P13":
+        hit = sessions.filter((r) => r.at >= since(n(v.days)) && isCasino(r.b));
+        break;
+      case "P14":
+        hit = known.filter((r) => (r.kind === "bet" || r.kind === "session") && r.at >= since(7) && r.moveCents < 0);
+        break;
+      case "P15":
+        hit = sessions.filter((r) => r.at >= since(7));
+        break;
     }
     if (hit.length === 0) unseen.push(mark);
     for (const r of hit) r.marks.push(mark);
   }
 
   return { rows, unseen };
+}
+
+/** Session rows joined into sittings: a break under 15 minutes keeps the same sitting. Oldest first. */
+function sittingsOfRows(sessions: readonly TraceRow[]): Array<{ rows: TraceRow[]; start: Ms; end: Ms }> {
+  const sorted = [...sessions].sort((a, b) => (a.startedAt ?? a.at) - (b.startedAt ?? b.at));
+  const out: Array<{ rows: TraceRow[]; start: Ms; end: Ms }> = [];
+  for (const r of sorted) {
+    const start = r.startedAt ?? r.at;
+    const last = out.at(-1);
+    if (last && start - last.end < SITTING_GAP_MINUTES * 60_000) {
+      last.rows.push(r);
+      last.end = Math.max(last.end, r.at);
+    } else {
+      out.push({ rows: [r], start, end: r.at });
+    }
+  }
+  return out;
 }
 
 /** Seven-day totals, Monday to Sunday, for the weeks ending on `lastSunday`. Oldest first. */

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAiFiltersOn } from "@/db/queries/orgs";
 import { askFilters, type Asked } from "@/lib/ai/filters";
 import { aiConfig } from "@/lib/integrations/store";
+import { getPromo } from "@/lib/guard/promo-store";
 import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
@@ -29,13 +30,19 @@ export async function saveListAction(_: SaveState, form: FormData): Promise<Save
   }
   const input = Input.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "Give the list a name, so it can be found again." };
+  const promo = await getPromo(session.org.id);
+  const asked = parseFilters(input.data, promo);
+  if (asked.refusedProduct) {
+    await logRefused(session, `A promo list for ${asked.refusedProduct.product} was refused. ${asked.refusedProduct.why}`, undefined, { refused: "promo_product", product: asked.refusedProduct.id });
+    return { error: asked.refusedProduct.why };
+  }
   const result = await saveList({
-    orgId: session.org.id, member: session.member, name: input.data.name, filters: parseFilters(input.data), now: getClock().now(),
+    orgId: session.org.id, member: session.member, name: input.data.name, filters: asked, now: getClock().now(),
   });
   if (!result.ok) return { error: result.error };
   await logAccess({
     orgId: session.org.id, actor: session.member, action: "list.saved", subject: { type: "promo_list", id: result.id },
-    meta: { name: input.data.name, filters: parseFilters(input.data) },
+    meta: { name: input.data.name, filters: asked },
   });
   revalidatePath("/lists");
   redirect(`/lists/${result.id}`);
@@ -54,7 +61,7 @@ export async function askFiltersAction(question: string): Promise<Asked> {
   }
   const model = await aiConfig();
   if (!model || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
-  const answer = await askFilters(question, model);
+  const answer = await askFilters(question, model, await getPromo(session.org.id));
   // What was sent out is kept: the words, and what came back.
   await logAccess({
     orgId: session.org.id, actor: session.member, action: "assistant.asked", subject: { type: "setting", id: "Plain-language filters" },

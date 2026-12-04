@@ -138,6 +138,21 @@ releasing the lock on the record, with a reason.
   is off. Isolation is by query and review; Row-Level Security is Phase 11. See
   `docs/completed/PHASE_10_COMPLETE.md`, whose choices (session 7 days, no trusted devices, 12 character
   passwords) the owner confirmed on 2026-12-04.
+- **Built:** Phase 10A, every game (2026-12-04, asked by the owner before Phase 11). Products named (sports, horse
+  racing, lucky numbers, virtual sports, slots, live casino, table games, crash and instant), grouped as betting,
+  numbers and casino. Two new files: `games.csv` (the game list) and `sessions.csv` (game sessions, joined into
+  sittings when the break is under 15 minutes). P9 switched on, P5 and P7 widened, and five new signals: P11 Chasing
+  losses, P12 Fast play, P13 Drift to casino, P14 Losses beyond usual, P15 Time climbing. How they play on the
+  player page, a Play view on its timeline, Protect by kind of game on the Desk, a kind-of-game filter on Protect,
+  Keep and Players, a fifth page in the evidence pack, and what each file switches on at Imports. 30 of 30 planted
+  players correct. **10A.6:** each operator chooses what it promotes on Settings (sports, horse racing and lucky
+  numbers start on); a casino product or virtual sports is asked for, granted by the platform owner on Requests,
+  then switched on by the operator, and can be taken back; a list for anything not promoted is refused and audited,
+  and a player who plays nothing promoted is held back. **10A.7:** files import in any shape: columns matched by
+  meaning and by their values, times in any layout in the operator's zone, rand or cents, the operator's own words
+  for products and statuses (shown on the Match step to confirm), any separator, all remembered for next week. The
+  sample reshaped as another platform's export (`npm run sample:reshape`) imports to identical figures. See
+  `docs/completed/PHASE_10A_COMPLETE.md`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
@@ -146,10 +161,12 @@ releasing the lock on the record, with a reason.
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `LONDA_SECRETS_KEY` (see `.env.example`). Then
   `npm run platform:owner` and open the printed link to be the platform owner.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
-- **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
+- **Legal questions answered:** 0 of 5 (see `ROADMAP.md`, Legal gate). The fifth, added 2026-12-04, asks
+  whether casino-style play, lucky numbers and virtual sports may be scored and ever promoted.
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
 - **Next:** a person follows `docs/DEMO.md` unaided (the last box of the Part A gate), the Legal gate
-  and the Validation track. In Part B, Phase 11: isolation and scale (Row-Level Security first).
+  (question 5 decides whether casino play may ever be promoted) and the Validation track. In Part B, Phase 11:
+  isolation and scale (Row-Level Security first).
 
 ---
 

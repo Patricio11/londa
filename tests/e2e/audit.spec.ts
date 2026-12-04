@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { FIXED_NOW } from "../../playwright.config";
 import { DB, importSmallSample, resetDb } from "./helpers";
+import { SAMPLE_FILES } from "@/lib/sample/csv";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -35,8 +36,8 @@ async function signInAs(page: Page, name: string, role: string | RegExp) {
 const count = async (action: string) => (await sql`select count(*)::int as n from audit_log where action = ${action}`)[0]!.n as number;
 
 test("an import records the upload, the commit, the scoring, and every lock the rules placed", async ({ page }) => {
-  expect(await count("import.uploaded")).toBe(7);
-  expect(await count("import.committed")).toBe(7);
+  expect(await count("import.uploaded")).toBe(SAMPLE_FILES.length);
+  expect(await count("import.committed")).toBe(SAMPLE_FILES.length);
   const scored = await sql`select actor_label, subject_id, reason, meta from audit_log where action = 'weeks.scored'`;
   expect(scored.length).toBe(1);
   expect(scored[0]!.actor_label).toBe("Lerato P");
@@ -164,7 +165,7 @@ test("opening a pack to print and discarding an upload are both written down", a
   const stream = Readable.toWeb(createReadStream(sample.limits.path)) as Parameters<typeof flow.receiveUpload>[3];
   const id = await flow.receiveUpload(who, "limits.csv", "limits", stream);
   await flow.abandonImport(who, id);
-  expect(await count("import.uploaded")).toBe(8);
+  expect(await count("import.uploaded")).toBe(SAMPLE_FILES.length + 1);
   const discarded = await sql`select actor_label, subject_id from audit_log where action = 'import.discarded'`;
   expect(discarded.map((r) => [r.actor_label, r.subject_id])).toEqual([["Lerato P", id]]);
 

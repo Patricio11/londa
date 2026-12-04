@@ -3,7 +3,7 @@
 import { isHarmLevel, keepLevel, protectLevel } from "@/lib/engine/levels";
 import type { RuleSet } from "@/lib/engine/rules";
 import { SIGNALS } from "@/lib/engine/signals";
-import { KEEP_SIGNALS, PROTECT_SIGNALS, type Facts, type RunContext, type Score, type SignalId, type SignalResult } from "@/lib/engine/types";
+import { KEEP_SIGNALS, PROTECT_SIGNALS, SESSION_SIGNALS, type Facts, type RunContext, type Score, type SignalId, type SignalResult } from "@/lib/engine/types";
 
 /** What is known about harm in the player's recent past, from earlier runs and the players file. */
 export interface RecentHarm {
@@ -34,12 +34,13 @@ export function scorePlayer(facts: Facts, rules: RuleSet, context: RunContext, h
 }
 
 /** Signals that exist and did not run, with the reason, for the run's record. */
-export function skippedSignals(rules: RuleSet, hasLimitsFile: boolean): Array<{ signalId: SignalId; why: string }> {
+export function skippedSignals(rules: RuleSet, hasLimitsFile: boolean, hasSessionsFile = false): Array<{ signalId: SignalId; why: string }> {
   const skipped: Array<{ signalId: SignalId; why: string }> = [];
   for (const id of [...KEEP_SIGNALS, ...PROTECT_SIGNALS]) {
     const rule = rules[id];
     if (!rule.on) skipped.push({ signalId: id, why: "offBecause" in rule ? rule.offBecause : "Switched off in the rule set." });
     else if (id === "P8" && !hasLimitsFile) skipped.push({ signalId: id, why: "No limits file has been imported." });
+    else if (SESSION_SIGNALS.includes(id) && !hasSessionsFile) skipped.push({ signalId: id, why: "No game sessions file has been imported." });
   }
   return skipped;
 }

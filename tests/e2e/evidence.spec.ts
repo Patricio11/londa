@@ -1,12 +1,13 @@
 // The evidence pack and the audit log (ROADMAP.md Phase 7), on the 300 player set imported
 // through the real pipeline. The pack's figures are checked against plain SQL, a signed pack is
-// shown to be frozen byte for byte, and the PDF is counted to be four pages.
+// shown to be frozen byte for byte, and the PDF is counted to be five pages.
 
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { FIXED_NOW } from "../../playwright.config";
 import { DB, downloadAs, importSmallSample, resetDb } from "./helpers";
+import { SAMPLE_FILES } from "@/lib/sample/csv";
 
 process.env.DATABASE_URL ??= DB;
 process.env.LONDA_FIXED_NOW ??= FIXED_NOW;
@@ -101,13 +102,13 @@ test("the draft's figures match the records, and every page carries the operator
   await expect(doc).toBeVisible();
 
   const pages = doc.locator(".lp-page");
-  await expect(pages).toHaveCount(4);
-  for (let n = 1; n <= 4; n += 1) {
+  await expect(pages).toHaveCount(5);
+  for (let n = 1; n <= 5; n += 1) {
     const sheet = doc.locator(`[data-page="${n}"]`);
     await expect(sheet.locator(".lp-sample")).toHaveText(/Sample data\. These players are not real\./i);
     await expect(sheet.locator(".lp-head")).toContainText("Sample Bookmaker");
     await expect(sheet.locator(".lp-head")).toContainText("Licence number SAMPLE-0000, Sample licensing board");
-    await expect(sheet.locator(".lp-foot")).toContainText(`Page ${n} of 4`);
+    await expect(sheet.locator(".lp-foot")).toContainText(`Page ${n} of 5`);
     await expect(sheet.locator(".lp-foot")).toContainText("Draft. Not signed.");
   }
 
@@ -152,7 +153,20 @@ test("the draft's figures match the records, and every page carries the operator
   for (const c of codes) expect(text.includes(c.player_code as string), `player code ${c.player_code} in the pack`).toBe(false);
 
   await page.screenshot({ path: `${SHOTS}/01-draft.png`, fullPage: true });
-  for (let n = 1; n <= 4; n += 1) await doc.locator(`[data-page="${n}"]`).screenshot({ path: `${SHOTS}/02-draft-page-${n}.png` });
+  for (let n = 1; n <= 5; n += 1) await doc.locator(`[data-page="${n}"]`).screenshot({ path: `${SHOTS}/02-draft-page-${n}.png` });
+
+  // Page 4, every game (Phase 10A): the kinds of game Protect players play, against the database.
+  const games = doc.locator('[data-page="4"]');
+  await expect(games.locator("h2")).toHaveText("6. Every game the players play");
+  const [sittings] = await sql`
+    with s as (select player_code, started_at, ended_at,
+      max(ended_at) over (partition by player_code order by started_at, ended_at rows between unbounded preceding and 1 preceding) as before
+      from game_sessions),
+    k as (select *, sum(case when before is not null and started_at - before < interval '15 minutes' then 0 else 1 end) over (partition by player_code order by started_at, ended_at) as n from s),
+    t as (select player_code, min(started_at) as a, max(ended_at) as b from k group by player_code, n)
+    select count(*)::int as n from t where b >= '2026-11-01T00:00:00+02:00' and b < '2026-12-01T00:00:00+02:00' and b - a >= interval '4 hours'`;
+  await expect(games.locator('[data-pack="sittings"]')).toContainText(`${sittings!.n} ${sittings!.n === 1 ? "sitting" : "sittings"} of four hours or longer`);
+  await expect(games.locator('[data-pack="casino"]')).toContainText("No casino product was promoted. A promotional list is built only for a promoted product");
 
   // A draft moves with the records: one action recorded on a week 49 flag, and the draft counts it.
   const code = sample.manifest.planted.find((p) => p.pattern === "protect_withdrawal_reversed")!.code;
@@ -197,18 +211,18 @@ test("only a protection officer signs: the server refuses anyone else, and signi
   expect((signed[0]!.meta as { hash: string }).hash).toBe(pack!.hash);
 
   const doc = page.getByTestId("pack-document");
-  for (let n = 1; n <= 4; n += 1) await expect(doc.locator(`[data-page="${n}"] .lp-foot`)).toContainText("Signed by Thandi M");
-  await expect(doc.locator('[data-page="4"]')).toContainText("I have reviewed this pack. It is a true account of what the records held when I signed it.");
+  for (let n = 1; n <= 5; n += 1) await expect(doc.locator(`[data-page="${n}"] .lp-foot`)).toContainText("Signed by Thandi M");
+  await expect(doc.locator('[data-page="5"]')).toContainText("I have reviewed this pack. It is a true account of what the records held when I signed it.");
   await expect(page.getByTestId("evidence-months")).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/04-signed.png`, fullPage: true });
-  await doc.locator('[data-page="4"]').screenshot({ path: `${SHOTS}/05-signed-page-4.png` });
+  await doc.locator('[data-page="5"]').screenshot({ path: `${SHOTS}/05-signed-page-5.png` });
 
   await page.goto("/evidence");
   await expect(page.getByTestId("evidence-months").locator(`tr[data-month="${MONTH}"]`)).toHaveAttribute("data-state", "signed");
   await page.screenshot({ path: `${SHOTS}/06-evidence-months.png`, fullPage: true });
 });
 
-test("a signed pack is frozen: later records change nothing, byte for byte, and it prints to four pages", async ({ page }) => {
+test("a signed pack is frozen: later records change nothing, byte for byte, and it prints to five pages", async ({ page }) => {
   const [before] = await sql`select html, hash from packs where month = ${MONTH}`;
   await signInAs(page, "Thandi M", "Protection officer");
 
@@ -219,11 +233,11 @@ test("a signed pack is frozen: later records change nothing, byte for byte, and 
     where r.week_id = '2026-W49' and rp.protect_level <> 'none' and rp.player_code <> ${first} order by rp.player_code limit 1`;
   await recordAction(page, next!.player_code as string, "Called after the pack was signed.");
   expect((await sql`select count(*)::int as n from actions where week_id = '2026-W49'`)[0]!.n).toBe(2);
-  // And a later import: all seven files go through the real pipeline again, and the model is rebuilt.
+  // And a later import: all nine files go through the real pipeline again, and the model is rebuilt.
   const imports = async () => (await sql`select count(*)::int as n from audit_log where action = 'import.committed'`)[0]!.n as number;
   const importsBefore = await imports();
   await importSmallSample("test-results/evidence-sample-later");
-  expect(await imports()).toBe(importsBefore + 7);
+  expect(await imports()).toBe(importsBefore + SAMPLE_FILES.length);
 
   await page.goto(`/evidence/${MONTH}`);
   await expect(page.getByTestId("pack-document")).toHaveAttribute("data-signed", "true");
@@ -241,8 +255,8 @@ test("a signed pack is frozen: later records change nothing, byte for byte, and 
   expect(await response.text()).toContain(before!.html as string);
 
   await page.goto(`/evidence/${MONTH}/document`);
-  await expect(page.locator(".lp-page")).toHaveCount(4);
-  expect(await pdfPages(page)).toBe(4);
+  await expect(page.locator(".lp-page")).toHaveCount(5);
+  expect(await pdfPages(page)).toBe(5);
   const { writeFileSync, mkdirSync } = await import("node:fs");
   mkdirSync(SHOTS, { recursive: true });
   writeFileSync(`${SHOTS}/07-signed-pack.pdf`, await page.pdf({ format: "A4", printBackground: true }));

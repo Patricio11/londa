@@ -7,6 +7,7 @@ import { reasonFamily } from "@/lib/import/check";
 import { EVENT_TIME, FIELDS, type FileKind, type Mapping } from "@/lib/import/kinds";
 import { PiiScanner, type PiiFinding } from "@/lib/import/pii-guard";
 import { ROW_KEY, scanFile } from "@/lib/import/scan";
+import type { Reading } from "@/lib/import/read";
 import { recordStandingChanges, rememberStanding } from "@/lib/import/standing";
 import type { Row } from "@/lib/import/validate";
 import { ZONE } from "@/lib/week";
@@ -16,6 +17,8 @@ const TABLE: Record<FileKind, string> = {
   deposits: "deposits",
   withdrawals: "withdrawals",
   bets: "bets",
+  games: "games",
+  sessions: "game_sessions",
   bonuses: "bonuses",
   limits: "limit_changes",
   sends: "sends",
@@ -27,6 +30,9 @@ const DAY_COLUMNS: Record<FileKind, readonly string[]> = {
   deposits: ["at"],
   withdrawals: ["requested_at", "completed_at"],
   bets: ["placed_at", "settled_at"],
+  // A game's product is read when the model is rebuilt; a new game list rebuilds it whole (lib/import/flow.ts).
+  games: [],
+  sessions: ["started_at", "ended_at"],
   bonuses: ["granted_at"],
   limits: ["at"],
   // A message changes nothing about how a player plays, so the model is not told about it.
@@ -101,6 +107,7 @@ export async function commitFile(a: {
   mapping: Mapping;
   headers: readonly string[];
   now: Date;
+  reading?: Reading | null;
 }): Promise<CommitResult> {
   const scanner = new PiiScanner(a.headers);
   const eventField = EVENT_TIME[a.kind];
@@ -148,7 +155,7 @@ export async function commitFile(a: {
       bad = [];
     };
 
-    for await (const { line, record, result } of scanFile(a.path, a.kind, a.mapping, a.now)) {
+    for await (const { line, record, result } of scanFile(a.path, a.kind, a.mapping, a.now, a.reading)) {
       out.rowsRead += 1;
       scanner.row(record);
       if (result.ok) {

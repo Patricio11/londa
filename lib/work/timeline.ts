@@ -8,8 +8,9 @@ import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId } from "@/lib/engine/types";
 import { CONTACT_CHANNEL_LABEL, KEEP_LEVEL_LABEL, PROTECT_ACTION_LABEL, PROTECT_LEVEL_LABEL, type ContactChannel, type ProtectAction } from "@/lib/work/kinds";
 import { parseWeekId } from "@/lib/week";
+import { type PlayDayRow, playJourney } from "@/lib/work/journey";
 
-export type TimelineKind = "lists" | "work" | "access";
+export type TimelineKind = "lists" | "work" | "access" | "play";
 
 export interface TimelineEntry {
   at: Date;
@@ -74,7 +75,7 @@ function fromAudit(r: AuditRow, names: ReadonlyMap<string, string>): { kind: Tim
 
 /** Newest first. */
 export async function playerTimeline(orgId: string, code: string, scope: TimelineScope): Promise<TimelineEntry[]> {
-  const [weeks, audit, members] = await Promise.all([
+  const [weeks, audit, members, playDays] = await Promise.all([
     sql<WeekRow[]>`
       select r.week_id, r.rule_set_version, rp.keep_level, rp.protect_level,
         coalesce((select array_agg(f.signal_id order by f.signal_id) from flags f
@@ -87,6 +88,11 @@ export async function playerTimeline(orgId: string, code: string, scope: Timelin
       select at, actor_label, action, reason, meta from audit_log
       where org_id = ${orgId} and subject_type = 'player' and subject_id = ${code} order by id`,
     sql<Array<{ id: string; display_name: string }>>`select id, display_name from org_members where org_id = ${orgId}`,
+    scope.keep || scope.protect
+      ? sql<PlayDayRow[]>`
+          select day::text as day, bets_by_product as by_product from player_days
+          where org_id = ${orgId} and player_code = ${code} and bets_by_product <> '{}'::jsonb order by day`
+      : Promise.resolve([] as PlayDayRow[]),
   ]);
   const names = new Map(members.map((m) => [m.id, m.display_name]));
 
@@ -117,6 +123,8 @@ export async function playerTimeline(orgId: string, code: string, scope: Timelin
     if (!entry || !scope[entry.side]) continue;
     out.push({ at: new Date(r.at), kind: entry.kind, week: null, who: r.actor_label, what: entry.what, note: entry.note, order: order++ });
   }
+
+  for (const j of playJourney(playDays)) out.push({ at: j.at, kind: "play", week: null, who: "Londa", what: j.what, note: j.note, order: order++ });
 
   return out.sort((a, b) => b.at.getTime() - a.at.getTime() || b.order - a.order).map((e) => ({ at: e.at, kind: e.kind, week: e.week, who: e.who, what: e.what, note: e.note }));
 }

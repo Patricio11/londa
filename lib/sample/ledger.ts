@@ -1,5 +1,7 @@
 // One generated player's activity, written row by row in the format of ROADMAP.md Appendix A.
 
+import type { Product } from "@/lib/engine/products";
+import type { SampleGame } from "@/lib/sample/games";
 import type { SendRow } from "@/lib/sample/sends";
 import type { LocalDay } from "@/lib/week";
 
@@ -23,7 +25,7 @@ export function iso(ms: Ms): string {
 export type DepositMethod = "card" | "instant_eft" | "voucher" | "bank_transfer" | "wallet" | "branch_cash" | "other";
 export type DepositStatus = "success" | "failed" | "declined";
 export type WithdrawalStatus = "paid" | "cancelled_by_player" | "rejected" | "pending";
-export type Product = "sports" | "lucky_numbers" | "other";
+export type { Product };
 export type LimitKind = "deposit_daily" | "deposit_monthly" | "stake" | "session";
 
 export interface PlayerRow {
@@ -44,7 +46,12 @@ export interface PlayerRow {
 
 export interface DepositRow { deposit_id: string; player_code: string; at: Ms; amount_cents: number; method: DepositMethod; status: DepositStatus }
 export interface WithdrawalRow { withdrawal_id: string; player_code: string; requested_at: Ms; amount_cents: number; status: WithdrawalStatus; completed_at: Ms | null }
-export interface BetRow { bet_id: string; player_code: string; placed_at: Ms; product: Product; market_group: string; stake_cents: number; payout_cents: number; settled_at: Ms | null; funded_by_bonus: boolean }
+export interface BetRow { bet_id: string; player_code: string; placed_at: Ms; product: Product; market_group: string; stake_cents: number; payout_cents: number; settled_at: Ms | null; funded_by_bonus: boolean; game_id: string | null }
+export interface GameRow { game_id: string; game_name: string; product: Product; provider: string }
+export interface SessionRow {
+  session_id: string; player_code: string; game_id: string; started_at: Ms; ended_at: Ms; rounds: number;
+  staked_cents: number; won_cents: number; bonus_staked_cents: number; max_stake_cents: number | null;
+}
 export interface BonusRow { bonus_id: string; player_code: string; granted_at: Ms; kind: string; amount_cents: number; wagering_met_at: Ms | null }
 export interface LimitRow { player_code: string; at: Ms; kind: LimitKind; old_value: number | null; new_value: number | null }
 
@@ -54,6 +61,8 @@ export interface Sink {
   deposit(row: DepositRow): void;
   withdrawal(row: WithdrawalRow): void;
   bet(row: BetRow): void;
+  game(row: GameRow): void;
+  session(row: SessionRow): void;
   bonus(row: BonusRow): void;
   limit(row: LimitRow): void;
   send(row: SendRow): void;
@@ -65,7 +74,7 @@ export interface Sink {
  */
 export class Ledger {
   balance = 0;
-  private n = { d: 0, w: 0, b: 0, x: 0 };
+  private n = { d: 0, w: 0, b: 0, x: 0, s: 0 };
 
   constructor(
     readonly code: string,
@@ -84,7 +93,7 @@ export class Ledger {
     if (status === "success") this.balance += amountCents;
   }
 
-  bet(at: Ms, product: Product, market: string, stakeCents: number, payoutCents: number, opts: { settleAfterMin?: number; bonus?: boolean } = {}): void {
+  bet(at: Ms, product: Product, market: string, stakeCents: number, payoutCents: number, opts: { settleAfterMin?: number; bonus?: boolean; gameId?: string } = {}): void {
     if (at > this.cutoff) return;
     const settled = at + (opts.settleAfterMin ?? 120) * 60_000;
     const known = settled <= this.cutoff;
@@ -98,8 +107,37 @@ export class Ledger {
       payout_cents: known ? payoutCents : 0,
       settled_at: known ? settled : null,
       funded_by_bonus: opts.bonus ?? false,
+      game_id: opts.gameId ?? null,
     });
     this.balance += (known ? payoutCents : 0) - stakeCents;
+  }
+
+  /**
+   * One game session: `minutes` on `game` from `at`, at `stakeCents` a round, ending `netCents`
+   * up or down. Wins are staked again, so a session can stake far more than the balance; what it
+   * loses never exceeds the balance. Nothing is written for a session that would end after the
+   * export, or for a player who cannot afford one round. Returns what the session won or lost.
+   */
+  session(at: Ms, minutes: number, game: SampleGame, stakeCents: number, netCents: number, opts: { rounds?: number } = {}): number {
+    const ended = at + Math.round(minutes * 60_000);
+    if (ended > this.cutoff || this.balance < stakeCents || minutes <= 0) return 0;
+    const rounds = Math.max(1, opts.rounds ?? Math.round(minutes * game.pace));
+    const staked = rounds * stakeCents;
+    const net = Math.max(netCents, -this.balance, -staked);
+    this.sink.session({
+      session_id: this.id("S", ++this.n.s),
+      player_code: this.code,
+      game_id: game.game_id,
+      started_at: at,
+      ended_at: ended,
+      rounds,
+      staked_cents: staked,
+      won_cents: staked + net,
+      bonus_staked_cents: 0,
+      max_stake_cents: stakeCents,
+    });
+    this.balance += net;
+    return net;
   }
 
   withdraw(at: Ms, amountCents: number, status: Exclude<WithdrawalStatus, "pending">, completedAt: Ms): void {

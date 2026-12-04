@@ -17,6 +17,7 @@ import { isFrozen } from "@/lib/run/frozen";
 import { runWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { parseWeekId } from "@/lib/week";
+import { isProduct, PRODUCT_LABEL } from "@/lib/engine/products";
 
 const Note = z.string().trim().min(10, "Write a note of at least 10 characters saying why.").max(1000, "Keep the note under 1,000 characters.");
 const AskInput = z.object({ subject: z.string().trim().max(10), note: Note });
@@ -24,7 +25,10 @@ const DecideInput = z.object({ id: z.string().uuid(), decision: z.enum(["grant",
 const IdInput = z.object({ id: z.string().uuid() });
 const FAILED = "That could not be done. Reload and try again.";
 
-const subjectOf = (kind: RequestKind, subject: string) => ({ type: kind === "reopen_week" ? "week" : "pack", id: subject });
+const subjectOf = (kind: RequestKind, subject: string) =>
+  kind === "promote_product"
+    ? { type: "promotion", id: isProduct(subject) ? PRODUCT_LABEL[subject] : subject }
+    : { type: kind === "reopen_week" ? "week" : "pack", id: subject };
 
 function refresh() {
   revalidatePath("/", "layout");

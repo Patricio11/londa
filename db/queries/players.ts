@@ -1,4 +1,5 @@
 import { sql } from "@/db/client";
+import { GROUP_OF, PRODUCTS, type ProductGroup } from "@/lib/engine/products";
 
 export const PLAYER_SORTS = ["code", "registered", "last_active"] as const;
 export type PlayerSort = (typeof PLAYER_SORTS)[number];
@@ -31,10 +32,12 @@ export function codePattern(q: string): string {
 
 export async function listPlayers(
   orgId: string,
-  o: { q: string; sort: PlayerSort; dir: "asc" | "desc"; page: number; pageSize: number; now: Date },
+  o: { q: string; sort: PlayerSort; dir: "asc" | "desc"; page: number; pageSize: number; now: Date; group?: ProductGroup | null },
 ): Promise<{ rows: PlayerListRow[]; total: number }> {
   const now = o.now.toISOString();
   const like = codePattern(o.q);
+  // Every game (Phase 10A): only players who played a product of this group, when one is asked for.
+  const groupProducts = o.group ? PRODUCTS.filter((p) => GROUP_OF[p] === o.group) : null;
   // The sort column and direction come from the fixed lists above, never from the request.
   const order = sql.unsafe(`${ORDER[o.sort]} ${o.dir === "asc" ? "asc" : "desc"} nulls last, p.player_code asc`);
   const rows = await sql<
@@ -51,6 +54,7 @@ export async function listPlayers(
     from players p
     left join player_facts f on f.org_id = p.org_id and f.player_code = p.player_code
     where p.org_id = ${orgId} and p.player_code ilike ${like}
+      and (${groupProducts}::text[] is null or f.products && ${groupProducts}::text[])
     order by ${order}
     limit ${o.pageSize} offset ${(o.page - 1) * o.pageSize}`;
   const date = (v: string | null) => (v ? new Date(v) : null);

@@ -5,7 +5,7 @@
 
 import type { TransactionSql } from "postgres";
 import { sql } from "@/db/client";
-import { DEFAULT_RULE_SET, type RuleSet } from "@/lib/engine/rules";
+import { DEFAULT_RULE_SET, type RuleSet, upgradeRuleSet } from "@/lib/engine/rules";
 import { scorePlayer, skippedSignals } from "@/lib/engine/score";
 import type { SignalId } from "@/lib/engine/types";
 import { writeBaselines } from "@/lib/model/rebuild";
@@ -42,7 +42,22 @@ export interface RunSummary {
 export async function currentRuleSet(tx: typeof sql, orgId: string, now: Date): Promise<{ id: string; rules: RuleSet }> {
   const [found] = await tx<Array<{ id: string; document: RuleSet }>>`
     select id, document from rule_sets where org_id = ${orgId} order by version desc limit 1`;
-  if (found) return { id: found.id, rules: found.document };
+  if (found) {
+    // A rule set stored before Londa knew every game gets the new signals as its next version.
+    const upgraded = upgradeRuleSet(found.document);
+    if (!upgraded) return { id: found.id, rules: found.document };
+    const version = found.document.version + 1;
+    const rules = { ...upgraded.rules, version };
+    const [made] = await tx<Array<{ id: string }>>`
+      insert into rule_sets (org_id, version, document, note, created_at)
+      values (${orgId}, ${version}, ${JSON.stringify(rules)}::jsonb, 'Londa added the every-game signals.', ${now.toISOString()}::timestamptz)
+      returning id`;
+    await tx`
+      insert into audit_log (org_id, actor_member_id, actor_label, action, subject_type, subject_id, reason, meta, at)
+      values (${orgId}, null, 'Londa', 'rules.changed', 'rule_set', ${`version ${version}`}, 'Londa added the every-game signals.',
+        ${JSON.stringify({ version, from: found.document.version, changes: upgraded.added })}::jsonb, ${now.toISOString()}::timestamptz)`;
+    return { id: made!.id, rules };
+  }
   const [made] = await tx<Array<{ id: string }>>`
     insert into rule_sets (org_id, version, document, note, created_at)
     values (${orgId}, ${DEFAULT_RULE_SET.version}, ${JSON.stringify(DEFAULT_RULE_SET)}::jsonb, 'The defaults shipped with Londa.', ${now.toISOString()}::timestamptz)
@@ -93,7 +108,7 @@ export async function scoreWeek(tx: TransactionSql, orgId: string, week: Week, r
     keep: { likely: 0, very_likely: 0 },
     protect: { watch: 0, concern: 0, act_now: 0 },
     silencedPlayers: 0,
-    skipped: skippedSignals(rules, loaded.hasLimitsFile),
+    skipped: skippedSignals(rules, loaded.hasLimitsFile, loaded.hasSessionsFile),
   };
   const playerRows: PlayerRow[] = [];
   const flagRows: FlagRow[] = [];

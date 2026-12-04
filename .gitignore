@@ -14,6 +14,7 @@ next-env.d.ts
 .londa/
 # Generated sample files. Same seed, same bookmaker, so they are rebuilt, not stored.
 sample-data/
+sample-data-operator/
 
 # Screenshots from tests
 screenshots/

@@ -33,7 +33,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const now = getClock().now();
   const result = await exportList(session.org.id, list, now);
-  if (!result.ok) return plain(result.message, 409);
+  if (!result.ok) {
+    if (result.reason === "product") await logRefused(session, result.message, { type: "promo_list", id: list.id }, { refused: "promo_product", product: list.filters.refusedProduct?.id ?? list.filters.product });
+    return plain(result.message, 409);
+  }
 
   const stem = result.fileName.replace(/\.csv$/, "");
   let body: Uint8Array | string | null = result.csv;

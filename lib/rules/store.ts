@@ -3,7 +3,8 @@
 
 import type { TransactionSql } from "postgres";
 import { sql } from "@/db/client";
-import { DEFAULT_RULE_SET, type RuleSet } from "@/lib/engine/rules";
+import { DEFAULT_RULE_SET, type RuleSet, upgradeRuleSet } from "@/lib/engine/rules";
+import { getClock } from "@/lib/clock";
 import { currentRuleSet } from "@/lib/run/run";
 
 export interface RuleSetRecord {
@@ -13,11 +14,20 @@ export interface RuleSetRecord {
   createdBy: string | null;
 }
 
-/** The rule set the next run will use. Before anything is stored, that is the shipped defaults. */
-export async function getCurrentRules(orgId: string): Promise<RuleSet> {
+/**
+ * The rule set the next run will use. Before anything is stored, that is the shipped defaults.
+ * A rule set stored before Phase 10A is brought up to date first, as its own version, so what
+ * this screen shows and what the run uses never differ.
+ */
+export async function getCurrentRules(orgId: string, now: Date = getClock().now()): Promise<RuleSet> {
   const [found] = await sql<Array<{ document: RuleSet }>>`
     select document from rule_sets where org_id = ${orgId} order by version desc limit 1`;
-  return found?.document ?? DEFAULT_RULE_SET;
+  if (!found) return DEFAULT_RULE_SET;
+  if (!upgradeRuleSet(found.document)) return found.document;
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`londa.run.${orgId}`}))`;
+    return (await currentRuleSet(tx as unknown as typeof sql, orgId, now)).rules;
+  }) as Promise<RuleSet>;
 }
 
 export async function listRuleSets(orgId: string): Promise<RuleSetRecord[]> {

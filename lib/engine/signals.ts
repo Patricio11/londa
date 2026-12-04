@@ -2,8 +2,10 @@
 // the facts), thresholds and the run's context in, and either nothing or a result out. The date
 // a signal measures back from is facts.asOf. No signal reads the clock.
 
+import { productOf } from "@/lib/engine/products";
 import type { RuleSet } from "@/lib/engine/rules";
-import type { Facts, Ms, RunContext, SignalId, SignalResult } from "@/lib/engine/types";
+import { lossOf, sittingsOf, stakePerRound } from "@/lib/engine/sittings";
+import type { Facts, Ms, RunContext, SessionFact, SignalId, SignalResult } from "@/lib/engine/types";
 import { type LocalDay, weekdayOf } from "@/lib/week";
 
 const DAY_MS = 86_400_000;
@@ -63,15 +65,17 @@ const K3: Signal = (f, rules) => {
 const K4: Signal = (f, rules) => {
   const t = rules.K4;
   if (f.lastBetDay === null || f.asOf - f.lastBetDay < t.quietDays) return null;
-  const lastBetAt = f.bets.reduce((latest, b) => Math.max(latest, b.at), -Infinity);
+  // The last moment of play: a bet placed, or a game session still running.
+  const lastBetAt = Math.max(f.bets.reduce((latest, b) => Math.max(latest, b.at), -Infinity), sessionsOf(f).reduce((latest, s) => Math.max(latest, s.endedAt), -Infinity));
   for (const w of f.withdrawals.toReversed()) {
     if (w.status !== "paid" && w.status !== "pending") continue;
     if (w.requestedAt <= lastBetAt) continue; // they bet again after asking: not gone
     const before = balanceAt(f, w.requestedAt);
     if (before === null || before <= 0 || w.cents < before * t.share) continue;
-    const won = f.bets.some(
-      (b) => b.settledAt !== null && b.payoutCents > b.stakeCents && b.settledAt <= w.requestedAt && b.settledAt >= w.requestedAt - t.winWithinHours * 3_600_000,
-    );
+    const since = w.requestedAt - t.winWithinHours * 3_600_000;
+    const won =
+      f.bets.some((b) => b.settledAt !== null && b.payoutCents > b.stakeCents && b.settledAt <= w.requestedAt && b.settledAt >= since) ||
+      sessionsOf(f).some((s) => s.wonCents > s.stakedCents && s.endedAt <= w.requestedAt && s.endedAt >= since);
     if (!won) continue;
     return {
       signalId: "K4",
@@ -168,8 +172,8 @@ const P3: Signal = (f, rules) => {
     if (e.kind === "deposit" && emptiedAt !== null && e.at >= from && e.at - emptiedAt <= t.withinMinutes * 60_000) days.push(dayOf(e.at));
     const was = balance;
     balance += e.cents;
-    // "Reaching" near zero is the moment a stake takes the balance down to it.
-    if (e.kind === "stake" && was > t.nearZeroCents && balance <= t.nearZeroCents) emptiedAt = e.at;
+    // "Reaching" near zero is the moment a stake, or a losing game session, takes the balance down to it.
+    if ((e.kind === "stake" || (e.kind === "session" && e.cents < 0)) && was > t.nearZeroCents && balance <= t.nearZeroCents) emptiedAt = e.at;
     else if (balance > t.nearZeroCents) emptiedAt = null;
   }
   if (days.length < t.times) return null;
@@ -188,14 +192,22 @@ const P4: Signal = (f, rules) => {
   return { signalId: "P4", observedOn: days.at(-1)!, values: { times: days.length, days: t.days, cancelledDays: days } };
 };
 
-/** P5 Night play: 40% or more of bets between 00:00 and 05:00 over 14 days, with at least 20 bets. */
-const P5: Signal = (f, rules) => {
+/**
+ * P5 Night play: 40% or more of bets between 00:00 and 05:00 over 14 days, with at least 20
+ * bets. Or 40% or more of the time played in game sessions, with at least 5 hours played.
+ */
+const P5: Signal = (f, rules): SignalResult | null => {
   const t = rules.P5;
   const recent = f.days.filter((d) => d.day > f.asOf - t.days);
   const bets = recent.reduce((sum, d) => sum + d.betCount, 0);
   const night = recent.reduce((sum, d) => sum + d.nightBets, 0);
-  if (bets < t.minBets || night < bets * t.share) return null;
-  return { signalId: "P5", observedOn: recent.findLast((d) => d.nightBets > 0)!.day, values: { nightBets: night, bets, days: t.days } };
+  if (bets >= t.minBets && night >= bets * t.share) {
+    return { signalId: "P5", observedOn: recent.findLast((d) => d.nightBets > 0)!.day, values: { nightBets: night, bets, days: t.days } };
+  }
+  const minutes = recent.reduce((sum, d) => sum + (d.minutes ?? 0), 0);
+  const nightMinutes = recent.reduce((sum, d) => sum + (d.nightMinutes ?? 0), 0);
+  if (minutes < (t.minMinutes ?? Infinity) || nightMinutes < minutes * t.share) return null;
+  return { signalId: "P5", observedOn: recent.findLast((d) => (d.nightMinutes ?? 0) > 0)!.day, values: { nightMinutes, minutes, days: t.days } };
 };
 
 /** P6 Method switch after decline: a declined card or EFT followed by a voucher deposit within an hour, twice in 14 days. */
@@ -218,9 +230,35 @@ const P6: Signal = (f, rules) => {
   return { signalId: "P6", observedOn: days.at(-1)!, values: { times: days.length, days: t.days, declinedMethod: methods.at(-1)! } };
 };
 
-/** P7 Stakes climbing: the median stake over 14 days is at least double the prior six-week median. */
-const P7: Signal = (f, rules) => {
+/**
+ * P7 Stakes climbing: the median stake over 14 days is at least double the prior six-week
+ * median. Each product is held against itself (Phase 10A): a R2 spin is not a R200 bet, so a
+ * slot's stake is its stake per round, and a player who moves from sport to slots has not
+ * lowered their stakes.
+ */
+const P7: Signal = (f, rules): SignalResult | null => {
   const t = rules.P7;
+  const byProduct = f.baseline?.stakeByProduct;
+  if (byProduct && Object.keys(byProduct).length > 0) {
+    const from = endOf(f.asOf - t.days);
+    const recent = new Map<string, { stakes: number[]; last: Ms }>();
+    const add = (product: string, stake: number, at: Ms) => {
+      const entry = recent.get(product) ?? { stakes: [], last: at };
+      entry.stakes.push(stake);
+      entry.last = Math.max(entry.last, at);
+      recent.set(product, entry);
+    };
+    for (const b of f.bets) if (b.at >= from) add(productOf(b.product), b.stakeCents, b.at);
+    for (const s of sessionsOf(f)) if (s.startedAt >= from && s.rounds > 0) add(productOf(s.product), s.stakedCents / s.rounds, s.startedAt);
+    for (const [product, entry] of [...recent].sort(([a], [b]) => a.localeCompare(b))) {
+      const usual = byProduct[product];
+      if (!usual || usual.median <= 0 || usual.count < t.minBaselineBets || entry.stakes.length < t.minRecentBets) continue;
+      const now = Math.round(median(entry.stakes.sort((a, b) => a - b)));
+      if (now < usual.median * t.multiple) continue;
+      return { signalId: "P7", observedOn: dayOf(entry.last), values: { product, recentCents: now, usualCents: usual.median, days: t.days, bets: entry.stakes.length } };
+    }
+    return null;
+  }
   const usual = f.baseline?.medianStakeCents;
   if (!f.baseline || !usual || f.baseline.betCount < t.minBaselineBets) return null;
   const from = endOf(f.asOf - t.days);
@@ -244,16 +282,136 @@ const P8: Signal = (f, rules) => {
   return { signalId: "P8", observedOn: days.at(-1)!, values: { times: days.length, days: t.days, raisedDays: days } };
 };
 
-/** P9 Long sessions and P10 Payday concentration exist and are off (Appendix B). They never fire. */
+// ---------------------------------------------------------------------------------------------
+// Every game (Phase 10A). P9, P11, P12 and P15 read game sessions; P13 and P14 read every stake.
+// ---------------------------------------------------------------------------------------------
+
+const sessionsOf = (f: Facts): readonly SessionFact[] => f.sessions ?? [];
+
+/** P9 Long sittings: sittings of 4 hours or more, 3 or more times in 7 days. */
+const P9: Signal = (f, rules) => {
+  const t = rules.P9;
+  const from = endOf(f.asOf - t.days);
+  const long = sittingsOf(sessionsOf(f)).filter((s) => s.end >= from && s.minutes >= t.minHours * 60);
+  if (long.length < t.times) return null;
+  const longest = Math.max(...long.map((s) => s.minutes));
+  return { signalId: "P9", observedOn: dayOf(long.at(-1)!.start), values: { times: long.length, days: t.days, minHours: t.minHours, longestMinutes: longest } };
+};
+
+/**
+ * P11 Chasing losses (serious): after a sitting that lost at least R500, another began within
+ * an hour at double the stake per round or more, 3 or more times in 14 days.
+ */
+const P11: Signal = (f, rules) => {
+  const t = rules.P11;
+  const from = endOf(f.asOf - t.days);
+  const sittings = sittingsOf(sessionsOf(f));
+  const chased: Array<{ day: LocalDay; lossCents: number }> = [];
+  for (let i = 1; i < sittings.length; i++) {
+    const before = sittings[i - 1]!;
+    const after = sittings[i]!;
+    if (after.start < from || lossOf(before) < t.minLossCents || after.start - before.end > t.withinMinutes * 60_000) continue;
+    const was = stakePerRound(before);
+    const now = stakePerRound(after);
+    if (was === null || now === null || now < was * t.stakeMultiple) continue;
+    chased.push({ day: dayOf(after.start), lossCents: lossOf(before) });
+  }
+  if (chased.length < t.times) return null;
+  return { signalId: "P11", observedOn: chased.at(-1)!.day, values: { times: chased.length, days: t.days, biggestLossCents: Math.max(...chased.map((c) => c.lossCents)) } };
+};
+
+/** P12 Fast play: 3 hours or more in 7 days in sessions at 12 or more rounds a minute. */
+const P12: Signal = (f, rules) => {
+  const t = rules.P12;
+  const from = endOf(f.asOf - t.days);
+  const fast = sessionsOf(f).filter((s) => {
+    const minutes = (s.endedAt - s.startedAt) / 60_000;
+    return s.endedAt >= from && minutes > 0 && s.rounds / minutes >= t.minRoundsPerMinute;
+  });
+  const minutes = Math.round(fast.reduce((sum, s) => sum + (s.endedAt - s.startedAt) / 60_000, 0));
+  if (minutes < t.minHours * 60) return null;
+  const rounds = fast.reduce((sum, s) => sum + s.rounds, 0);
+  return { signalId: "P12", observedOn: dayOf(fast.at(-1)!.startedAt), values: { minutes, roundsPerMinute: Math.round(rounds / minutes), days: t.days } };
+};
+
+/**
+ * P13 Drift to casino: casino products were under 20% of the player's stake in the six weeks
+ * before, and are 60% or more over the last 14 days, with at least R1 000 staked on them.
+ * Players who mix betting and casino carry the highest risk in the research (EVERY_GAME.md).
+ */
+const P13: Signal = (f, rules) => {
+  const t = rules.P13;
+  const split = (from: LocalDay, to: LocalDay) => {
+    let casino = 0;
+    let all = 0;
+    for (const d of f.days) {
+      if (d.day <= from || d.day > to) continue;
+      for (const [group, cents] of Object.entries(d.stakeByGroup ?? {})) {
+        all += cents ?? 0;
+        if (group === "casino") casino += cents ?? 0;
+      }
+    }
+    return { casino, all };
+  };
+  const before = split(f.asOf - t.days - 42, f.asOf - t.days);
+  const now = split(f.asOf - t.days, f.asOf);
+  if (before.all < t.minPriorCents || before.casino >= before.all * t.priorShare) return null;
+  if (now.casino < t.minCasinoCents || now.casino < now.all * t.recentShare) return null;
+  const lastCasino = f.days.findLast((d) => (d.stakeByGroup?.casino ?? 0) > 0)!.day;
+  return {
+    signalId: "P13",
+    observedOn: lastCasino,
+    values: { priorPercent: Math.round((before.casino / before.all) * 100), recentPercent: Math.round((now.casino / now.all) * 100), casinoCents: now.casino, days: t.days },
+  };
+};
+
+/**
+ * P14 Losses beyond usual: staked minus paid out over the last 7 days is at least 3 times the
+ * player's usual week, and at least R2 000. The usual week is the median of the weeks they played
+ * in the six weeks before; a week that won counts as no loss. A player whose results swing hard
+ * often wins, so their usual week is small: the loss must also be bigger than any week of the six.
+ */
+const P14: Signal = (f, rules) => {
+  const t = rules.P14;
+  const week = (to: LocalDay) => {
+    const inWeek = f.days.filter((d) => d.day > to - 7 && d.day <= to);
+    const staked = inWeek.reduce((sum, d) => sum + (d.stakeCents ?? 0), 0);
+    return { staked, loss: staked - inWeek.reduce((sum, d) => sum + (d.payoutCents ?? 0), 0) };
+  };
+  const now = week(f.asOf);
+  if (now.loss < t.minLossCents) return null;
+  const played = [1, 2, 3, 4, 5, 6].map((n) => week(f.asOf - n * 7)).filter((w) => w.staked > 0);
+  if (played.length < t.minBaselineWeeks) return null;
+  const usual = Math.round(median(played.map((w) => Math.max(0, w.loss)).sort((a, b) => a - b)));
+  if (now.loss < usual * t.multiple) return null;
+  const worst = Math.max(...played.map((w) => w.loss));
+  if (t.beyondWorstWeek && now.loss <= worst) return null;
+  return { signalId: "P14", observedOn: f.asOf, values: { lossCents: now.loss, usualCents: usual, worstCents: Math.max(0, worst), days: 7 } };
+};
+
+/** P15 Time climbing: weekly time played up 50% or more, three weeks running, from at least 5 hours. */
+const P15: Signal = (f, rules) => {
+  const t = rules.P15;
+  const totals: number[] = [];
+  for (let block = t.weeks; block >= 0; block--) {
+    const to = f.asOf - block * 7;
+    totals.push(f.days.filter((d) => d.day > to - 7 && d.day <= to).reduce((sum, d) => sum + (d.minutes ?? 0), 0));
+  }
+  if (totals[0]! < t.minWeeklyMinutes) return null;
+  for (let i = 1; i < totals.length; i++) if (totals[i]! < totals[i - 1]! * t.growth) return null;
+  return { signalId: "P15", observedOn: f.asOf, values: { weeklyMinutes: totals } };
+};
+
+/** P10 Payday concentration exists and is off (Appendix B). It never fires. */
 const OFF: Signal = () => null;
 
-export const SIGNALS: Record<SignalId, Signal> = { K1, K2, K3, K4, K5, K6, K7, P1, P2, P3, P4, P5, P6, P7, P8, P9: OFF, P10: OFF };
+export const SIGNALS: Record<SignalId, Signal> = { K1, K2, K3, K4, K5, K6, K7, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10: OFF, P11, P12, P13, P14, P15 };
 
 // ---------------------------------------------------------------------------------------------
 // The estimated balance, moment by moment, over the 14 days the facts carry.
 // ---------------------------------------------------------------------------------------------
 
-interface LedgerEvent { at: Ms; cents: number; kind: "deposit" | "stake" | "payout" | "withdrawal" | "returned" | "bonus" }
+interface LedgerEvent { at: Ms; cents: number; kind: "deposit" | "stake" | "payout" | "withdrawal" | "returned" | "bonus" | "session" }
 
 /** Every movement of money in the window, in order. Money leaves on a stake and on a withdrawal request. */
 function ledger(f: Facts): LedgerEvent[] {
@@ -271,6 +429,9 @@ function ledger(f: Facts): LedgerEvent[] {
     }
   }
   for (const b of f.bonuses) if (b.grantedAt >= start) events.push({ at: b.grantedAt, cents: b.cents, kind: "bonus" });
+  // A game session recycles its wins into its own stakes: hundreds of spins on R100 can stake
+  // R1 000. Only what it won or lost leaves its mark, when it ends.
+  for (const s of sessionsOf(f)) if (s.endedAt >= start && s.wonCents !== s.stakedCents) events.push({ at: s.endedAt, cents: s.wonCents - s.stakedCents, kind: "session" });
   // At the same instant, money in is counted before money out.
   return events.sort((a, b) => a.at - b.at || b.cents - a.cents);
 }

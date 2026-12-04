@@ -21,6 +21,7 @@ import { rowPowers } from "@/lib/work/powers";
 import { DEADLINE_WORDS } from "@/lib/work/clocks";
 import { weeklyCounts } from "@/lib/work/trend";
 import { buildWeek } from "@/lib/work/view";
+import { GROUP_LABEL, groupOf, PRODUCT_GROUPS } from "@/lib/engine/products";
 import { TrendChart } from "@/components/charts/TrendChart";
 import { dayFromIso, localDayOf, resolveWeek } from "@/lib/week";
 
@@ -208,6 +209,44 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           ) : null}
         </div>
       </div>
+
+      {seeProtect && view.protect.length + view.keep.length > 0 ? (
+        // Every game (Phase 10A): what the players on the lists play. Protection covers every game.
+        <section className="rounded-panel border border-rule bg-sheet" aria-labelledby="by-game-title" data-testid="desk-by-game">
+          <div className="border-b border-rule px-5 pt-4 pb-3.5">
+            <h2 id="by-game-title" className="text-[15px] font-semibold">What they play</h2>
+            <p className="text-[13px] text-ink-2">
+              Players on Protect for {label.week}, by the kind of game they played. A player who plays more than one kind is counted under each.
+            </p>
+          </div>
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))]">
+            {PRODUCT_GROUPS.filter((g) => g !== "other").map((g) => {
+              const n = view.protect.filter((r) => r.products.some((p) => groupOf(p) === g)).length;
+              return (
+                <li key={g} className="flex flex-col gap-0.5 px-5 py-3.5 shadow-[1px_0_0_var(--rule),0_1px_0_var(--rule)]" data-testid="protect-by-group" data-group={g}>
+                  <span className="text-[12px] text-ink-3">{g === "casino" ? "Casino games" : GROUP_LABEL[g]}</span>
+                  <span className="font-mono text-[20px] font-medium" data-testid="protect-group-count">{formatCount(n)}</span>
+                  {openProtect && n > 0 ? (
+                    <Link href={`/protect?group=${g}${weekQuery ? `&${weekQuery.slice(1)}` : ""}`} className="text-[13px] font-medium text-blue hover:text-blue-press">
+                      See them
+                    </Link>
+                  ) : (
+                    <span className="text-[13px] text-ink-2">{n === 1 ? "player" : "players"} on Protect</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="border-t border-rule px-5 py-2.5 text-[13px] text-ink-2" data-testid="keep-not-promoted">
+            {(() => {
+              const n = view.keep.filter((r) => r.notPromoted).length;
+              return n === 0
+                ? "Everyone on Keep plays something this operator promotes."
+                : `${formatCount(n)} ${n === 1 ? "player" : "players"} on Keep ${n === 1 ? "plays" : "play"} only products this operator does not promote, such as casino games, and ${n === 1 ? "is" : "are"} not contacted.`;
+            })()}
+          </p>
+        </section>
+      ) : null}
 
       <div className="@container">
         <div className="grid grid-cols-1 items-start gap-6 @[920px]:grid-cols-2">

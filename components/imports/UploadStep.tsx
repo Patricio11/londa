@@ -51,7 +51,7 @@ export function UploadStep() {
     <div className="flex flex-col gap-4">
       <FileDrop
         label="Drag this week's files here"
-        hint="CSV files exported from your betting platform: players, deposits, withdrawals, bets, bonuses and limit changes. Player codes only. A file with a name, ID number, phone number or email column is refused."
+        hint="CSV files exported from your betting platform: players, deposits, withdrawals, the game list, bets, game sessions, bonuses and limit changes. Player codes only. A file with a name, ID number, phone number or email column is refused."
         accept=".csv,text/csv"
         multiple
         disabled={busy !== null}

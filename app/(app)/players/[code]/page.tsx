@@ -34,6 +34,9 @@ import { playerTimeline, type TimelineKind } from "@/lib/work/timeline";
 import { playerGames } from "@/lib/work/games";
 import { GamesPanel } from "@/components/players/GamesPanel";
 import { buildTrace, weeklyTotals } from "@/lib/work/trace";
+import { playerPlay } from "@/lib/work/play";
+import { PlayPanel } from "@/components/players/PlayPanel";
+import { PRODUCT_LABEL, productOf } from "@/lib/engine/products";
 import { dayFromIso, isoOfDay, localDayOf, parseWeekId, resolveWeek, startOfLocalDay, weekAt } from "@/lib/week";
 import { signedInWords } from "@/lib/role-words";
 
@@ -43,10 +46,10 @@ const TIMELINE_VIEWS: Array<{ id: "all" | TimelineKind; label: string }> = [
   { id: "all", label: "Everything" },
   { id: "lists", label: "Lists" },
   { id: "work", label: "Work" },
+  { id: "play", label: "Play" },
   { id: "access", label: "Access" },
 ];
 const CHART_WEEKS = 12;
-const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
 const CHANNEL_LABEL: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "email", app: "the app" };
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
 const PANEL_HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
@@ -153,7 +156,7 @@ export default async function PlayerPage({
         </div>
         <div>
           <dt className="text-ink-3">Products</dt>
-          <dd>{head.products.length > 0 ? head.products.map((p) => PRODUCT_LABEL[p] ?? p).join(", ") : "None in the files"}</dd>
+          <dd>{head.products.length > 0 ? head.products.map((p) => PRODUCT_LABEL[productOf(p)]).join(", ") : "None in the files"}</dd>
         </div>
         <div>
           <dt className="text-ink-3">Marketing consent</dt>
@@ -208,7 +211,7 @@ export default async function PlayerPage({
   const toDay = week.id === weekAt(now).id ? today : asOf;
   const fromDay = toDay - range + 1;
   const chartFrom = asOf - CHART_WEEKS * 7 + 1;
-  const [events, opening, deposits, log, pastLocks, timelineAll, games] = await Promise.all([
+  const [events, opening, deposits, log, pastLocks, timelineAll, games, play] = await Promise.all([
     getTraceEvents(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
     getBalanceBefore(orgId, code, isoOfDay(fromDay)),
     getDepositDays(orgId, code, isoOfDay(Math.min(chartFrom, asOf - 14 - 41)), isoOfDay(asOf), isoOfDay(asOf)),
@@ -216,6 +219,7 @@ export default async function PlayerPage({
     can(roles, "player.open_locked_in_full") ? getPastLocks(orgId, code) : Promise.resolve([]),
     playerTimeline(orgId, code, { keep: seeKeepReasons, protect: seeProtectReasons, access: seeAccess }),
     playerGames(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1)),
+    playerPlay(orgId, code, startOfLocalDay(fromDay), startOfLocalDay(toDay + 1), startOfLocalDay(asOf + 1)),
   ]);
   const timeline = timelineView === "all" ? timelineAll : timelineAll.filter((e) => e.kind === timelineView);
 
@@ -499,6 +503,8 @@ export default async function PlayerPage({
         </div>
       </div>
 
+      <PlayPanel play={play} days={range} until={formatDayWithYear(toDay)} weekTo={formatDay(Math.min(asOf, toDay))} />
+
       <GamesPanel summary={games} days={range} until={formatDayWithYear(toDay)} />
 
       <section className={PANEL} aria-labelledby="timeline-title" data-testid="timeline">
@@ -507,8 +513,9 @@ export default async function PlayerPage({
             <h2 id="timeline-title" className="text-[15px] font-semibold">Timeline</h2>
             <p className="max-w-[640px] text-[13px] text-ink-2">
               Everything Londa holds about this player in one line of time, newest first: each change of place on a list, each lock
-              and release, the work recorded{seeAccess ? ", and who opened this page" : ""}. It is read from the weekly lists and the
-              audit log, in every week, whichever week is shown above.
+              and release, the work recorded, the first time they played each product and the weeks their stake moved to another kind of
+              game{seeAccess ? ", and who opened this page" : ""}. It is read from the weekly lists, the player model and the audit log,
+              in every week, whichever week is shown above.
             </p>
           </div>
           <Segmented
@@ -530,7 +537,7 @@ export default async function PlayerPage({
                 data-kind={e.kind}
                 className="grid gap-x-5 gap-y-0.5 border-b border-rule px-5 py-3 last:border-b-0 rail:grid-cols-[168px_minmax(0,1fr)_140px]"
               >
-                <p className="font-mono text-[13px] text-ink-2">{e.week !== null ? `Lists for Week ${e.week}` : formatDateTime(e.at)}</p>
+                <p className="font-mono text-[13px] text-ink-2">{e.week !== null ? `Lists for Week ${e.week}` : e.kind === "play" ? formatDayWithYear(localDayOf(e.at)) : formatDateTime(e.at)}</p>
                 <div className="min-w-0">
                   <p className="font-medium">{e.what}</p>
                   {e.note ? <p className="text-[13px] text-ink-2">{e.note}</p> : null}

@@ -27,7 +27,7 @@ export const DOORS: readonly Door[] = [
     id: "keep.rows",
     what: "The Keep rows that offer Mark contacted, on the Desk and on the Keep list",
     files: ["lib/work/view.ts"],
-    codes: async (orgId, week, _run, now) => (await buildWeek(orgId, ["operator_admin"], week, now)).keep.filter((r) => !r.noConsent && !r.comparison).map((r) => r.code),
+    codes: async (orgId, week, _run, now) => (await buildWeek(orgId, ["operator_admin"], week, now)).keep.filter((r) => !r.noConsent && !r.comparison && !r.notPromoted).map((r) => r.code),
   },
   {
     id: "keep.mark_contacted",

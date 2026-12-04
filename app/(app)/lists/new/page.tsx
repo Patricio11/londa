@@ -12,11 +12,13 @@ import { getClock } from "@/lib/clock";
 import { formatCount, formatDayWithYear } from "@/lib/format";
 import { LOCK_REASON_LABEL } from "@/lib/guard/promotable";
 import { can } from "@/lib/guard/roles";
-import { buildList, heldLines, LEVEL_LABEL, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES, parseFilters, PRODUCT_LABEL, sentenceFor, SOURCE_LABEL } from "@/lib/lists/build";
+import { getPromo } from "@/lib/guard/promo-store";
+import { buildList, heldLines, LEVEL_LABEL, LIST_LEVELS, listProductsFor, LIST_SOURCES, parseFilters, PRODUCT_LABEL, sentenceFor, SOURCE_LABEL } from "@/lib/lists/build";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { dayFromIso } from "@/lib/week";
 import { askForRole, signedInWords } from "@/lib/role-words";
+import { logRefused } from "@/lib/audit/logAccess";
 
 export const metadata: Metadata = { title: "New promo list" };
 
@@ -50,7 +52,10 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const filters = parseFilters(await searchParams);
+  const promo = await getPromo(orgId);
+  const filters = parseFilters(await searchParams, promo);
+  // A promo list for a product this operator does not promote is refused and written to the audit log (Phase 10A.6).
+  if (filters.refusedProduct) await logRefused(session, `A promo list for ${filters.refusedProduct.product} was refused. ${filters.refusedProduct.why}`, undefined, { refused: "promo_product", product: filters.refusedProduct.id });
   // Plain-language filters show only when a model is set up and an operator admin has switched them on.
   const ask = (await aiConfig()) !== null && (await getAiFiltersOn(orgId));
   const built = await buildList(orgId, filters, week, run, now);
@@ -58,7 +63,7 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
 
   const specs: FilterSpec[] = [
     { name: "source", label: "Who", options: LIST_SOURCES.map((s) => ({ value: s, label: SOURCE_LABEL[s] })) },
-    { name: "product", label: "Product", options: LIST_PRODUCTS.map((p) => ({ value: p, label: PRODUCT_LABEL[p] })) },
+    { name: "product", label: "Product", options: listProductsFor(promo).map((p) => ({ value: p, label: PRODUCT_LABEL[p] })) },
   ];
   if (filters.source === "keep") specs.push({ name: "level", label: "Keep level", options: LIST_LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] })) });
 
@@ -69,7 +74,14 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
         Week {week.week}, from the data up to {formatDayWithYear(dayFromIso(run.asOf))}.
       </p>
 
-      {ask ? <AskFilters weekNumber={week.week} /> : null}
+      {filters.refusedProduct ? (
+        <p role="alert" className="max-w-[720px] rounded-panel border border-rule-strong border-l-[3px] border-l-lock bg-sheet px-4 py-3" data-testid="product-refused">
+          <span className="font-semibold">No promo list for {filters.refusedProduct.product}.</span> {filters.refusedProduct.why} The list below is for
+          any product this operator promotes, and leaves out every player who plays nothing promoted.
+        </p>
+      ) : null}
+
+      {ask ? <AskFilters weekNumber={week.week} products={listProductsFor(promo)} /> : null}
 
       <div className="@container">
         <div className="grid grid-cols-1 items-start gap-6 @[980px]:grid-cols-[260px_300px_minmax(0,1fr)]">

@@ -49,6 +49,9 @@ async function truth(): Promise<WeekTruth[]> {
         and not coalesce(p.break_until > ${now.toISOString()}::timestamptz, false)
         and rp.protect_level not in ('concern', 'act_now')
         and not exists (select 1 from locks l where l.player_code = rp.player_code and l.since <= r.as_of and l.ended_at is null)
+        -- Phase 10A.6: a player who plays nothing the operator promotes is held back, so never open to contact or drawn.
+        and not exists (select 1 from player_facts f where f.player_code = rp.player_code and f.products <> '{}'
+          and not (f.products && array['sports', 'horse_racing', 'lucky_numbers']))
     )
     select k.week_id, k.player_code, k.drawn,
       exists (
@@ -75,7 +78,7 @@ async function truth(): Promise<WeekTruth[]> {
 test.beforeAll(async () => {
   test.setTimeout(240_000);
   resetDb();
-  sample = await importSmallSample("test-results/results", 700);
+  sample = await importSmallSample("test-results/results", 1500);
 });
 
 test.afterAll(async () => {
@@ -89,20 +92,32 @@ test("the comparison group is drawn by the hash, shown greyed on Keep, and canno
   expect(thisWeek.comparison.length).toBeGreaterThan(0);
   expect(thisWeek.open.length).toBeGreaterThan(thisWeek.comparison.length);
 
-  await page.goto("/keep");
+  // Keep shows 50 players a page: every page is read, and each player's page remembered.
   const list = page.getByTestId("list-keep");
-  await expect(list).toBeVisible();
-  const greyed = await list.locator('[data-testid="player-row"][data-comparison="true"]').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-code")));
+  const greyed: string[] = [];
+  const pageOf = new Map<string, number>();
+  for (let n = 1; ; n += 1) {
+    await page.goto(`/keep?page=${n}`);
+    await expect(list).toBeVisible();
+    const rows = await list.locator('[data-testid="player-row"]').evaluateAll((els) => els.map((r) => [r.getAttribute("data-code")!, r.getAttribute("data-comparison")] as const));
+    for (const [code, drawn] of rows) {
+      pageOf.set(code, n);
+      if (drawn === "true") greyed.push(code);
+    }
+    if ((await page.getByRole("navigation", { name: "Pages of players" }).getByRole("link", { name: "Next" }).count()) === 0) break;
+  }
   expect(greyed.sort()).toEqual([...thisWeek.comparison].sort());
   await expect(page.getByTestId("comparison-note")).toContainText(`${thisWeek.comparison.length} of these`);
 
   const member = thisWeek.comparison[0]!;
+  await page.goto(`/keep?page=${pageOf.get(member)}`);
   const row = list.locator(`[data-code="${member}"]`);
   await expect(row.getByTestId("comparison")).toHaveText("Comparison group");
   await expect(row.getByTestId("mark-contacted")).toHaveCount(0);
-  // A player open to contact, on the same list, has the button.
-  await expect(list.locator(`[data-code="${thisWeek.open[0]}"]`).getByTestId("mark-contacted")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/01-keep-with-comparison-group.png`, fullPage: true });
+  // A player open to contact, on the same list, has the button.
+  await page.goto(`/keep?page=${pageOf.get(thisWeek.open[0]!)}`);
+  await expect(list.locator(`[data-code="${thisWeek.open[0]}"]`).getByTestId("mark-contacted")).toBeVisible();
 
   // The Desk counts only those open to contact.
   await page.goto("/desk");

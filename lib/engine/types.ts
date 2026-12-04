@@ -1,13 +1,16 @@
 // What the engine reads and what it says. Everything here is plain data: the engine never
 // touches the database, the network or the clock (ROADMAP.md Phase 3).
 
+import type { ProductGroup } from "@/lib/engine/products";
 import type { LocalDay } from "@/lib/week";
 
 /** An instant, as milliseconds since 1970. */
 export type Ms = number;
 
 export const KEEP_SIGNALS = ["K1", "K2", "K3", "K4", "K5", "K6", "K7"] as const;
-export const PROTECT_SIGNALS = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"] as const;
+export const PROTECT_SIGNALS = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15"] as const;
+/** Signals that read game sessions (Phase 10A). Without a sessions file they are skipped. */
+export const SESSION_SIGNALS: readonly SignalId[] = ["P9", "P11", "P12", "P15"];
 export type KeepSignalId = (typeof KEEP_SIGNALS)[number];
 export type ProtectSignalId = (typeof PROTECT_SIGNALS)[number];
 export type SignalId = KeepSignalId | ProtectSignalId;
@@ -21,12 +24,24 @@ export interface DayFacts {
   depCents: number;
   betCount: number;
   nightBets: number;
-  /** Market groups the player bet on that day. */
+  /** Market groups of scheduled products (sport, racing, numbers) the player bet on that day. */
   markets: readonly string[];
+  /** Staked that day on bets and game sessions together. */
+  stakeCents?: number;
+  /** Paid out that day: bets settled and game sessions ended. */
+  payoutCents?: number;
+  /** Staked that day, by product group. */
+  stakeByGroup?: Readonly<Partial<Record<ProductGroup, number>>>;
+  /** Minutes of game sessions that day, overlapping sessions counted once. */
+  minutes?: number;
+  /** The part of those minutes between 00:00 and 05:00. */
+  nightMinutes?: number;
 }
 
 export interface DepositFact { at: Ms; cents: number; method: string; status: string }
-export interface BetFact { at: Ms; stakeCents: number; payoutCents: number; settledAt: Ms | null }
+export interface BetFact { at: Ms; stakeCents: number; payoutCents: number; settledAt: Ms | null; product?: string }
+/** One game session: a player on one game, from start to end. Casino play arrives this way. */
+export interface SessionFact { startedAt: Ms; endedAt: Ms; rounds: number; stakedCents: number; wonCents: number; product: string }
 export interface WithdrawalFact { requestedAt: Ms; cents: number; status: string; completedAt: Ms | null }
 export interface BonusFact { grantedAt: Ms; cents: number; wageringMetAt: Ms | null }
 export interface LimitFact { at: Ms; kind: string; oldValue: number | null; newValue: number | null }
@@ -41,12 +56,14 @@ export interface Facts {
   /** Successful deposits in everything imported. */
   depositsEver: number;
   firstDepositDay: LocalDay | null;
-  /** The last 28 days that have any activity, oldest first. */
+  /** The last 56 days that have any activity, oldest first. */
   days: readonly DayFacts[];
   /** The last 30 days, oldest first. */
   deposits: readonly DepositFact[];
   /** Bets placed or settled in the last 14 days, oldest first. */
   bets: readonly BetFact[];
+  /** Game sessions that ended in the last 15 days, by start. Empty without a sessions file. */
+  sessions?: readonly SessionFact[];
   /** Withdrawals asked for or completed in the last 14 days. */
   withdrawals: readonly WithdrawalFact[];
   /** Bonuses granted, or with wagering met, in the last 30 days. */
@@ -65,6 +82,8 @@ export interface Baseline {
   usualGapDays: number | null;
   longestGapDays: number | null;
   medianStakeCents: number | null;
+  /** Each product against itself: a bet's median stake, or a session's median stake per round, and how many. */
+  stakeByProduct?: Readonly<Record<string, { median: number; count: number }>>;
   depCount: number;
   depDays: number;
   usualDepositCents: number | null;

@@ -5,7 +5,10 @@
 import { sql } from "@/db/client";
 import { listExclusions } from "@/db/queries/standing";
 import { getRun } from "@/db/queries/work";
+import { groupOf, PRODUCT_GROUPS, type ProductGroup } from "@/lib/engine/products";
 import { LOCK_REASONS, type LockReason } from "@/lib/guard/promotable";
+import { getPromo } from "@/lib/guard/promo-store";
+import { promoted } from "@/lib/guard/promoted";
 import { loadStandings, lockReasons } from "@/lib/guard/standing";
 import { type Month, weeksIn } from "@/lib/pack/month";
 import { median } from "@/lib/results/compare";
@@ -69,7 +72,25 @@ export interface PackDocument {
    * Absent in packs made before Phase 9.
    */
   sends?: { messages: number; reached: number; byKind: Record<SendBreachKind, number> } | null;
+  /** Every game (Phase 10A). Absent in packs made before it. */
+  games?: PackGames;
 }
+
+export interface PackGames {
+  /** Different players on Protect in the month, by the kind of game they play. A player who plays two kinds is under both. */
+  protectByGroup: Record<ProductGroup, number>;
+  /** Sittings of four hours or longer that ended in the month. Null when no game sessions file has been imported. */
+  longSittings: { sittings: number; players: number } | null;
+  /** Times someone asked for a promotional list for a product Londa does not promote (a casino game, virtual sports) and was refused. */
+  productRefusals: number;
+  /** Places on the month's promotional lists withheld because the player plays nothing the operator promotes. */
+  notPromotedHeldBack: number;
+  /** The products the operator promoted when the pack was made (Phase 10A.6). Absent in older packs: sports, racing and numbers. */
+  promoted?: string[];
+}
+
+/** Four hours: where the research on long sittings starts to count (ROADMAP.md Phase 10A.5). */
+export const LONG_SITTING_MINUTES = 240;
 
 const response = (waits: readonly number[], flagged: number, onTime: number): Response => ({
   flagged, actedOn: waits.length, onTime, medianMs: median(waits), longestMs: waits.length === 0 ? null : Math.max(...waits),
@@ -189,6 +210,7 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
       and (i.data_from is null or i.data_from < ${to}::timestamptz) and (i.data_to is null or i.data_to >= ${from}::timestamptz)
     order by i.committed_at, i.file_name`;
   const sendCheck = imports.some((i) => i.kind === "sends") ? await checkSends(orgId, new Date(from), new Date(to)) : null;
+  const games = await gamesFigures(orgId, [...highest.keys()], from, to, heldBack.not_promoted ?? 0);
   const dayOf = (v: string | null) => (v ? isoOfDay(localDayOf(new Date(v))) : null);
 
   return {
@@ -214,10 +236,49 @@ export async function buildPack(orgId: string, month: Month, now: Date): Promise
     lists: { built: lists.length, heldBack, exports: exported?.n ?? 0, droppedAtExport: exported?.dropped ?? 0 },
     ruleSets: ruleRows.filter((r) => versions.has(r.version)).map((r) => ({ version: r.version, createdAt: new Date(r.created_at).toISOString(), note: r.note, weeks: versions.get(r.version)! })),
     skipped: [...skipped].map(([signalId, why]) => ({ signalId, why })).sort((a, b) => a.signalId.localeCompare(b.signalId)),
+    games,
     sends: sendCheck ? { messages: sendCheck.messages, reached: sendCheck.breaches.length, byKind: sendCheck.byKind } : null,
     imports: imports.map((i) => ({
       fileName: i.file_name, kind: i.kind, dataFrom: dayOf(i.data_from), dataTo: dayOf(i.data_to), rows: i.rows,
       committedAt: new Date(i.committed_at).toISOString(), by: i.by ?? "",
     })),
   };
+}
+
+/** The every-game section: who on Protect plays what, long sittings, and promotions refused for a product. */
+async function gamesFigures(orgId: string, flagged: string[], from: string, to: string, notPromotedHeldBack: number): Promise<PackGames> {
+  const protectByGroup = Object.fromEntries(PRODUCT_GROUPS.map((g) => [g, 0])) as Record<ProductGroup, number>;
+  const [facts, hasSessions, refusals] = await Promise.all([
+    flagged.length === 0
+      ? Promise.resolve([])
+      : sql<Array<{ products: string[] }>>`select products from player_facts where org_id = ${orgId} and player_code = any(${flagged})`,
+    sql<Array<{ has: boolean }>>`select exists (select 1 from imports where org_id = ${orgId} and kind = 'sessions' and status = 'committed') as has`,
+    sql<Array<{ at: string }>>`
+      select at from audit_log
+      where org_id = ${orgId} and action = 'access.refused' and meta->>'refused' = 'promo_product'
+        and at >= ${from}::timestamptz and at < ${to}::timestamptz`,
+  ]);
+  for (const f of facts) for (const g of new Set(f.products.map((p) => groupOf(p)))) protectByGroup[g] += 1;
+
+  let longSittings: PackGames["longSittings"] = null;
+  if (hasSessions[0]?.has) {
+    // Sessions joined into sittings as lib/engine/sittings.ts joins them: a break under 15 minutes keeps the chair.
+    const [row] = await sql<Array<{ sittings: number; players: number }>>`
+      with s as (
+        select player_code, started_at, ended_at,
+          max(ended_at) over (partition by player_code order by started_at, ended_at rows between unbounded preceding and 1 preceding) as before
+        from game_sessions
+        where org_id = ${orgId} and ended_at > ${from}::timestamptz - interval '2 days' and started_at < ${to}::timestamptz
+      ), k as (
+        select *, sum(case when before is not null and started_at - before < interval '15 minutes' then 0 else 1 end)
+          over (partition by player_code order by started_at, ended_at) as sitting
+        from s
+      ), t as (
+        select player_code, min(started_at) as a, max(ended_at) as b from k group by player_code, sitting
+      )
+      select count(*)::int as sittings, count(distinct player_code)::int as players from t
+      where b >= ${from}::timestamptz and b < ${to}::timestamptz and b - a >= make_interval(mins => ${LONG_SITTING_MINUTES})`;
+    longSittings = { sittings: row?.sittings ?? 0, players: row?.players ?? 0 };
+  }
+  return { protectByGroup, longSittings, productRefusals: refusals.length, notPromotedHeldBack, promoted: promoted(await getPromo(orgId)) };
 }

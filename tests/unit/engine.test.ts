@@ -218,14 +218,14 @@ describe("Protect signals", () => {
     expect(fire("P8", steady({ limitChanges: null }))).toBeNull();
   });
 
-  it("P9 and P10 exist, are off, and say why", () => {
-    expect(RULES.P9.on).toBe(false);
+  it("P10 is off and says why; the session signals are skipped without a sessions file", () => {
+    expect(RULES.P9.on).toBe(true);
     expect(RULES.P10.on).toBe(false);
-    expect(skippedSignals(RULES, true)).toEqual([
-      { signalId: "P9", why: "Needs session data, which no file in Appendix A carries." },
+    expect(skippedSignals(RULES, true, true)).toEqual([
       { signalId: "P10", why: "Needs legal review: inferring pay or grant dates may be inferring something sensitive." },
     ]);
-    expect(skippedSignals(RULES, false).map((s) => s.signalId)).toEqual(["P8", "P9", "P10"]);
+    expect(skippedSignals(RULES, false).map((s) => s.signalId)).toEqual(["P8", "P9", "P10", "P11", "P12", "P15"]);
+    expect(skippedSignals(RULES, true, false).find((s) => s.signalId === "P11")?.why).toBe("No game sessions file has been imported.");
     expect(skippedSignals({ ...RULES, K2: { ...RULES.K2, on: false } }, true)[0]).toEqual({ signalId: "K2", why: "Switched off in the rule set." });
   });
 });

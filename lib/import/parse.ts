@@ -3,13 +3,28 @@
 
 import { parse } from "csv-parse";
 import { createReadStream } from "node:fs";
+import { detectDelimiter, type Delimiter } from "@/lib/import/read";
+import { open } from "node:fs/promises";
 
 const OPTIONS = { bom: true, skip_empty_lines: true, trim: true, relax_column_count: true } as const;
 
+/** The separator the file uses, from its first line: comma, semicolon, tab or pipe. */
+export async function sniffDelimiter(path: string): Promise<Delimiter> {
+  const handle = await open(path, "r");
+  try {
+    const buffer = Buffer.alloc(64 * 1024);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    const text = buffer.subarray(0, bytesRead).toString("utf8").replace(/^\uFEFF/, "");
+    return detectDelimiter(text.split(/\r?\n/, 1)[0] ?? "");
+  } finally {
+    await handle.close();
+  }
+}
+
 /** The file's own column names: its first line, read without reading the rest. */
-export async function readHeaders(path: string): Promise<string[]> {
+export async function readHeaders(path: string, delimiter: Delimiter = ","): Promise<string[]> {
   const stream = createReadStream(path, { end: 64 * 1024 });
-  const parser = stream.pipe(parse({ ...OPTIONS, to_line: 1 }));
+  const parser = stream.pipe(parse({ ...OPTIONS, delimiter, to_line: 1 }));
   try {
     for await (const record of parser as AsyncIterable<string[]>) return record.map((h) => h.trim());
     return [];
@@ -27,9 +42,9 @@ export interface ParsedRow {
 }
 
 /** Every data row of the file, in order, keyed by the file's own column names. */
-export async function* readRows(path: string): AsyncGenerator<ParsedRow> {
+export async function* readRows(path: string, delimiter: Delimiter = ","): AsyncGenerator<ParsedRow> {
   const stream = createReadStream(path);
-  const parser = stream.pipe(parse({ ...OPTIONS, info: true }));
+  const parser = stream.pipe(parse({ ...OPTIONS, delimiter, info: true }));
   let headers: string[] | null = null;
   try {
     for await (const item of parser as AsyncIterable<{ record: string[]; info: { lines: number } }>) {

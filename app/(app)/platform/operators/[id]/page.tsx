@@ -7,6 +7,10 @@ import { formatDateTime } from "@/lib/format";
 import { needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
 import { getOperator, openInvitations, staffOf, STATUS_WORDS } from "@/lib/platform/operators";
 import { platformPage } from "@/lib/platform/page-guard";
+import { RevokePromoteButton } from "@/components/requests/RequestButtons";
+import { PRODUCT_LABEL } from "@/lib/engine/products";
+import { getPromo } from "@/lib/guard/promo-store";
+import { NEEDS_GRANT, promoted } from "@/lib/guard/promoted";
 
 export const metadata: Metadata = { title: "Operator" };
 
@@ -35,7 +39,7 @@ export default async function OperatorPage({ params, searchParams }: { params: P
     );
   }
   const inviteError = (await searchParams).invite;
-  const [staff, invites] = await Promise.all([staffOf(op.id), openInvitations(op.id)]);
+  const [staff, invites, promo] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id)]);
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -76,6 +80,31 @@ export default async function OperatorPage({ params, searchParams }: { params: P
             )}
           </Row>
         </dl>
+      </section>
+
+      <section className={PANEL} aria-label="Promotion grants" data-testid="promo-grants">
+        <div className={HEAD}>
+          <h3 className="text-[15px] font-semibold">Promotion</h3>
+          <p className="text-[13px] text-ink-2">
+            Promotes: {promoted(promo).map((p) => PRODUCT_LABEL[p].toLowerCase()).join(", ") || "nothing"}. Casino products and virtual
+            sports need your grant, asked for on Requests. The attorney&apos;s answer on casino games is still awaited.
+          </p>
+        </div>
+        {promo.granted.length === 0 ? (
+          <p className="px-5 py-3 text-ink-2">Nothing granted.</p>
+        ) : (
+          <ul>
+            {NEEDS_GRANT.filter((p) => promo.granted.includes(p)).map((p) => (
+              <li key={p} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-3 last:border-b-0" data-testid="promo-grant" data-product={p}>
+                <span>
+                  <span className="font-medium">{PRODUCT_LABEL[p]}</span>
+                  <span className="ml-2 text-[13px] text-ink-2">{promo.on.includes(p) ? "Granted and switched on" : "Granted, not switched on"}</span>
+                </span>
+                <RevokePromoteButton orgId={op.id} product={p} label={PRODUCT_LABEL[p]} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className={PANEL} aria-label="Staff">

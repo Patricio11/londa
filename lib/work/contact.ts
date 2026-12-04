@@ -24,6 +24,9 @@ export async function contactRefusal(orgId: string, weekId: string, code: string
   if (!standing) return "This player is not on the Keep list for this week.";
   const answer = promotable(standing);
   if (answer.ok) return null;
+  if (answer.reasons.every((r) => r === "not_promoted" || r === "comparison_group" || r === "no_marketing_consent") && answer.reasons.includes("not_promoted")) {
+    return "This player plays only products this operator does not promote, such as casino games. An operator admin chooses what is promoted in Settings.";
+  }
   if (answer.reasons.length === 1 && answer.reasons[0] === "comparison_group") {
     return "This player is in this week's comparison group, so a contact is not recorded this week.";
   }

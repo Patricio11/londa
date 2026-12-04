@@ -5,7 +5,9 @@ import { sql } from "@/db/client";
 import { getNewestImport } from "@/db/queries/imports";
 import { getRun } from "@/db/queries/work";
 import { freshnessOf, LISTS_STALE_AFTER_DAYS } from "@/lib/freshness";
-import { buildList, decide, type ListFilters, parseFilters, sentenceFor } from "@/lib/lists/build";
+import { buildList, decide, type ListFilters, type ParsedFilters, parseFilters, productRefusal, sentenceFor } from "@/lib/lists/build";
+import { getPromo } from "@/lib/guard/promo-store";
+import { READ_BACK } from "@/lib/guard/promoted";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { isoOfDay, localDayOf } from "@/lib/week";
 
@@ -13,7 +15,8 @@ export interface SavedList {
   id: string;
   name: string;
   weekId: string;
-  filters: ListFilters;
+  /** Read back through parseFilters. The product is checked again against the operator's choice at export. */
+  filters: ParsedFilters;
   sentence: string;
   matched: number;
   included: number;
@@ -32,7 +35,7 @@ interface Row {
 }
 
 const toList = (r: Row): SavedList => ({
-  id: r.id, name: r.name, weekId: r.week_id, filters: parseFilters(r.filters), sentence: r.sentence, matched: r.matched, included: r.included,
+  id: r.id, name: r.name, weekId: r.week_id, filters: parseFilters(r.filters, READ_BACK), sentence: r.sentence, matched: r.matched, included: r.included,
   heldBack: r.held_back, codes: r.codes, dataTo: new Date(r.data_to), builtBy: r.built_by_label, builtAt: new Date(r.built_at),
   exportCount: r.export_count, lastExportedAt: r.last_exported_at ? new Date(r.last_exported_at) : null,
 });
@@ -68,7 +71,7 @@ export async function saveList(o: { orgId: string; member: { id: string; display
 
 export type ExportResult =
   | { ok: true; fileName: string; csv: string; codes: string[]; droppedSinceBuilt: number }
-  | { ok: false; reason: "stale" | "no_run"; message: string };
+  | { ok: false; reason: "stale" | "no_run" | "product"; message: string };
 
 /**
  * The file a list exports: player codes only. Refused when the import is stale. Every code is
@@ -76,6 +79,10 @@ export type ExportResult =
  * been locked, or has withdrawn consent, since the list was saved.
  */
 export async function exportList(orgId: string, list: SavedList, now: Date): Promise<ExportResult> {
+  // A list for a product Londa never promotes does not leave, however it was saved (Phase 10A).
+  // The operator's choice as it is now: a product switched off since the list was saved does not leave either.
+  const refusal = list.filters.refusedProduct?.why ?? productRefusal(list.filters.product, await getPromo(orgId));
+  if (refusal) return { ok: false, reason: "product", message: `This list cannot be exported. ${refusal}` };
   const freshness = freshnessOf(await getNewestImport(orgId), now);
   if (freshness.state === "stale" || freshness.state === "none") {
     return {

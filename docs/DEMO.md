@@ -39,8 +39,8 @@ held back from every promotion.
 Change who you are: press the name at the top right (**LP**) and choose **Thandi M, Protection
 officer**.
 
-Go to **Protect**. Open the first player (**P-11630**: "Cancelled 2 withdrawals in the last 14
-days"). The player page shows:
+Go to **Protect**. Open **P-90011** (its reason begins "Cancelled 2 withdrawals in the last 14
+days"), one of the four players at Concern. The player page shows:
 
 - the reasons for this week, each with the rule that fired;
 - the lock, and why;
@@ -95,6 +95,31 @@ the month's evidence signed.
 
 ---
 
+## After the seven minutes: three short walks
+
+**A casino player (two minutes).** As Thandi M, go to **Protect** and choose **Casino games** in
+the kind-of-game filter. Open **P-90023**, at Watch for long sittings. Under **How they play** the
+page shows a player who plays only slots: three sittings of 4 hours 40 minutes, from 19:00 to
+23:40 on 23, 25 and 27 November, and a play clock of 13 hours 30 minutes for the seven days.
+Then open **P-90026** and choose the **Play** view on the timeline: a sports bettor whose stake
+moved to a crash game. As Sipho D, open **Promo lists** and build a list of all players: the
+product choice offers only what the operator promotes, and the held-back panel has a line
+"Plays nothing promoted" for players like P-90023.
+
+**What the operator promotes (one minute).** As Lerato P, open **Settings**. Sports, horse racing
+and lucky numbers have switches. Slots and the other casino products have **Ask the platform
+owner** instead: write a note, then switch to **Ayanda N, Platform owner**, open **Requests** and
+grant it. Back as Lerato P, Slots now has a switch. Every step is in **Audit**.
+
+**An operator's own file (two minutes).** In a terminal run `npm run sample:reshape`. It writes
+`sample-data-operator/`: the same sample as another platform might export it, with its own column
+names, semicolons, day-first times, rand with a decimal comma, and its own words. As Lerato P, go
+to **Imports**, **Import files**, and upload `sample-data-operator/deposits.csv`. The Match step
+has found every column ("Customer No", "Amount (ZAR)"), shows three of the file's values read as
+times and rand, and lists the file's words with what each means. One says **Not matched yet**:
+"PayShap". Choose **Instant EFT** and press **Check the file**: every row is ready, none set
+aside. Committing adds nothing, because these are the deposits already imported.
+
 ## 8. Starting the demo yourself
 
 With Docker and Node installed, from the project folder:
@@ -121,6 +146,6 @@ cannot be signed twice.
 | You see | Why | Do this |
 |---|---|---|
 | "The lists are out of date" on the Desk | The clock is not pinned, so the data is old | Start with `LONDA_FIXED_NOW` as above |
-| "No file of messages sent has been imported" | The sample was imported without its seventh file | Run `npm run sample:generate` again, then the import |
+| "No file of messages sent has been imported" | The sample was imported without its messages-sent file (`sends.csv`) | Run `npm run sample:generate` again, then the import |
 | No **Generate the pack** button | The November pack is already signed | Reset and import again |
 | "... is not part of your role" | The role you chose does not do this | Switch role at the top right |

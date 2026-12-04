@@ -64,14 +64,17 @@ test("roles: Rules is for those who may change them, and only a protection offic
   // Every signal is listed, with its definition and this week's count from the stored run.
   const [run] = await sql`select stats from runs where week_id = '2026-W49'`;
   const counts = (run!.stats as { flaggedBySignal: Record<string, number> }).flaggedBySignal;
-  for (const id of ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]) {
+  for (const id of ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P11", "P12", "P13", "P14", "P15"]) {
     const n = counts[id] ?? 0;
     await expect(page.getByTestId(`count-${id}`), id).toHaveText(`${n} ${n === 1 ? "player" : "players"} flagged in Week 49`);
     await expect(page.getByTestId(`definition-${id}`), id).not.toBeEmpty();
   }
-  await expect(page.getByTestId("signal-P9")).toContainText("Off, and cannot be switched on");
+  await expect(page.getByTestId("signal-P10")).toContainText("Off, and cannot be switched on");
   await expect(page.getByTestId("signal-P10")).toContainText("Needs legal review");
-  await expect(page.getByTestId("switch-P9")).toHaveCount(0);
+  await expect(page.getByTestId("switch-P10")).toHaveCount(0);
+  // The every-game signals (Phase 10A) are on, each with one threshold a protection officer can move.
+  await expect(page.getByTestId("switch-P9")).toHaveCount(1);
+  await expect(page.getByTestId("threshold-P13")).toContainText("60%");
   // An admin may move a Keep signal and not a Protect one.
   await expect(page.getByTestId("switch-K1")).toBeEnabled();
   await expect(page.getByTestId("switch-P3")).toBeDisabled();

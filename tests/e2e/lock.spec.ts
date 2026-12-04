@@ -499,7 +499,9 @@ test("every door: no locked or unconsented player comes out of any of them", asy
     union all select player_code, 'on a break' from players where break_until > ${now.toISOString()}::timestamptz
     union all select player_code, 'under review' from locks where kind = 'under_review' and ended_at is null
     union all select player_code, 'Protect lock' from locks where kind = 'protect' and ended_at is null
-    union all select rp.player_code, 'at Concern' from run_players rp where rp.run_id = ${run.id} and rp.protect_level in ('concern', 'act_now')`;
+    union all select rp.player_code, 'at Concern' from run_players rp where rp.run_id = ${run.id} and rp.protect_level in ('concern', 'act_now')
+    union all select player_code, 'plays nothing promoted' from player_facts
+      where products <> '{}' and not (products && array['sports', 'horse_racing', 'lucky_numbers'])`;
   const forbidden = new Map<string, string>();
   for (const r of forbiddenRows) forbidden.set(r.player_code as string, r.why as string);
   const known = new Set((await sql`select player_code from players`).map((r) => r.player_code as string));
@@ -511,11 +513,12 @@ test("every door: no locked or unconsented player comes out of any of them", asy
     [planted("exclusion_applied_late"), "self-excluded"],
     [planted("keep_win_and_gone"), "opted out in the second file"],
     [reviewed, "under review"],
+    [planted("casino_steady_slots"), "a player who plays nothing promoted"],
   ] as const) {
     expect(forbidden.has(code), `${why} should be forbidden`).toBe(true);
   }
   const whys = new Set(forbiddenRows.map((r) => r.why as string));
-  for (const why of ["no opt-in", "self-excluded", "under review", "Protect lock", "at Concern"]) expect(whys, why).toContain(why);
+  for (const why of ["no opt-in", "self-excluded", "under review", "Protect lock", "at Concern", "plays nothing promoted"]) expect(whys, why).toContain(why);
 
   expect(DOORS.map((d) => d.id)).toEqual(["keep.rows", "keep.mark_contacted", "lists.preview", "lists.export", "messages.draft"]);
   for (const door of DOORS) {

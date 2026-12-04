@@ -4,14 +4,18 @@
 // server actions that call these.
 
 import { sql } from "@/db/client";
+import { isProduct } from "@/lib/engine/products";
+import { needsGrant, readPromo } from "@/lib/guard/promoted";
+import { fromJson } from "@/lib/guard/promo-store";
 import { weekAt } from "@/lib/week";
 
-export type RequestKind = "reopen_week" | "reissue_pack";
+export type RequestKind = "reopen_week" | "reissue_pack" | "promote_product";
 export type RequestStatus = "pending" | "granted" | "declined" | "withdrawn";
 
 export const REQUEST_KIND_LABEL: Record<RequestKind, string> = {
   reopen_week: "Reopen a frozen week",
   reissue_pack: "Re-issue a signed pack",
+  promote_product: "Promote a product that needs a grant",
 };
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
@@ -115,6 +119,14 @@ export async function decideRequest(o: { id: string; grant: boolean; note: strin
       await tx`
         update packs set html = null, hash = null, signed_by_member_id = null, signed_by_label = null, signed_at = null, audit_entries = null, audit_seal = null
         where id = ${pack.id}`;
+    }
+    if (o.grant && row.kind === "promote_product") {
+      // Granting lets the operator switch the product on. It does not switch it on.
+      if (!isProduct(row.subject) || !needsGrant(row.subject)) return { ok: false as const, error: "That product does not need a grant." };
+      const [org] = await tx<Array<{ promo_products: unknown }>>`select promo_products from orgs where id = ${row.org_id} for update`;
+      const now = readPromo(fromJson(org?.promo_products));
+      const next = readPromo({ ...now, granted: [...now.granted, row.subject] });
+      await tx`update orgs set promo_products = ${JSON.stringify(next)}::jsonb where id = ${row.org_id}`;
     }
     const [decided] = await tx<Row[]>`
       update platform_requests set status = ${o.grant ? "granted" : "declined"}, decided_by_member_id = ${o.member.id}, decided_by_label = ${o.member.displayName},

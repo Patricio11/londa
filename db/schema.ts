@@ -30,6 +30,11 @@ export const orgs = pgTable("orgs", {
   isSample: boolean("is_sample").notNull().default(false),
   /** Plain-language filters in the list builder. Off unless an operator admin switches it on, and only works with a key in the environment. */
   aiFiltersOn: boolean("ai_filters_on").notNull().default(false),
+  /**
+   * The products a promotion may be for (Phase 10A.6): which are on, and which casino products the
+   * platform owner granted. Read through lib/guard/promoted.ts readPromo, never directly.
+   */
+  promoProducts: jsonb("promo_products").$type<{ on: string[]; granted: string[] }>().notNull().default(sql`'{"on":["sports","horse_racing","lucky_numbers"],"granted":[]}'::jsonb`),
   createdAt: at("created_at").notNull(),
 });
 
@@ -232,6 +237,10 @@ export const imports = pgTable(
     mapping: jsonb("mapping").$type<Record<string, string | null>>(),
     /** What the check step found. Shown on screen, never recomputed from memory. */
     checkResult: jsonb("check_result").$type<Record<string, unknown>>(),
+    /** How the file's values are read (Phase 10A.7): separator, time layouts, rand or cents, its own words. */
+    reading: jsonb("reading").$type<Record<string, unknown>>(),
+    /** The shapes of the file's columns, read at upload. Cleared once the file is committed or dropped. */
+    profile: jsonb("profile").$type<Record<string, unknown>>(),
     /** Why the file was refused, in words fit for the screen. */
     refusal: text("refusal"),
     /** Where the uploaded file waits until it is committed or refused. Removed afterwards. */
@@ -279,6 +288,8 @@ export const importMappings = pgTable(
     orgId: uuid("org_id").notNull().references(() => orgs.id),
     kind: text("kind").notNull(),
     mapping: jsonb("mapping").$type<Record<string, string | null>>().notNull(),
+    /** How this operator's files of this kind are read, as last confirmed. */
+    reading: jsonb("reading").$type<Record<string, unknown>>(),
     updatedAt: at("updated_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.kind] })],
@@ -371,9 +382,50 @@ export const bets = pgTable(
     payoutCents: cents("payout_cents").notNull(),
     settledAt: at("settled_at"),
     fundedByBonus: boolean("funded_by_bonus").notNull(),
+    /** The game in the operator's game list, when the file names one (Phase 10A). */
+    gameId: text("game_id"),
     importId: uuid("import_id").notNull().references(() => imports.id),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.betId] }), index("bets_player_at_idx").on(t.orgId, t.playerCode, t.placedAt)],
+);
+
+/** The operator's list of games (Phase 10A): what each game id is, and which product it belongs to. */
+export const games = pgTable(
+  "games",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    gameId: text("game_id").notNull(),
+    gameName: text("game_name").notNull(),
+    /** One of lib/engine/products.ts PRODUCTS. */
+    product: text("product").notNull(),
+    provider: text("provider"),
+    importId: uuid("import_id").notNull().references(() => imports.id),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.gameId] })],
+);
+
+/**
+ * Game sessions (Phase 10A): one row per player per session on one game. How casino play comes
+ * in. Its product is the session's own when the file gives one, else the game list's.
+ */
+export const gameSessions = pgTable(
+  "game_sessions",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    sessionId: text("session_id").notNull(),
+    playerCode: text("player_code").notNull(),
+    gameId: text("game_id").notNull(),
+    startedAt: at("started_at").notNull(),
+    endedAt: at("ended_at").notNull(),
+    rounds: integer("rounds").notNull(),
+    stakedCents: cents("staked_cents").notNull(),
+    wonCents: cents("won_cents").notNull(),
+    bonusStakedCents: cents("bonus_staked_cents"),
+    maxStakeCents: cents("max_stake_cents"),
+    product: text("product"),
+    importId: uuid("import_id").notNull().references(() => imports.id),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.sessionId] }), index("game_sessions_player_at_idx").on(t.orgId, t.playerCode, t.startedAt)],
 );
 
 export const bonuses = pgTable(
@@ -450,7 +502,8 @@ export const rollupDirty = pgTable(
 );
 
 export type MethodTotals = Record<string, { count: number; cents: number }>;
-export type ProductTotals = Record<string, { count: number; stake: number; payout: number }>;
+/** Per product: bets or sessions (count), stake, payout, and for sessions the rounds played. */
+export type ProductTotals = Record<string, { count: number; stake: number; payout: number; rounds?: number }>;
 export type Counts = Record<string, number>;
 
 /** One player, one day: the facts the rules read. */
@@ -475,7 +528,14 @@ export const playerDays = pgTable(
     betsByBand: jsonb("bets_by_band").$type<Counts>().notNull(),
     /** Bets by market group, for the usual-market signal. */
     betsByMarket: jsonb("bets_by_market").$type<Counts>().notNull(),
-    /** Payouts by the day the bet settled. This is what moves the balance. */
+    /** Game sessions started that day (Phase 10A). Their stakes and wins are in the totals above. */
+    sessionCount: integer("session_count").notNull().default(0),
+    rounds: integer("rounds").notNull().default(0),
+    /** Minutes of play on the day: every session joined, so two games at once count once. */
+    playMinutes: integer("play_minutes").notNull().default(0),
+    /** Of those, minutes between 00:00 and 05:00. */
+    nightMinutes: integer("night_minutes").notNull().default(0),
+    /** Payouts by the day the bet settled (a session's win by the day it ended). This is what moves the balance. */
     settledPayoutCents: cents("settled_payout_cents").notNull(),
     wdRequestedCount: integer("wd_requested_count").notNull(),
     wdRequestedCents: cents("wd_requested_cents").notNull(),
@@ -552,6 +612,8 @@ export const playerBaselines = pgTable(
     /** The longest the player went between betting days inside the window. */
     longestGapDays: integer("longest_gap_days"),
     medianStakeCents: cents("median_stake_cents"),
+    /** The median stake for each product: a bet's stake, or a session's stake per round (Phase 10A). */
+    medianStakeByProduct: jsonb("median_stake_by_product").$type<Record<string, number>>().notNull().default({}),
     depCount: integer("dep_count").notNull(),
     depDays: integer("dep_days").notNull(),
     depCents: cents("dep_cents").notNull(),

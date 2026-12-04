@@ -17,14 +17,15 @@ import { localDayOf } from "@/lib/week";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { bringUpToDate } from "./actions";
 import { askForRole, signedInWords } from "@/lib/role-words";
+import { GROUP_LABEL, PRODUCT_GROUPS, PRODUCT_LABEL, productOf } from "@/lib/engine/products";
+import { Segmented } from "@/components/ui/Segmented";
 
 export const metadata: Metadata = { title: "Players" };
 
 const PAGE_SIZE = 50;
 const DEFAULT_DIR: Record<PlayerSort, "asc" | "desc"> = { code: "asc", registered: "desc", last_active: "desc" };
-const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
 
-type Query = { q?: string; sort?: string; dir?: string; page?: string };
+type Query = { q?: string; sort?: string; dir?: string; page?: string; group?: string };
 
 function lockReason(r: PlayerListRow): string | null {
   if (r.selfExcluded) {
@@ -52,19 +53,22 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   const sort: PlayerSort = PLAYER_SORTS.find((s) => s === asked.sort) ?? "last_active";
   const dir = asked.dir === "asc" || asked.dir === "desc" ? asked.dir : DEFAULT_DIR[sort];
   const page = Math.max(1, Math.floor(Number(asked.page)) || 1);
+  const group = PRODUCT_GROUPS.find((g) => g === asked.group) ?? null;
 
   const now = getClock().now();
   const today = localDayOf(now);
   const orgId = session.org.id;
   const [counts, list, behind] = await Promise.all([
     countPlayers(orgId, now),
-    listPlayers(orgId, { q, sort, dir, page, pageSize: PAGE_SIZE, now }),
+    listPlayers(orgId, { q, sort, dir, page, pageSize: PAGE_SIZE, now, group }),
     modelIsBehind(orgId),
   ]);
 
-  const href = (o: { sort?: PlayerSort; dir?: "asc" | "desc"; page?: number }) => {
+  const href = (o: { sort?: PlayerSort; dir?: "asc" | "desc"; page?: number; group?: string | null }) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
+    const g = o.group === undefined ? group : o.group;
+    if (g) p.set("group", g);
     const s = o.sort ?? sort;
     const d = o.dir ?? dir;
     if (s !== "last_active" || d !== "desc") {
@@ -115,6 +119,18 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
           )}
         </section>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-[13px] font-medium text-ink-2" id="plays-label">Plays</span>
+        <Segmented
+          label="Show players who play"
+          testId="players-group"
+          segments={[
+            { label: "Anything", href: href({ group: null, page: 1 }), current: group === null },
+            ...PRODUCT_GROUPS.filter((g) => g !== "other").map((g) => ({ label: g === "casino" ? "Casino games" : GROUP_LABEL[g], href: href({ group: g, page: 1 }), current: group === g })),
+          ]}
+        />
+      </div>
 
       {/* On a wide screen the search box is in the top bar. */}
       <form action="/players" role="search" className="flex items-center gap-2 desk:hidden">
@@ -177,7 +193,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                         </span>
                       )}
                     </td>
-                    <td data-label="Products">{r.products.map((p) => PRODUCT_LABEL[p] ?? p).join(", ")}</td>
+                    <td data-label="Products">{r.products.map((p) => PRODUCT_LABEL[productOf(p)]).join(", ")}</td>
                     <td data-label="Lock">{reason ? <LockTag reason={reason} side="left" /> : <span className="text-ink-3">Not locked</span>}</td>
                   </tr>
                 );

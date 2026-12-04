@@ -8,7 +8,8 @@ import { loadStandings, refusals, standingOf } from "@/lib/guard/standing";
 import type { Week } from "@/lib/week";
 
 export * from "@/lib/lists/filters";
-import type { ListFilters } from "@/lib/lists/filters";
+import { type ListFilters, productRefusal } from "@/lib/lists/filters";
+import { getPromo } from "@/lib/guard/promo-store";
 
 export interface HeldBack {
   code: string;
@@ -74,6 +75,8 @@ export async function decide(orgId: string, codes: readonly string[], week: Week
 }
 
 export async function buildList(orgId: string, filters: ListFilters, week: Week, run: RunRecord, now: Date): Promise<BuiltList> {
+  // A list for a product this operator does not promote has nobody on it, whoever asks (Phase 10A.6).
+  if (productRefusal(filters.product, await getPromo(orgId))) return { matched: 0, included: [], held: [], heldCounts: {} };
   return decide(orgId, await candidates(orgId, filters, run), week, run, now);
 }
 

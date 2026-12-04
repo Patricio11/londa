@@ -85,8 +85,9 @@ test("the daily rollups add up to the raw rows", async () => {
       (select sum(amount_cents)::bigint from deposits where status = 'success') as dep_cents,
       (select count(*)::int from deposits where status <> 'success') as dep_failed,
       (select count(*)::int from bets) as bet_count,
-      (select sum(stake_cents)::bigint from bets) as stake,
-      (select sum(payout_cents)::bigint from bets) as payout,
+      -- Bets and game sessions both: a session's stake and wins count on the day it was played.
+      ((select sum(stake_cents) from bets) + (select coalesce(sum(staked_cents), 0) from game_sessions))::bigint as stake,
+      ((select sum(payout_cents) from bets) + (select coalesce(sum(won_cents), 0) from game_sessions))::bigint as payout,
       (select count(*)::int from withdrawals) as wd_count,
       (select sum(amount_cents)::bigint from withdrawals where status = 'paid') as wd_paid,
       (select count(*)::int from withdrawals where status = 'cancelled_by_player') as wd_cancelled,
@@ -99,6 +100,8 @@ test("the daily rollups add up to the raw rows", async () => {
       sum(bonus_cents)::bigint as bonus, sum(limit_changes)::int as limits
     from player_days`;
   expect(rolled).toEqual(raw);
+  // The market calendar reads scheduled products only: sport, racing and numbers (Phase 10A).
+  const [scheduled] = await sql`select count(*)::int as n from bets where product in ('sports', 'horse_racing', 'lucky_numbers')`;
 
   // The breakdowns hold the same totals as the plain columns.
   const [parts] = await sql`
@@ -107,7 +110,7 @@ test("the daily rollups add up to the raw rows", async () => {
       (select sum((e.value ->> 'stake')::bigint)::bigint from player_days, jsonb_each(bets_by_product) e) as by_product,
       (select sum(e.value::int)::int from player_days, jsonb_each_text(bets_by_band) e) as by_band,
       (select sum(e.value::int)::int from player_days, jsonb_each_text(bets_by_market) e) as by_market`;
-  expect(parts).toEqual({ by_method: raw!.dep_cents, by_product: raw!.stake, by_band: raw!.bet_count, by_market: raw!.bet_count });
+  expect(parts).toEqual({ by_method: raw!.dep_cents, by_product: raw!.stake, by_band: raw!.bet_count, by_market: scheduled!.n });
 });
 
 test("the balance is rebuilt from the rows, day by day", async () => {
@@ -117,6 +120,7 @@ test("the balance is rebuilt from the rows, day by day", async () => {
       select player_code, sum(c)::bigint as cents from (
         select player_code, amount_cents as c from deposits where status = 'success'
         union all select player_code, payout_cents - stake_cents from bets
+        union all select player_code, won_cents - staked_cents from game_sessions
         union all select player_code, amount_cents from bonuses
         union all select player_code, -amount_cents from withdrawals where status in ('paid', 'pending')
       ) x group by 1

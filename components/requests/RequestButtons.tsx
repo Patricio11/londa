@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
 import { askReissuePack, askReopenWeek, grantOrDecline, scoreReopenedWeek, withdraw } from "@/app/(app)/requests/actions";
+import { askPromoteAction, revokePromoteAction } from "@/app/(app)/settings/actions";
 import type { WorkState } from "@/app/(app)/work/actions";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
@@ -119,6 +120,36 @@ export function AskReissuePackButton({ month, label }: { month: string; label: s
       save="Send to the platform owner"
       hint="What is wrong with the signed pack, and what changed since. The platform owner reads this."
       testId="ask-reissue"
+    />
+  );
+}
+
+export function AskPromoteButton({ product, label }: { product: string; label: string }) {
+  return (
+    <NoteDialog
+      action={askPromoteAction}
+      fields={{ product }}
+      button="Ask the platform owner"
+      title={`Ask to promote ${label}`}
+      description="Casino products and virtual sports are promoted only after the platform owner grants it. The grant waits on the attorney's answer on casino games. Once granted, you switch the product on here."
+      save="Send to the platform owner"
+      hint="Why you want to promote it, and to whom. The platform owner reads this."
+      testId="ask-promote"
+    />
+  );
+}
+
+export function RevokePromoteButton({ orgId, product, label }: { orgId: string; product: string; label: string }) {
+  return (
+    <NoteDialog
+      action={revokePromoteAction}
+      fields={{ orgId, product }}
+      button="Take back"
+      title={`Take back the grant for ${label}`}
+      description="The product is switched off for promotion at once. Lists already saved for it can no longer be exported."
+      save="Take back the grant"
+      hint="Why the grant is taken back. The operator reads this in its audit log."
+      testId="revoke-promote"
     />
   );
 }

@@ -1,8 +1,9 @@
 import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { importMappings, imports, orgMembers } from "@/db/schema";
+import { importMappings, imports, orgMembers, orgs } from "@/db/schema";
 import type { NewestImport } from "@/lib/freshness";
 import type { Mapping } from "@/lib/import/kinds";
+import type { Reading } from "@/lib/import/read";
 
 export type ImportStatus = "uploaded" | "checked" | "committed" | "refused" | "abandoned";
 export type ImportRecord = typeof imports.$inferSelect;
@@ -70,9 +71,26 @@ export async function getSavedMapping(orgId: string, kind: string): Promise<Mapp
   return row?.mapping ?? null;
 }
 
-export async function saveMapping(orgId: string, kind: string, mapping: Mapping, now: Date): Promise<void> {
+/** The operator's time zone: a time written without an offset is a time there. */
+export async function getOrgZone(orgId: string): Promise<string> {
+  const [row] = await db.select({ timezone: orgs.timezone }).from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  return row?.timezone ?? "Africa/Johannesburg";
+}
+
+/** What this operator confirmed last time for this kind of file: its columns and how its values read. */
+export async function getSavedShape(orgId: string, kind: string): Promise<{ mapping: Mapping; reading: Reading | null } | null> {
+  const [row] = await db
+    .select({ mapping: importMappings.mapping, reading: importMappings.reading })
+    .from(importMappings)
+    .where(and(eq(importMappings.orgId, orgId), eq(importMappings.kind, kind)))
+    .limit(1);
+  return row ? { mapping: row.mapping, reading: (row.reading as Reading | null) ?? null } : null;
+}
+
+export async function saveMapping(orgId: string, kind: string, mapping: Mapping, now: Date, reading: Reading | null = null): Promise<void> {
+  const shape = { mapping, reading: reading as Record<string, unknown> | null, updatedAt: now };
   await db
     .insert(importMappings)
-    .values({ orgId, kind, mapping, updatedAt: now })
-    .onConflictDoUpdate({ target: [importMappings.orgId, importMappings.kind], set: { mapping, updatedAt: now } });
+    .values({ orgId, kind, ...shape })
+    .onConflictDoUpdate({ target: [importMappings.orgId, importMappings.kind], set: shape });
 }

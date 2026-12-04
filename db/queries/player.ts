@@ -90,34 +90,42 @@ export async function getPlayerScore(orgId: string, run: RunRecord, code: string
 export async function getTraceEvents(orgId: string, code: string, from: Date, to: Date): Promise<TraceEvent[]> {
   const a = from.toISOString();
   const b = to.toISOString();
-  const rows = await sql<Array<{ at: number; kind: TraceEvent["kind"]; a: string | null; b: string | null; cents: number | null; cents2: number | null }>>`
-    select (extract(epoch from at) * 1000)::float8 as at, kind, a, b, cents::float8 as cents, cents2::float8 as cents2 from (
-      select at, 'deposit' as kind, method as a, status as b, amount_cents as cents, null::bigint as cents2
+  const rows = await sql<
+    Array<{ at: number; kind: TraceEvent["kind"]; a: string | null; b: string | null; cents: number | null; cents2: number | null; started: number | null; rounds: number | null }>
+  >`
+    select (extract(epoch from at) * 1000)::float8 as at, kind, a, b, cents::float8 as cents, cents2::float8 as cents2,
+      (extract(epoch from started) * 1000)::float8 as started, rounds from (
+      select at, 'deposit' as kind, method as a, status as b, amount_cents as cents, null::bigint as cents2, null::timestamptz as started, null::int as rounds
         from deposits where org_id = ${orgId} and player_code = ${code} and at >= ${a}::timestamptz and at < ${b}::timestamptz
       union all
-      select placed_at, 'bet', product, market_group, stake_cents, case when settled_at < ${b}::timestamptz then payout_cents end
+      select placed_at, 'bet', product, market_group, stake_cents, case when settled_at < ${b}::timestamptz then payout_cents end, null, null
         from bets where org_id = ${orgId} and player_code = ${code} and placed_at >= ${a}::timestamptz and placed_at < ${b}::timestamptz
       union all
-      select settled_at, 'payout', product, market_group, payout_cents, null
+      select settled_at, 'payout', product, market_group, payout_cents, null, null, null
         from bets where org_id = ${orgId} and player_code = ${code} and payout_cents > 0 and settled_at >= ${a}::timestamptz and settled_at < ${b}::timestamptz
       union all
-      select requested_at, 'withdrawal', null, null, amount_cents, null
+      select requested_at, 'withdrawal', null, null, amount_cents, null, null, null
         from withdrawals where org_id = ${orgId} and player_code = ${code} and requested_at >= ${a}::timestamptz and requested_at < ${b}::timestamptz
       union all
-      select completed_at, case status when 'paid' then 'wd_paid' when 'cancelled_by_player' then 'wd_cancelled' else 'wd_rejected' end, null, null, amount_cents, null
+      select completed_at, case status when 'paid' then 'wd_paid' when 'cancelled_by_player' then 'wd_cancelled' else 'wd_rejected' end, null, null, amount_cents, null, null, null
         from withdrawals where org_id = ${orgId} and player_code = ${code} and status in ('paid', 'cancelled_by_player', 'rejected')
           and completed_at >= ${a}::timestamptz and completed_at < ${b}::timestamptz
       union all
-      select granted_at, 'bonus', kind, null, amount_cents, null
+      select granted_at, 'bonus', kind, null, amount_cents, null, null, null
         from bonuses where org_id = ${orgId} and player_code = ${code} and granted_at >= ${a}::timestamptz and granted_at < ${b}::timestamptz
       union all
-      select wagering_met_at, 'bonus_met', kind, null, amount_cents, null
+      select wagering_met_at, 'bonus_met', kind, null, amount_cents, null, null, null
         from bonuses where org_id = ${orgId} and player_code = ${code} and wagering_met_at >= ${a}::timestamptz and wagering_met_at < ${b}::timestamptz
       union all
-      select at, 'limit', kind, null, old_value, new_value
+      select at, 'limit', kind, null, old_value, new_value, null, null
         from limit_changes where org_id = ${orgId} and player_code = ${code} and at >= ${a}::timestamptz and at < ${b}::timestamptz
+      union all
+      -- A game session sits where it ended: what it won or lost reaches the balance then.
+      select s.ended_at, 'session', coalesce(g.game_name, s.game_id), coalesce(s.product, g.product, 'other'), s.staked_cents, s.won_cents, s.started_at, s.rounds
+        from game_sessions s left join games g on g.org_id = s.org_id and g.game_id = s.game_id
+        where s.org_id = ${orgId} and s.player_code = ${code} and s.ended_at >= ${a}::timestamptz and s.ended_at < ${b}::timestamptz
     ) e order by at`;
-  return rows.map((r) => ({ at: r.at, kind: r.kind, a: r.a, b: r.b, cents: r.cents, cents2: r.cents2 }));
+  return rows.map((r) => ({ at: r.at, kind: r.kind, a: r.a, b: r.b, cents: r.cents, cents2: r.cents2, startedAt: r.started, rounds: r.rounds }));
 }
 
 /** The estimated balance at the end of the day before `fromDay`. Zero before the first row seen. */

@@ -1,12 +1,21 @@
 // The evidence pack as a document (DESIGN.md 6: the document sheet). Pure: the same figures
-// always give the same characters, so a signed pack can be stored, hashed and compared. Four
-// A4 pages, serif, black on white, the level marks drawn in black. No player code appears.
+// always give the same characters, so a signed pack can be stored, hashed and compared. Five
+// A4 pages (four in a pack made before Phase 10A), serif, black on white, the level marks drawn in black. No player code appears.
 
+import { GROUP_LABEL, GROUP_OF, PRODUCT_GROUPS, PRODUCT_LABEL, type Product } from "@/lib/engine/products";
+
+/** "sports, horse racing and lucky numbers". */
+function words(products: readonly string[]): string {
+  const names = products.map((p) => (PRODUCT_LABEL[p as Product] ?? p).toLowerCase());
+  if (names.length === 0) return "nothing";
+  return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId } from "@/lib/engine/types";
 import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
 import { LOCK_REASON_LABEL, VISIBLE_LOCKS } from "@/lib/guard/promotable";
-import type { PackDocument, Response } from "@/lib/pack/figures";
+import { KIND_LABEL } from "@/lib/import/kinds";
+import type { PackDocument, PackGames, Response } from "@/lib/pack/figures";
 import { DEADLINE_WORDS } from "@/lib/work/clocks";
 import { durationWords } from "@/lib/results/compare";
 import { PROTECT_ACTION_LABEL, type ProtectAction } from "@/lib/work/kinds";
@@ -27,9 +36,6 @@ const plural = (count: number, one: string, many: string) => `${n(count)} ${coun
 /** The level marks, as on the lists: one, two or three strokes. Drawn with borders so they print. */
 const marks = (count: number) => `<span class="lp-marks" aria-hidden="true">${"<i></i>".repeat(count)}</span>`;
 
-const KIND_LABEL: Record<string, string> = {
-  players: "Players", deposits: "Deposits", withdrawals: "Withdrawals", bets: "Bets", bonuses: "Bonuses", limits: "Limit changes", sends: "Messages sent",
-};
 
 export const PACK_CSS = `
 .lp{color:#000;font-family:"Source Serif 4 Variable","Source Serif 4",Georgia,serif;font-size:10.5pt;line-height:1.42;display:flex;flex-direction:column;align-items:center;gap:24px}
@@ -94,7 +100,10 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
   const state = signature ? `Signed by ${esc(signature.name)}, ${esc(formatDateTime(signature.at))}` : "Draft. Not signed.";
   const scored = doc.weeks.filter((w) => w.asOf !== null);
   const sample = doc.operator.isSample ? `<p class="lp-sample">Sample data. These players are not real.</p>` : "";
-  const pages = 4;
+  // A pack made before Phase 10A has no every-game section, and keeps its four pages and its numbering.
+  const games = doc.games;
+  const pages = games ? 5 : 4;
+  const later = games ? 1 : 0;
 
   const head = `${sample}<header class="lp-head"><div><p class="lp-op">${esc(doc.operator.name)}</p><p>Licence number ${esc(doc.operator.licenceNumber ?? "not on record")}${doc.operator.licensingBoard ? `, ${esc(doc.operator.licensingBoard)}` : ""}</p></div><div><p>Player protection evidence pack</p><p>${esc(doc.month.label)}</p></div></header>`;
   const foot = (page: number) => `<footer class="lp-foot"><span>${esc(doc.operator.name)}. Evidence pack, ${esc(doc.month.label)}. ${state}</span><span>Page ${page} of ${pages}</span></footer>`;
@@ -178,10 +187,12 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
       `</div>`,
   );
 
-  // Page 4: rule sets, imports, signature.
+  const gamesPage = games ? page(4, gamesSection(games)) : "";
+
+  // The last page: rule sets, imports, signature.
   const four = page(
-    4,
-    `<div class="lp-sec"><h2>6. Rule sets in force</h2>` +
+    4 + later,
+    `<div class="lp-sec"><h2>${6 + later}. Rule sets in force</h2>` +
       (doc.ruleSets.length === 0
         ? `<p>No list was built in this month, so no rule set was used.</p>`
         : `<div class="lp-wrap"><table><thead><tr><th>Version</th><th>Made</th><th>Used for</th><th>Note</th></tr></thead><tbody>` +
@@ -191,11 +202,11 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
         ? `<p class="lp-note">Rules not used: ${doc.skipped.map((s) => `${esc(SIGNAL_NAME[s.signalId as SignalId] ?? s.signalId)} (${esc(s.why.replace(/\.$/, ""))})`).join("; ")}.</p>`
         : "") +
       `</div>` +
-      `<div class="lp-sec"><h2>7. Imports covering the period</h2>` +
+      `<div class="lp-sec"><h2>${7 + later}. Imports covering the period</h2>` +
       (doc.imports.length === 0
         ? `<p>No committed import holds data for this month.</p>`
         : `<div class="lp-wrap"><table><thead><tr><th>File</th><th>Holds</th><th>Data from</th><th>Data to</th><th class="r">Rows</th><th>Imported</th></tr></thead><tbody>` +
-          doc.imports.map((i) => `<tr><td>${esc(i.fileName)}</td><td>${esc(KIND_LABEL[i.kind] ?? i.kind)}</td><td>${i.dataFrom ? day(i.dataFrom) : ""}</td><td>${i.dataTo ? day(i.dataTo) : ""}</td><td class="r">${n(i.rows)}</td><td>${esc(formatDateTime(new Date(i.committedAt)))}${i.by ? `, ${esc(i.by)}` : ""}</td></tr>`).join("") +
+          doc.imports.map((i) => `<tr><td>${esc(i.fileName)}</td><td>${esc(KIND_LABEL[i.kind as keyof typeof KIND_LABEL] ?? i.kind)}</td><td>${i.dataFrom ? day(i.dataFrom) : ""}</td><td>${i.dataTo ? day(i.dataTo) : ""}</td><td class="r">${n(i.rows)}</td><td>${esc(formatDateTime(new Date(i.committedAt)))}${i.by ? `, ${esc(i.by)}` : ""}</td></tr>`).join("") +
           `</tbody></table></div>`) +
       `</div>` +
       `<div class="lp-sec"><h2>Signature</h2>` +
@@ -208,7 +219,31 @@ export function renderPack(doc: PackDocument, signature: Signature | null): stri
       `</div>`,
   );
 
-  return `<style>${PACK_CSS}</style><div class="lp">${one}${two}${three}${four}</div>`;
+  return `<style>${PACK_CSS}</style><div class="lp">${one}${two}${three}${gamesPage}${four}</div>`;
+}
+
+/** Section 6 (Phase 10A): who on Protect plays what, sittings of four hours or longer, and promotions refused for a product. */
+function gamesSection(g: PackGames): string {
+  const groups = PRODUCT_GROUPS.filter((k) => k !== "other" || g.protectByGroup.other > 0);
+  return (
+    `<div class="lp-sec"><h2>6. Every game the players play</h2>` +
+    `<div class="lp-wrap"><table><thead><tr><th>Kind of game played</th><th class="r">Players on Protect in the month</th></tr></thead><tbody>` +
+    groups.map((k) => `<tr><td>${esc(k === "casino" ? "Casino games" : GROUP_LABEL[k])}</td><td class="r">${n(g.protectByGroup[k])}</td></tr>`).join("") +
+    `</tbody></table></div>` +
+    `<p class="lp-note">Betting is sports, horse racing and virtual sports. Numbers is lucky numbers. Casino games are slots, live casino, table games, and crash and instant games. A player who plays two kinds is counted under both. The same signals watch every product: losses, deposits, time and the pace of play.</p>` +
+    (g.longSittings === null
+      ? `<p data-pack="sittings">No game sessions file has been imported, so this pack cannot say how long players sat at casino games.</p>`
+      : `<p data-pack="sittings">${plural(g.longSittings.sittings, "sitting of four hours or longer", "sittings of four hours or longer")} ended in the month, by ${plural(g.longSittings.players, "player", "players")}. A sitting joins game sessions with less than 15 minutes between them, on any game.</p>`) +
+    `<p data-pack="casino">When this pack was made the operator promoted ${esc(words(g.promoted ?? ["sports", "horse_racing", "lucky_numbers"]))}. ${
+      (g.promoted ?? []).some((p) => GROUP_OF[p as Product] === "casino")
+        ? "A casino product is promoted only after the platform owner grants it."
+        : "No casino product was promoted."
+    } A promotional list is built only for a promoted product, and every player who plays nothing promoted is left out: ${plural(g.notPromotedHeldBack, "place on a list was", "places on lists were")} withheld for that reason in the month. ${
+      g.productRefusals === 0
+        ? "Nobody asked for a promotional list for a product that is not promoted."
+        : `${plural(g.productRefusals, "request for a promotional list for a product that is not promoted was", "requests for a promotional list for a product that is not promoted were")} refused, each one recorded in the audit log with who asked.`
+    }</p></div>`
+  );
 }
 
 /** Section 5's last word: what the operator's own sending tool sent, read against who was held back. */

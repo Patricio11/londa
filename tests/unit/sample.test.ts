@@ -2,7 +2,7 @@ import { parse } from "csv-parse/sync";
 import { describe, expect, it } from "vitest";
 import { HEADERS, LINE } from "@/lib/sample/csv";
 import { generateBookmaker, type GenOptions } from "@/lib/sample/generate";
-import type { BetRow, BonusRow, DepositRow, LimitRow, PlayerRow, Sink, WithdrawalRow } from "@/lib/sample/ledger";
+import type { BetRow, BonusRow, DepositRow, GameRow, LimitRow, PlayerRow, SessionRow, Sink, WithdrawalRow } from "@/lib/sample/ledger";
 import { atLocal } from "@/lib/sample/ledger";
 import { PLANTED_COUNT } from "@/lib/sample/planted";
 import type { SendRow } from "@/lib/sample/sends";
@@ -17,10 +17,11 @@ function collect(o: GenOptions) {
   const got = {
     players: [] as PlayerRow[], deposits: [] as DepositRow[], withdrawals: [] as WithdrawalRow[],
     bets: [] as BetRow[], bonuses: [] as BonusRow[], limits: [] as LimitRow[], sends: [] as SendRow[],
+    games: [] as GameRow[], sessions: [] as SessionRow[],
   };
   const sink: Sink = {
     player: (r) => got.players.push(r), deposit: (r) => got.deposits.push(r), withdrawal: (r) => got.withdrawals.push(r),
-    bet: (r) => got.bets.push(r), bonus: (r) => got.bonuses.push(r), limit: (r) => got.limits.push(r), send: (r) => got.sends.push(r),
+    bet: (r) => got.bets.push(r), game: (r) => got.games.push(r), session: (r) => got.sessions.push(r), bonus: (r) => got.bonuses.push(r), limit: (r) => got.limits.push(r), send: (r) => got.sends.push(r),
   };
   return { got, manifest: generateBookmaker(o, sink) };
 }
@@ -45,6 +46,8 @@ describe("the sample bookmaker", () => {
     expect(new Set(a.got.deposits.map((r) => r.deposit_id)).size).toBe(a.got.deposits.length);
     expect(new Set(a.got.bets.map((r) => r.bet_id)).size).toBe(a.got.bets.length);
     expect(new Set(a.got.withdrawals.map((r) => r.withdrawal_id)).size).toBe(a.got.withdrawals.length);
+    expect(new Set(a.got.sessions.map((r) => r.session_id)).size).toBe(a.got.sessions.length);
+    expect(new Set(a.got.games.map((r) => r.game_id)).size).toBe(a.got.games.length);
   });
 
   it("writes nothing after the last day of data, and nobody stakes money they do not have", () => {
@@ -68,8 +71,8 @@ describe("the sample bookmaker", () => {
     const keep = new Set(a.manifest.planted.flatMap((p) => p.expect.keep));
     const protect = new Set(a.manifest.planted.flatMap((p) => p.expect.protect));
     expect([...keep].sort()).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7"]);
-    // P9 and P10 are off, so they have no planted player.
-    expect([...protect].sort()).toEqual(["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]);
+    // P10 is off, so it has no planted player. Every signal of Phase 10A has one.
+    expect([...protect].sort()).toEqual(["P1", "P11", "P12", "P13", "P14", "P15", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"]);
   });
 
   it("plants the patterns as described", () => {
@@ -113,7 +116,7 @@ describe("the sample bookmaker", () => {
 
   it("writes files that the importer accepts without setting one row aside", () => {
     const now = new Date("2026-12-03T08:00:00+02:00");
-    const check = <T,>(kind: FileKind, rows: T[], line: (r: T) => string) => {
+    const check = <T,>(kind: FileKind & keyof typeof HEADERS, rows: T[], line: (r: T) => string) => {
       const headers = HEADERS[kind].split(",");
       const mapping: Mapping = Object.fromEntries(FIELDS[kind].map((f) => [f.name, f.name]));
       for (const row of rows) {
@@ -127,6 +130,8 @@ describe("the sample bookmaker", () => {
     check("deposits", a.got.deposits, LINE.deposits);
     check("withdrawals", a.got.withdrawals, LINE.withdrawals);
     check("bets", a.got.bets, LINE.bets);
+    check("games", a.got.games, LINE.games);
+    check("sessions", a.got.sessions, LINE.sessions);
     check("bonuses", a.got.bonuses, LINE.bonuses);
     check("limits", a.got.limits, LINE.limits);
     check("sends", a.got.sends, LINE.sends);

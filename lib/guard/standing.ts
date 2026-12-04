@@ -4,7 +4,9 @@
 
 import { sql } from "@/db/client";
 import { drawnForComparison } from "@/lib/guard/comparison";
-import { type LockReason, type PlayerStanding, promotable, UNKNOWN_STANDING } from "@/lib/guard/promotable";
+import { playsNothingPromoted } from "@/lib/guard/promoted";
+import { getPromo } from "@/lib/guard/promo-store";
+import { type LockReason, NOT_LOCKS, type PlayerStanding, promotable, UNKNOWN_STANDING } from "@/lib/guard/promotable";
 import { type LocalDay, type Week } from "@/lib/week";
 
 export interface Standing extends PlayerStanding {
@@ -32,12 +34,14 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
   const until = new Date(Math.min(o.now.getTime(), o.week.end.getTime())).toISOString();
   const asOf = ISO(o.week.monday - 1);
   const one = o.code ?? null;
+  const promo = await getPromo(orgId);
   const rows = await sql<
     Array<{
       player_code: string; marketing_opt_in: boolean; self_excluded: boolean; exclusion_applied_at: string | null; exclusion_ends_at: string | null;
       break_until: string | null; protect_level: string | null; keep_level: string | null;
       lock_id: string | null; lock_level: string | null; lock_since: string | null; lock_last: string | null;
       review_id: string | null; review_since: string | null; review_by: string | null; review_note: string | null; review_at: string | null;
+      products: string[] | null;
     }>
   >`
     select p.player_code, p.marketing_opt_in,
@@ -46,8 +50,10 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
       case when p.break_until > ${at}::timestamptz then p.break_until end as break_until,
       rp.protect_level, rp.keep_level,
       lk.id as lock_id, lk.level as lock_level, lk.since::text as lock_since, lk.last_harm_as_of::text as lock_last,
-      rv.id as review_id, rv.since::text as review_since, rv.placed_by_label as review_by, rv.place_note as review_note, rv.created_at as review_at
+      rv.id as review_id, rv.since::text as review_since, rv.placed_by_label as review_by, rv.place_note as review_note, rv.created_at as review_at,
+      pf.products
     from players p
+    left join player_facts pf on pf.org_id = p.org_id and pf.player_code = p.player_code
     left join run_players rp on rp.org_id = p.org_id and rp.run_id = ${o.runId}::uuid and rp.player_code = p.player_code
     left join lateral (
       select id, level, since, last_harm_as_of from locks l
@@ -75,6 +81,7 @@ export async function loadStandings(orgId: string, o: { week: Week; runId: strin
       underReview: r.review_id !== null,
       marketingOptIn: r.marketing_opt_in,
       inComparisonGroup: false,
+      notPromoted: playsNothingPromoted(r.products ?? [], promo),
       lock: r.lock_id ? { id: r.lock_id, level: lockLevel!, since: r.lock_since!, lastHarmAsOf: r.lock_last ?? r.lock_since! } : null,
       review: r.review_id
         ? { id: r.review_id, since: r.review_since!, by: r.review_by ?? "", note: r.review_note ?? "", at: new Date(r.review_at!) }
@@ -106,5 +113,5 @@ export function refusals(standing: PlayerStanding): readonly LockReason[] {
 
 /** The refusals that are locks on screen: everything but consent and the comparison group. */
 export function lockReasons(standing: PlayerStanding): LockReason[] {
-  return refusals(standing).filter((r) => r !== "no_marketing_consent" && r !== "comparison_group");
+  return refusals(standing).filter((r) => !NOT_LOCKS.includes(r));
 }

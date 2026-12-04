@@ -363,6 +363,26 @@ test("an integration's key is kept encrypted and never shown again; it is tested
   expect(JSON.stringify(log)).not.toContain(KEY);
 });
 
+test("the platform owner takes a promotion grant back on the operator's page, and it is switched off at once", async () => {
+  const owner = people.owner!.page;
+  await sql`update orgs set promo_products = '{"on":["sports","horse_racing","lucky_numbers","slots"],"granted":["slots"]}'::jsonb where id = ${sample.orgId}`;
+  await owner.goto(`/platform/operators/${sample.orgId}`);
+  const grant = owner.locator('[data-testid="promo-grant"][data-product="slots"]');
+  await expect(grant).toContainText("Granted and switched on");
+  await expect(owner.getByTestId("promo-grants")).toContainText("slots");
+  await owner.getByTestId("promo-grants").screenshot({ path: "screenshots/phase-10a/19-owner-promo-grants.png" });
+  await grant.getByTestId("revoke-promote").click();
+  const sure = owner.getByRole("dialog");
+  await sure.getByRole("textbox", { name: /Note/ }).fill("Taken back until the attorney answers.");
+  await sure.getByRole("button", { name: "Take back the grant" }).click();
+  await expect(sure).toBeHidden();
+  await expect(owner.locator('[data-testid="promo-grant"]')).toHaveCount(0);
+  const [org] = await sql`select promo_products from orgs where id = ${sample.orgId}`;
+  expect(org!.promo_products).toEqual({ on: ["sports", "horse_racing", "lucky_numbers"], granted: [] });
+  const [taken] = await sql`select subject_type, subject_id, reason from audit_log where org_id = ${sample.orgId} and action = 'settings.changed' order by id desc limit 1`;
+  expect(taken).toMatchObject({ subject_type: "promotion", subject_id: "Slots", reason: "Taken back until the attorney answers." });
+});
+
 test("the demo still needs no sign-in, its switcher never reaches a real person, and its platform owner has no console", async ({ page }) => {
   await page.goto("/desk");
   await expect(page.getByTestId("current-role")).toHaveText("Operator admin");

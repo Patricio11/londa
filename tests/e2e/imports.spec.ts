@@ -28,7 +28,7 @@ test("the import history starts empty and says what will appear", async ({ page 
   await page.goto("/imports");
   await expect(page.getByTestId("imports-empty")).toContainText("No files have been imported yet.");
   await page.getByRole("link", { name: "Import files" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Upload" })).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem").filter({ hasText: "Upload" })).toHaveAttribute("aria-current", "step");
   await page.screenshot({ path: `${SHOTS}/1-upload.png`, fullPage: true });
 });
 
@@ -39,12 +39,14 @@ test("the generated files import through the screens", async ({ page }) => {
     await upload(page, file.path);
 
     // First time for each kind: the columns are matched by name and shown for confirmation.
-    await expect(page.getByRole("listitem").filter({ hasText: "Match columns" })).toHaveAttribute("aria-current", "step");
-    await expect(page.getByRole("combobox", { name: /Player code · required/ })).toContainText("player_code");
+    await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem").filter({ hasText: "Match columns" })).toHaveAttribute("aria-current", "step");
+    // The game list is the one file with no player in it.
+    if (kind !== "games") await expect(page.getByRole("combobox", { name: /Player code · required/ })).toContainText("player_code");
+    else await expect(page.getByRole("combobox", { name: /Game id · required/ })).toContainText("game_id");
     if (i === 1) await page.screenshot({ path: `${SHOTS}/2-match-columns.png`, fullPage: true });
     await page.getByRole("button", { name: "Check the file" }).click();
 
-    await expect(page.getByRole("listitem").filter({ hasText: "Check" })).toHaveAttribute("aria-current", "step");
+    await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem").filter({ hasText: "Check" })).toHaveAttribute("aria-current", "step");
     await expect(page.getByTestId("check-read")).toHaveText(formatCount(file.rows));
     await expect(page.getByTestId("check-ok")).toHaveText(formatCount(file.rows));
     await expect(page.getByTestId("check-aside")).toHaveText("0");
@@ -68,7 +70,7 @@ test("the generated files import through the screens", async ({ page }) => {
              (select count(*)::int from limit_changes where org_id = ${org!.id}) as limits,
              (select count(*)::int from audit_log where action = 'import.committed') as audited`;
     expect(counts).toMatchObject({
-      players: files.players.rows, deposits: files.deposits.rows, bets: files.bets.rows, limits: files.limits.rows, audited: 7,
+      players: files.players.rows, deposits: files.deposits.rows, bets: files.bets.rows, limits: files.limits.rows, audited: SAMPLE_FILES.length,
     });
   } finally {
     await sql.end();
@@ -85,7 +87,7 @@ test("the freshness line shows the right date after the import", async ({ page }
 test("a re-import adds zero rows, and week two skips the column step", async ({ page }) => {
   await upload(page, files.deposits.path);
   // The saved mapping fits, so the file went straight to the check.
-  await expect(page.getByRole("listitem").filter({ hasText: "Check" })).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem").filter({ hasText: "Check" })).toHaveAttribute("aria-current", "step");
   await expect(page.getByTestId("same-file-note")).toContainText("This exact file was already imported");
   await page.screenshot({ path: `${SHOTS}/5-same-file-again.png`, fullPage: true });
   await page.getByRole("button", { name: /^Commit / }).click();
@@ -155,10 +157,15 @@ test("bad rows are set aside with a reason and do not stop the good rows", async
     ].join("\n") + "\n",
   );
   await upload(page, path);
+  // "bitcoin" is a word nobody has answered, so the file stops at the columns for the admin to see it (Phase 10A.7).
+  await expect(page.locator('[data-testid="file-word"][data-word="bitcoin"]')).toHaveAttribute("data-matched", "no");
+  await expect(page.getByTestId("words-unanswered")).toHaveAttribute("data-count", "1");
+  // Left unanswered: its row is set aside with the reason, like any other bad row.
+  await page.getByRole("button", { name: "Check the file" }).click();
   await expect(page.getByTestId("check-read")).toHaveText("6");
   await expect(page.getByTestId("check-ok")).toHaveText("2");
   await expect(page.getByTestId("check-aside")).toHaveText("4");
-  await expect(page.getByText('Amount (cents) is not above zero: "-200"')).toBeVisible();
+  await expect(page.getByText('Amount is not above zero: "-200"')).toBeVisible();
   await expect(page.getByText("The same id appears earlier in this file").first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/7-rows-set-aside.png`, fullPage: true });
 
@@ -187,7 +194,7 @@ test("a file can be discarded before it is committed", async ({ page }) => {
   await page.getByTestId("kind-select").click();
   await page.getByRole("option", { name: "Deposits" }).click();
   await page.getByRole("button", { name: "Check the file" }).click();
-  await expect(page.locator("p[role=alert]")).toContainText("Choose a column for: Deposit id, Player code, When, Amount (cents), Method, Status.");
+  await expect(page.locator("p[role=alert]")).toContainText("Choose a column for: Deposit id, Player code, When, Amount, Method, Status.");
   await page.getByRole("button", { name: "Discard this file" }).click();
   await expect(page).toHaveURL(/\/imports$/);
   await expect(page.getByText("mystery.csv")).toHaveCount(0);
@@ -210,7 +217,7 @@ test("only an operator admin can upload: the server refuses everyone else", asyn
 test("the history lists every file, and every screen holds at 1280px, 820px and 360px", async ({ page }) => {
   await page.goto("/imports");
   const table = page.getByTestId("imports-table");
-  await expect(table.locator('tbody tr[data-status="committed"]')).toHaveCount(9);
+  await expect(table.locator('tbody tr[data-status="committed"]')).toHaveCount(SAMPLE_FILES.length + 2);
   await expect(table.locator('tbody tr[data-status="refused"]')).toHaveCount(2);
   await expect(table).toContainText("Mon 24 Aug to Sun 29 Nov 2026");
   await page.screenshot({ path: `${SHOTS}/8-history.png`, fullPage: true });

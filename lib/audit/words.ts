@@ -59,7 +59,7 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];
 
-const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks", week: "Week", request: "Request", invitation: "Invitation", operator: "Operator", integration: "Integration" };
+const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks", week: "Week", request: "Request", invitation: "Invitation", operator: "Operator", integration: "Integration", promotion: "Promotion of" };
 
 /** What the entry was about: "Player P-10134", "Pack 2026-11". A promo list or an import shows its name when the entry kept one. */
 export function subjectWords(type: string | null, id: string | null, meta: Record<string, unknown> | null): string {

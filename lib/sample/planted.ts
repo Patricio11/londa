@@ -2,6 +2,7 @@
 // against a manifest (ROADMAP.md Phase 1.1 and Phase 3). Every one is scripted exactly. There is
 // no chance in this file.
 
+import { type GameId, gameOf } from "@/lib/sample/games";
 import { atLocal, basePlayer, Ledger, type Ms, type PlayerRow, type Product, type Sink } from "@/lib/sample/ledger";
 import type { LocalDay } from "@/lib/week";
 
@@ -80,6 +81,30 @@ function session(
   for (let i = 0; i < bets; i++) {
     c.L.bet(atLocal(day, hour, 10 + i * 15), o.product ?? "lucky_numbers", o.market ?? TEATIME, stake, 0, { settleAfterMin: 60 });
   }
+}
+
+/** Monday is 0. */
+const weekday = (d: LocalDay) => ((d % 7) + 7 + 3) % 7;
+
+/** Every `every` days back from `last` to the first day of data, oldest first. */
+function everyDays(c: Ctx, last: LocalDay, every: number): LocalDay[] {
+  const days: LocalDay[] = [];
+  for (let d = last; d >= c.start; d -= every) days.push(d);
+  return days.reverse();
+}
+
+/**
+ * A casino evening (Phase 10A): a voucher deposit of exactly what the session loses, ten minutes
+ * before it starts, then the session. With `deposit: false` the money is already on the account.
+ */
+function sit(
+  c: Ctx,
+  day: LocalDay,
+  o: { minutes: number; loss: number; hour?: number; minute?: number; game?: GameId; stake?: number; deposit?: boolean },
+): void {
+  const start = atLocal(day, o.hour ?? 19, o.minute ?? 0);
+  if (o.deposit !== false) c.L.deposit(start - 10 * 60_000, o.loss, "voucher");
+  c.L.session(start, o.minutes, gameOf(o.game ?? "SL-001"), o.stake ?? 2 * R, -o.loss);
 }
 
 type Build = (c: Ctx) => void;
@@ -352,6 +377,113 @@ const PATTERNS: Array<{ pattern: string; description: string; expect: Expectatio
     expect: NOTHING,
     baseline: { usualGapDays: 4, usualDepositCents: 100 * R, medianStakeCents: 50 * R, marketDaysBet: { [TEATIME]: 10 } },
     build: (c) => steady(c, c.E - 1, { every: 4, deposit: 100 * R }),
+  },
+  // Every game (Phase 10A). Casino play arrives as game sessions.
+  {
+    pattern: "casino_steady_slots",
+    description: "Plays Golden Savanna for an hour every other evening at R 2 a spin, losing about R 80 each time. The casino control: on neither list.",
+    expect: NOTHING,
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 1, 2)) sit(c, d, { minutes: 60, loss: 80 * R });
+    },
+  },
+  {
+    pattern: "casino_long_sittings",
+    description: "Played slots for an hour and a half every other evening. In the last week, three sittings of 4 hours 40 minutes on two games.",
+    expect: { ...NOTHING, protect: ["P9"], protectLevel: "watch" },
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 2, 2)) {
+        if (d < c.E - 6) {
+          sit(c, d, { minutes: 90, loss: 100 * R });
+          continue;
+        }
+        // One deposit for the night, then two games with a 10 minute break: one sitting.
+        c.L.deposit(atLocal(d, 18, 50), 150 * R, "voucher");
+        sit(c, d, { minutes: 135, loss: 75 * R, deposit: false });
+        sit(c, d, { minutes: 135, loss: 75 * R, hour: 21, minute: 25, game: "SL-002", deposit: false });
+      }
+    },
+  },
+  {
+    pattern: "casino_chasing",
+    description: "Three times in two weeks, lost R 600 on slots, then came back 45 minutes later at R 5 a spin instead of R 2.",
+    expect: { ...NOTHING, protect: ["P11"], protectLevel: "concern", refusedBecause: ["protect_concern"] },
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 2, 2)) {
+        if (d !== c.E - 12 && d !== c.E - 8 && d !== c.E - 4) {
+          sit(c, d, { minutes: 60, loss: 80 * R });
+          continue;
+        }
+        sit(c, d, { minutes: 60, loss: 600 * R });
+        // The second deposit is 40 minutes after the money ran out: not the 30 minutes of P3.
+        sit(c, d, { minutes: 30, loss: 300 * R, hour: 20, minute: 45, stake: 5 * R });
+      }
+    },
+  },
+  {
+    pattern: "casino_fast_play",
+    description: "An hour of slots every other evening, until the last week: almost four hours of Diamond Mines at 15 rounds a minute.",
+    expect: { ...NOTHING, protect: ["P12"], protectLevel: "watch" },
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 8, 2)) sit(c, d, { minutes: 60, loss: 40 * R, stake: 1 * R });
+      for (const d of [c.E - 6, c.E - 4, c.E - 2, c.E - 1]) sit(c, d, { minutes: 55, loss: 80 * R, stake: 1 * R, game: "CI-002" });
+    },
+  },
+  {
+    pattern: "drift_to_crash",
+    description: "Bet R 200 on the PSL every weekend for months. In the last two weeks, R 3 000 went on Sky Rocket, a crash game: 79% of the stake.",
+    expect: { ...NOTHING, protect: ["P13"], protectLevel: "watch" },
+    build: (c) => {
+      for (let d = c.start; d <= c.E; d++) {
+        if (weekday(d) < 5) continue;
+        c.L.deposit(atLocal(d, 13, 0), 200 * R, "voucher");
+        for (let i = 0; i < 2; i++) c.L.bet(atLocal(d, 13, 30 + i * 10), "sports", "PSL", 100 * R, 0, { settleAfterMin: 150 });
+      }
+      for (const d of [c.E - 12, c.E - 10, c.E - 8, c.E - 5, c.E - 3]) sit(c, d, { minutes: 40, loss: 100 * R, stake: 5 * R, game: "CI-001" });
+    },
+  },
+  {
+    pattern: "casino_losses_beyond_usual",
+    description: "Lost about R 200 at live roulette on Tuesdays and Fridays for months. In the last week, five evenings and R 2 500.",
+    expect: { ...NOTHING, protect: ["P14"], protectLevel: "watch" },
+    build: (c) => {
+      for (let d = c.start; d <= c.E - 7; d++) {
+        if (weekday(d) === 1 || weekday(d) === 4) sit(c, d, { minutes: 60, loss: 200 * R, stake: 20 * R, game: "LC-001" });
+      }
+      for (const d of [c.E - 6, c.E - 5, c.E - 4, c.E - 2, c.E - 1]) sit(c, d, { minutes: 75, loss: 500 * R, stake: 20 * R, game: "LC-001" });
+    },
+  },
+  {
+    pattern: "casino_time_climbing",
+    description: "Five hours of slots a week for months, then 7 hours 40 minutes, 11 hours 40 minutes and almost 18 hours in the last three weeks.",
+    expect: { ...NOTHING, protect: ["P15"], protectLevel: "watch" },
+    build: (c) => {
+      for (let d = c.start; d <= c.E; d++) {
+        const back = Math.floor((c.E - d) / 7);
+        const plan = back >= 3 ? { days: [0, 2, 4, 5], minutes: 75 } : back === 2 ? { days: [0, 2, 4, 5], minutes: 115 } : back === 1 ? { days: [0, 1, 2, 3, 4], minutes: 140 } : { days: [0, 1, 2, 3, 4, 5, 6], minutes: 152 };
+        if (!plan.days.includes(weekday(d))) continue;
+        // The same R 40 lost each time, however long: more time, not more money (P1 stays quiet).
+        sit(c, d, { minutes: plan.minutes, loss: 40 * R, stake: 1 * R, game: "SL-003" });
+      }
+    },
+  },
+  {
+    pattern: "casino_night_sittings",
+    description: "Played slots in the evening for months. In the last 14 days, 8 of 14 hours played were between 01:00 and 03:00.",
+    expect: { ...NOTHING, protect: ["P5"], protectLevel: "watch" },
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 15, 2)) sit(c, d, { minutes: 90, loss: 60 * R });
+      for (let i = 0; i < 7; i++) sit(c, c.E - 13 + i * 2, { minutes: 120, loss: 80 * R, hour: i % 2 === 0 ? 1 : 19 });
+    },
+  },
+  {
+    pattern: "casino_stakes_climbing",
+    description: "Spun at R 1 a round for months. For the last 14 days, every evening at R 3 a round.",
+    expect: { ...NOTHING, protect: ["P7"], protectLevel: "watch" },
+    build: (c) => {
+      for (const d of everyDays(c, c.E - 14, 2)) sit(c, d, { minutes: 60, loss: 30 * R, stake: 1 * R });
+      for (let d = c.E - 13; d <= c.E; d++) sit(c, d, { minutes: 60, loss: 60 * R, stake: 3 * R });
+    },
   },
 ];
 

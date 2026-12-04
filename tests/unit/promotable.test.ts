@@ -8,6 +8,7 @@ const clear: PlayerStanding = {
   underReview: false,
   marketingOptIn: true,
   inComparisonGroup: false,
+  notPromoted: false,
 };
 
 describe("promotable: the lock wins", () => {
@@ -27,6 +28,7 @@ describe("promotable: the lock wins", () => {
     [{ underReview: true }, "under_review"],
     [{ marketingOptIn: false }, "no_marketing_consent"],
     [{ inComparisonGroup: true }, "comparison_group"],
+    [{ notPromoted: true }, "not_promoted"],
   ])("refuses %o with the reason %s", (change, reason) => {
     expect(promotable({ ...clear, ...change })).toEqual({ ok: false, reasons: [reason] });
   });
@@ -34,6 +36,14 @@ describe("promotable: the lock wins", () => {
   it("gives every reason when several apply", () => {
     const result = promotable({ ...clear, protectLevel: "act_now", onBreak: true, marketingOptIn: false });
     expect(result).toEqual({ ok: false, reasons: ["protect_act_now", "on_break", "no_marketing_consent"] });
+  });
+
+  it("knows a player who plays nothing promoted, and not one who mixes casino games with betting", async () => {
+    const { playsNothingPromoted, DEFAULT_PROMO } = await import("@/lib/guard/promoted");
+    expect(playsNothingPromoted(["slots"], DEFAULT_PROMO)).toBe(true);
+    expect(playsNothingPromoted(["slots", "crash_instant", "virtual_sports"], DEFAULT_PROMO)).toBe(true);
+    expect(playsNothingPromoted(["slots", "sports"], DEFAULT_PROMO)).toBe(false);
+    expect(playsNothingPromoted([], DEFAULT_PROMO)).toBe(false);
   });
 
   it("never treats a missing record as permission", () => {

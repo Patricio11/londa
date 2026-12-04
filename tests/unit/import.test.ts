@@ -22,7 +22,7 @@ describe("column matching", () => {
 
   it("says which required fields have no column", () => {
     const m = suggestMapping(["deposit_id", "player_code"], "deposits");
-    expect(missingRequired("deposits", m)).toEqual(["When", "Amount (cents)", "Method", "Status"]);
+    expect(missingRequired("deposits", m)).toEqual(["When", "Amount", "Method", "Status"]);
   });
 
   it("prefers a saved mapping, and knows when it covers the file on its own", () => {
@@ -104,9 +104,9 @@ describe("row validation", () => {
   });
 
   it.each([
-    [{ amount_cents: "-5" }, 'Amount (cents) is not above zero: "-5"'],
-    [{ amount_cents: "100.50" }, 'Amount (cents) is not a whole number of cents: "100.50"'],
-    [{ amount_cents: "0" }, 'Amount (cents) is not above zero: "0"'],
+    [{ amount_cents: "-5" }, 'Amount is not above zero: "-5"'],
+    [{ amount_cents: "100.50" }, 'Amount is not a whole number of cents: "100.50"'],
+    [{ amount_cents: "0" }, 'Amount is not above zero: "0"'],
     [{ at: "2026-11-28 22:47" }, 'When is not an ISO 8601 time with an offset, like 2026-11-28T22:47:00+02:00: "2026-11-28 22:47"'],
     [{ at: "2026-11-28T22:47:00" }, 'When is not an ISO 8601 time with an offset, like 2026-11-28T22:47:00+02:00: "2026-11-28T22:47:00"'],
     [{ at: "2026-13-45T22:47:00+02:00" }, 'When is not a real date: "2026-13-45T22:47:00+02:00"'],

@@ -7,6 +7,7 @@ import { getImport, updateImport } from "@/db/queries/imports";
 import { abandonImport, ImportError, runCheck, runCommit } from "@/lib/import/flow";
 import { importerOrNull } from "@/lib/import/guard";
 import { FIELDS, isFileKind, NO_COLUMN, type Mapping } from "@/lib/import/kinds";
+import { type MoneyUnit, type Reading, SET_ASIDE, type TimeLayout } from "@/lib/import/read";
 
 export interface StepState {
   error: string | null;
@@ -27,8 +28,24 @@ export async function checkAction(_previous: StepState, form: FormData): Promise
     const chosen = String(form.get(`map.${field.name}`) ?? "");
     mapping[field.name] = chosen === "" || chosen === NO_COLUMN ? null : chosen;
   }
+  // How each value reads (Phase 10A.7). The flow keeps only what this kind of file has.
+  const reading: Reading = { time: {}, money: {}, values: {} };
+  for (const field of FIELDS[kind]) {
+    const layout = String(form.get(`fmt.${field.name}`) ?? "");
+    if (layout && field.type === "time") reading.time![field.name] = layout as TimeLayout;
+    if (layout && field.type === "cents") reading.money![field.name] = layout as MoneyUnit;
+    if (field.type !== "enum" && field.type !== "bool") continue;
+    const words: Record<string, string> = {};
+    for (let i = 0; form.has(`raw.${field.name}.${i}`); i += 1) {
+      const raw = String(form.get(`raw.${field.name}.${i}`));
+      const value = String(form.get(`word.${field.name}.${i}`) ?? "");
+      if (value === SET_ASIDE) words[raw] = "";
+      else if (value) words[raw] = value;
+    }
+    reading.values![field.name] = words;
+  }
   try {
-    await runCheck(who, id, kind, mapping);
+    await runCheck(who, id, kind, mapping, reading);
   } catch (error) {
     if (error instanceof ImportError) return { error: error.message };
     throw error;
@@ -59,7 +76,12 @@ export async function reopenAction(form: FormData): Promise<void> {
   const id = String(form.get("id") ?? "");
   const record = await getImport(who.orgId, id);
   if (record?.status !== "checked") return;
-  await updateImport(who.orgId, id, { status: "uploaded", checkResult: null });
+  // Words the check could not match come back to the Match step, so the admin can say what each is.
+  const before = ((record.reading ?? {}) as { unknown?: Array<{ field: string; value: string }> }).unknown ?? [];
+  const found = (record.checkResult as { unknownValues?: Array<{ field: string; value: string }> } | null)?.unknownValues ?? [];
+  const unknown = [...before, ...found.filter((f) => !before.some((b) => b.field === f.field && b.value === f.value))];
+  const reading = unknown.length > 0 ? { ...(record.reading ?? {}), unknown } : record.reading;
+  await updateImport(who.orgId, id, { status: "uploaded", checkResult: null, reading });
   await logAccess({ orgId: who.orgId, actor: who.member, action: "import.reopened", subject: { type: "import", id }, reason: `${record.kind} file ${record.fileName}`, meta: { fileName: record.fileName } });
   revalidatePath(`/imports/${id}`);
 }

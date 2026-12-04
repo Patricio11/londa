@@ -199,11 +199,11 @@ test("downloads: PDF, Excel and CSV, through the same checks, each audited with 
   expect(readFileSync(await csv.path(), "utf8").split("\n")[0]).toBe("when,who,action,what_was_done,about,note,seal");
   expect((await entries("audit.exported")).map((e) => (e.meta as { format: string }).format)).toEqual(["pdf", "xlsx", "csv"]);
 
-  // The pack: the PDF is its four A4 pages; the workbook has a sheet per table.
+  // The pack: the PDF is its five A4 pages; the workbook has a sheet per table.
   await page.goto("/evidence/2026-11");
   const packPdf = readFileSync(await (await downloadAs(page, "pack-download", "pdf")).path()).toString("latin1");
   expect(packPdf.startsWith("%PDF-")).toBe(true);
-  expect(packPdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(4);
+  expect(packPdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(5);
   const packBook = readFileSync(await (await downloadAs(page, "pack-download", "xlsx")).path()).toString("latin1");
   expect(packBook).toContain('name="Summary"');
   expect(packBook).toContain('name="1. Players flagged, by level"');

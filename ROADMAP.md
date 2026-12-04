@@ -41,7 +41,8 @@ provincial board.
 | Languages are checked by speakers | No machine-only translation ships |
 | Audit what matters | Opens, exports, releases, rule changes, packs |
 | Licensed operators only | Licence recorded at onboarding |
-| The Legal gate | No real data until the four answers and a signed agreement |
+| The Legal gate | No real data until the five answers and a signed agreement |
+| Casino never sells | Protection covers every game; promotion never covers a casino game until the attorney says |
 
 ### Roles
 
@@ -454,6 +455,10 @@ phone, in either theme, and reaches the signed pack with no dead end. **This is 
   - [ ] Are the February 2026 exclusion-register amendments in force, and what must operators do?
   - [ ] What must our data-processing agreement contain under POPIA?
   - [ ] Do POPIA's automated-decision rules apply to harm flags that a person reviews?
+  - [ ] **Every game** (asked 2026-12-04): may Londa process and score casino-style play (slots,
+        live casino, table games, crash and instant games), lucky numbers and virtual sports for a
+        South African licensee, given the NGB's position of 27 February 2026 and *Supabets v Casino
+        Association* (SCA, October 2025)? May a retention list ever include those products?
 - [ ] The attorney has reviewed the signals marked "needs legal review" and said which may be
       switched on.
 - [ ] A data-processing agreement template exists and the first pilot operator has signed it.
@@ -493,6 +498,122 @@ phone, in either theme, and reaches the signed pack with no dead end. **This is 
 
 **Done when:** each role signs in to the right view, a retention lead is refused a lock release
 by the server and not just the screen, and a second operator's user sees none of the first's data.
+
+---
+
+## Phase 10A: Every game (asked by the owner, 2026-12-04; complete 2026-12-04)
+*Goal: Londa protects a player whatever they play: sport, racing, numbers, virtuals, slots, live
+casino, table games, crash. Players choose what to play, and SA bookmakers offer almost all of it.*
+
+Built before Phase 11 at the owner's request, while the Legal gate's answers are awaited. It sits
+before Phase 13 because the pilot's real exports must be read with it. The research behind it is
+in `docs/research/EVERY_GAME.md`.
+
+**Two lines that do not bend:**
+
+- **Protection covers every game.** Harm on a casino product is flagged like harm anywhere.
+- **The operator chooses what to promote, and casino needs a grant** (owner's decision,
+  2026-12-04). Sports, horse racing and lucky numbers are the operator admin's own switches.
+  Casino products (slots, live casino, table games, crash and instant) and virtual sports are
+  promoted only after the operator asks and the platform owner grants it, which waits on Legal
+  question 5. Until then the guard refuses them, like the lock. A player who plays nothing the
+  operator promotes is held back from every list.
+
+### 10A.1 What a player plays
+- [x] Products named, not lumped: `sports`, `horse_racing`, `lucky_numbers`, `virtual_sports`,
+      `slots`, `live_casino`, `table_games`, `crash_instant`, `other`. Grouped as **betting**
+      (sports, racing, virtuals), **numbers** and **casino**. The old three still import.
+- [x] **games.csv**, the operator's game list: `game_id, game_name, product, provider`. A bet or
+      a session names its game; the list says what it is. (The column is `game_name`, not `name`:
+      the personal-detail guard refuses any column called name.)
+- [x] **sessions.csv**, one row per player per game session: `session_id, player_code, game_id,
+      started_at, ended_at, rounds, staked_cents, won_cents, bonus_staked_cents, max_stake_cents`.
+      The way casino play comes in: hundreds of spins an hour stay one row. Through the same
+      import (matching, validation, the personal-detail guard, one transaction, re-import adds
+      nothing, audited).
+- [x] **Sittings:** sessions on any game joined when the gap between them is under 15 minutes.
+      Time played is measured in sittings, as a person lives it.
+- [x] The player model gains, per day and per product: time played, time after midnight, rounds,
+      staked, won. The market calendar reads scheduled products only.
+
+### 10A.2 Signals for every game (Appendix B)
+- [x] **P9 Long sittings** switched on where sessions arrive.
+- [x] **P5 Night play** counts time played after midnight as well as bets.
+- [x] **P7 Stakes climbing** compares each product with itself: a R2 spin is not a R200 bet.
+- [x] **P11 Chasing losses** (serious): after a losing sitting, another within an hour at double
+      the stake per round.
+- [x] **P12 Fast play:** long stretches at a pace no person can weigh up.
+- [x] **P13 Drift to casino:** a betting or numbers player whose stake moves to casino products.
+      Players who mix the two carry the highest risk in the research.
+- [x] **P14 Losses beyond usual:** a week's net loss far above the player's own usual week.
+- [x] **P15 Time climbing:** weekly time played up three weeks running.
+- [x] K6 (missed the usual) reads scheduled products only.
+- [x] Each new signal has a switch and one threshold on the Rules screen, a reason line, a planted
+      player, and a test.
+
+### 10A.3 The guard
+- [x] Promo lists target a promotable product (sports, racing, lucky numbers). Casino products
+      and virtual sports cannot be chosen, and an export carrying one is refused.
+- [x] No draft offers free spins. A test reads every template.
+- [x] The held-back panel and the doors test cover the new refusal.
+
+### 10A.4 Screens
+- [x] **Player page, How they play:** each product with time, rounds, staked, net, and the share
+      of the player's stake; the week's sittings with start, length, pace and net; the **play
+      clock** (hours this week, how many after midnight); **cost per hour** (net loss per hour
+      played).
+- [x] **The product journey** on the player's timeline: first play on each product, and the week
+      the stake moved.
+- [x] **Desk:** Protect counts by product group, and the players at risk on casino products.
+- [x] **Protect, Keep and Players** filter by product group.
+- [x] **Evidence pack:** Protect by product group, sittings over four hours, and what was
+      refused for casino promotion.
+- [x] **Imports:** the two new files, with what each one switches on.
+
+### 10A.5 The sample bookmaker plays everything
+- [x] The generator writes games.csv (a catalogue across every product) and sessions.csv, and
+      regular players spread over every product.
+- [x] Planted players for every new signal, a steady slots regular who is on no list, and a
+      sports bettor drifting to crash games. The manifest says what each must trigger.
+- [x] `docs/DEMO.md` gains a casino player's walk.
+
+### 10A.6 The operator chooses what to promote (owner's decision, 2026-12-04)
+- [x] Each operator holds the products it promotes. Sports, horse racing and lucky numbers start
+      on, and the operator admin switches each on or off on Settings, audited.
+- [x] Casino products and virtual sports: the operator admin asks, the platform owner grants or
+      declines with a note (the request screens of Phase 9), and only then can the operator switch
+      the product on. The grant screen says Legal question 5 is open. A grant can be taken back.
+- [x] The guard reads the operator's choice everywhere a product is checked: the list builder,
+      saved lists at export, Keep contacts, the doors test and the plain-language filters.
+- [x] A player who plays nothing the operator promotes is held back ("Plays nothing promoted"),
+      virtual-sports-only players included.
+- [x] No draft offers free spins, whatever is switched on (a test reads every template).
+
+### 10A.7 Files in any shape (owner's direction, 2026-12-04: "really smart and dynamic")
+- [x] Columns matched by meaning, not only by name: words a field goes by (customer, client,
+      punter, wager, turnover, winnings, and so on), abbreviations (amt, dt, txn, ref), and what the
+      values look like. A saved match still wins.
+- [x] Each column is read in its own layout, guessed from its values and shown on the Match step
+      with an example: times (ISO with or without offset, 2026-11-28 22:47, 28/11/2026 22:47,
+      11/28/2026, epoch seconds or milliseconds) in the operator's time zone; money in rand
+      (R 1 500,00 or 1,500.00) or in cents; yes or no as true, yes, y, 1 and their opposites.
+- [x] The operator's own words for products, statuses, methods and channels are matched to
+      Londa's ("Casino - Slots", "Aviator", "Sportsbook", "Declined - insufficient funds"), shown
+      for the admin to confirm or change, and words found only later in the file are offered at
+      the check, not silently dropped.
+- [x] Files separated by commas, semicolons, tabs or pipes.
+- [x] Every choice is remembered per operator and file, so week two needs no clicks.
+- [ ] Not yet: Excel workbooks (.xlsx) read directly, and asking the assistant about columns
+      Londa cannot place (sending column names and value shapes only, never values).
+
+**Done when:** every planted player of every product lands on the right list at the right level,
+the steady slots regular on neither; a promo list for a casino product cannot be built or
+exported; the player page shows how a casino player plays; and the suite is green. For 10A.6, an
+operator's promoted products decide every list, and casino cannot be switched on without a grant.
+For 10A.7, a sample exported in a different shape (other column names, rand, local times,
+semicolons, the operator's own product words) imports to the same figures as the standard one.
+10A.1 to 10A.5 shipped 2026-12-04, 10A.6 and 10A.7 the same day: see
+`docs/completed/PHASE_10A_COMPLETE.md`. Ticked 2026-12-04.
 
 ---
 
@@ -652,9 +773,19 @@ status (success|failed|declined)`
 status (paid|cancelled_by_player|rejected|pending), completed_at`
 
 **bets.csv**
-`bet_id, player_code, placed_at, product (sports|lucky_numbers|other), market_group,
-stake_cents, payout_cents, settled_at, funded_by_bonus (true|false)`
-(`market_group` is a league or a draw name, for example "PSL" or "UK 49s Teatime".)
+`bet_id, player_code, placed_at, product, market_group, stake_cents, payout_cents, settled_at,
+funded_by_bonus (true|false)`, optional `game_id`
+(`market_group` is a league, a race meeting, a draw or a game name, for example "PSL" or "UK 49s
+Teatime". `product` is one of sports, horse_racing, lucky_numbers, virtual_sports, slots,
+live_casino, table_games, crash_instant, other.)
+
+**games.csv** (optional, Phase 10A)
+`game_id, game_name, product, provider`
+
+**sessions.csv** (optional, Phase 10A)
+`session_id, player_code, game_id, started_at, ended_at, rounds, staked_cents, won_cents,
+bonus_staked_cents`, optional `max_stake_cents` and `product` (when a session names a game the
+list does not carry). A session lasts at most 24 hours.
 
 **bonuses.csv**
 `bonus_id, player_code, granted_at, kind, amount_cents, wagering_met_at`
@@ -668,7 +799,8 @@ or an email address.
 What the files do not carry, and what follows from it:
 
 - **No balance.** It is estimated (Phase 2). K4 and P3 rest on the estimate and say so.
-- **No sessions.** P9 stays off until an operator can export them.
+- **No sessions without sessions.csv.** P9, P11, P12 and P15 need it; without it they are skipped
+  and the run says so.
 - **No fixture list.** The market calendar is inferred from the bets themselves (Phase 2).
 - **No history in players.csv.** It is a snapshot, so changes are found by comparing imports.
 - **No staff names.** Who applied an exclusion at the operator is not known to Londa.
@@ -702,18 +834,28 @@ point for Phase 13 to correct.
 | P2 | Deposit burst | 5 or more deposits in a day, and at least 3 times the player's daily norm | |
 | P3 | Depositing after losses | Deposit within 30 minutes of estimated balance reaching near zero, 3 or more times in 7 days | yes |
 | P4 | Withdrawal reversed | 2 or more withdrawals cancelled by the player in 14 days | yes |
-| P5 | Night play | 40% or more of bets between 00:00 and 05:00 over 14 days, with at least 20 bets | |
+| P5 | Night play | 40% or more of bets between 00:00 and 05:00 over 14 days, with at least 20 bets; or 5 hours or more of play after midnight in 14 days (sessions.csv, Phase 10A) | |
 | P6 | Method switch after decline | Declined card or EFT followed by a voucher deposit within an hour, twice in 14 days | |
-| P7 | Stakes climbing | Median stake at least double the prior 6-week median over 14 days | |
+| P7 | Stakes climbing | Median stake at least double the prior 6-week median over 14 days, each product against its own (Phase 10A) | |
 | P8 | Limit raised | Deposit limit raised or removed twice in 30 days | |
-| P9 | Long sessions | Sessions over 4 hours, 3 or more times in 7 days | **off: needs session data** |
+| P9 | Long sittings | Sittings of 4 hours or more, 3 or more times in 7 days (needs sessions.csv) | |
 | P10 | Payday concentration | Most of the month's deposits in the 3 days after payday, balance emptied within 48 hours | **off: needs legal review** |
 
 P10 is off because inferring pay or grant dates from deposits may amount to inferring something
 sensitive about a person. It stays off until the attorney says otherwise.
 
-P9 is off because no file in Appendix A carries sessions. It is switched on per operator only
-when that operator can export them.
+**Every game (Phase 10A).** A sitting is play on any game with no break of 15 minutes or more.
+
+| Id | Name | Fires when | Serious |
+|----|------|------------|---------|
+| P11 | Chasing losses | After a sitting that lost at least R500, another within an hour at double the stake per round, 3 or more times in 14 days (needs sessions.csv) | yes |
+| P12 | Fast play | 3 hours or more in 7 days at 12 or more rounds a minute (needs sessions.csv) | |
+| P13 | Drift to casino | Casino products under 20% of the stake in the 6 weeks before, 60% or more over 14 days, at least R1 000 staked | |
+| P14 | Losses beyond usual | Net loss over 7 days at least 3 times the player's usual weekly loss, at least R2 000, and more than any week before it, with at least 3 weeks of history | |
+| P15 | Time climbing | Weekly time played up 50% or more, three weeks running, from at least 5 hours (needs sessions.csv) | |
+
+P5 counts time played after midnight as well as bets: it fires on 40% of either. P7 compares each
+product with itself. K6 reads scheduled products only (sport, racing, numbers).
 
 P8 needs the optional `limits.csv`. Without it the signal is skipped and the run says so.
 
@@ -775,9 +917,11 @@ rows do not open. Someone holding two roles gets the wider view of the two.
 - Global retention platforms and global player-protection vendors both exist, and at least two
   are active in South Africa. Londa's claim is fit and price for mid-sized operators, not a new
   category. Ask every operator what they use.
-- Online casino-style games remain legally contested in South Africa. Londa reads whatever
-  products are in the operator's file for protection purposes, and builds retention features
-  around sports and lucky numbers only.
+- Online casino-style games remain legally contested in South Africa. The NGB told the boards on
+  27 February 2026 to stop approving remote game servers; the SCA held in October 2025 that a
+  casino game is not a contingency under the Gauteng Act; some operators and boards disagree.
+  Londa reads every product for protection (Phase 10A) and builds retention around sports,
+  racing and lucky numbers only. Legal question 5 asks the attorney.
 - A 20% national tax on online betting revenue has been proposed. If it passes, operator budgets
   tighten. Price with that in mind.
 

@@ -78,17 +78,19 @@ test("every planted player lands on the right list at the right level", async ()
   const { checkAgainstManifest } = await import("@/lib/run/check");
   const check = await checkAgainstManifest(orgId, "2026-W49", files.manifest.planted, files.manifest.stopped);
   expect(check.wrong).toEqual([]);
-  expect(check.planted).toBe(21);
+  expect(check.planted).toBe(30);
   // Every signal that is on has a planted player it fired for.
   const fired = await sql`
     select distinct f.signal_id from flags f join runs r on r.id = f.run_id
     where r.week_id = '2026-W49' and f.player_code like 'P-900%' order by 1`;
-  expect(fired.map((f) => f.signal_id)).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]);
+  expect(fired.map((f) => f.signal_id)).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "P1", "P11", "P12", "P13", "P14", "P15", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"]);
 });
 
-test("the steady regular is on neither list, in any week", async () => {
-  const rows = await sql`select count(*)::int as n from run_players where player_code = ${planted("steady_regular").code}`;
-  expect(rows[0]!.n).toBe(0);
+test("the steady regular and the steady slots regular are on neither list, in any week", async () => {
+  for (const pattern of ["steady_regular", "casino_steady_slots"]) {
+    const rows = await sql`select count(*)::int as n from run_players where player_code = ${planted(pattern).code}`;
+    expect(rows[0]!.n, pattern).toBe(0);
+  }
 });
 
 test("every flag carries a readable reason and a rule version", async () => {
@@ -121,8 +123,19 @@ test("every flag carries a readable reason and a rule version", async () => {
   expect(of("protect_withdrawal_reversed", "P4")).toBe("Cancelled 2 withdrawals in the last 14 days, on Fri 20 Nov and Thu 26 Nov.");
   expect(of("protect_night_play", "P5")).toBe("Placed 12 of 24 bets between midnight and 05:00 over the last 14 days.");
   expect(of("protect_method_switch", "P6")).toBe("A card deposit was declined and a voucher deposit followed within the hour, twice in the last 14 days.");
-  expect(of("protect_stakes_climbing", "P7")).toBe("Median stake was R 50 over the last 14 days, up from R 20 in the six weeks before.");
+  expect(of("protect_stakes_climbing", "P7")).toBe("Median stake on lucky numbers was R 50 over the last 14 days, up from R 20 in the six weeks before.");
   expect(of("protect_limit_raised", "P8")).toBe("Raised or removed a deposit limit twice in the last 30 days, on Wed 4 Nov and Fri 20 Nov.");
+  // Every game (Phase 10A).
+  expect(of("casino_long_sittings", "P9")).toBe("Sat for 4 hours or more 3 times in the last 7 days, the longest 4 hours 40 minutes.");
+  expect(of("casino_chasing", "P11")).toBe(
+    "Started again within the hour at double the stake a round or more after a losing sitting, 3 times in the last 14 days. The biggest loss before one was R 600.",
+  );
+  expect(of("casino_fast_play", "P12")).toBe("Played 3 hours 40 minutes in the last 7 days at 15 rounds a minute.");
+  expect(of("drift_to_crash", "P13")).toBe("Casino games took 79% of the stake over the last 14 days (R 3 000), up from 0% in the six weeks before.");
+  expect(of("casino_losses_beyond_usual", "P14")).toBe("Lost R 2 500 over the last 7 days, more than in any of the six weeks before. The usual week lost R 400.");
+  expect(of("casino_time_climbing", "P15")).toBe("Time played rose three weeks running: 5 hours, then 7 hours 40 minutes, 11 hours 40 minutes and 17 hours 44 minutes.");
+  expect(of("casino_night_sittings", "P5")).toBe("Played 8 hours of 14 hours between midnight and 05:00 over the last 14 days.");
+  expect(of("casino_stakes_climbing", "P7")).toBe("Median stake on slots was R 3 a round over the last 14 days, up from R 1 in the six weeks before.");
 });
 
 test("quiet after harm: the player who went quiet at Concern is never a player to win back", async () => {
@@ -155,11 +168,9 @@ test("quiet after harm: the player who went quiet at Concern is never a player t
 
 test("signals that are off are recorded as skipped, with why", async () => {
   const [run] = await sql`select stats -> 'skipped' as skipped from runs where week_id = '2026-W49'`;
-  expect(run!.skipped).toEqual([
-    { signalId: "P9", why: "Needs session data, which no file in Appendix A carries." },
-    { signalId: "P10", why: "Needs legal review: inferring pay or grant dates may be inferring something sensitive." },
-  ]);
-  const off = await sql`select count(*)::int as n from flags where signal_id in ('P9', 'P10')`;
+  // A sessions file was imported, so the session signals ran.
+  expect(run!.skipped).toEqual([{ signalId: "P10", why: "Needs legal review: inferring pay or grant dates may be inferring something sensitive." }]);
+  const off = await sql`select count(*)::int as n from flags where signal_id = 'P10'`;
   expect(off[0]!.n).toBe(0);
 });
 

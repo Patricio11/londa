@@ -86,6 +86,11 @@ export async function logAccess(entry: AuditEntry): Promise<void> {
  * A refused attempt is a record too: who tried, and the sentence they were given. Written when
  * the server turns someone away for their role or for the lock, whatever the screen showed.
  */
-export async function logRefused(session: { org: { id: string }; member: { id: string; displayName: string } }, why: string, subject?: { type: string; id: string }): Promise<void> {
-  await logAccess({ orgId: session.org.id, actor: session.member, action: "access.refused", subject, reason: why });
+export async function logRefused(
+  session: { org: { id: string }; member: { id: string; displayName: string } },
+  why: string,
+  subject?: { type: string; id: string },
+  meta?: Record<string, unknown>,
+): Promise<void> {
+  await logAccess({ orgId: session.org.id, actor: session.member, action: "access.refused", subject, reason: why, meta });
 }

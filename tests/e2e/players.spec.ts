@@ -116,7 +116,7 @@ test("the table sorts on click and pages without dead buttons", async ({ page })
   await expect(first).toHaveAttribute("data-code", "P-10000");
   await page.getByRole("link", { name: "Player", exact: true }).click();
   await expect(page).toHaveURL(/sort=code&dir=desc/);
-  await expect(first).toHaveAttribute("data-code", "P-90021");
+  await expect(first).toHaveAttribute("data-code", "P-90030");
   await expect(page.getByRole("columnheader", { name: "Player" })).toHaveAttribute("aria-sort", "descending");
 
   await page.getByRole("navigation", { name: "Pages of players" }).getByRole("link", { name: "Next" }).click();

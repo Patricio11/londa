@@ -2,6 +2,8 @@
 
 import { EVENT_TIME, type FileKind, type Mapping } from "@/lib/import/kinds";
 import { scanFile } from "@/lib/import/scan";
+import type { Reading } from "@/lib/import/read";
+import type { UnmatchedWord } from "@/lib/import/reading";
 import { PiiScanner, type PiiFinding } from "@/lib/import/pii-guard";
 
 export interface Problem {
@@ -21,14 +23,18 @@ export interface CheckResult {
   /** The period the file covers, as ISO instants. Null for the players snapshot. */
   dataFrom: string | null;
   dataTo: string | null;
+  /** Words in the file that match none of Londa's values, for the admin to say what each is. At most 50 per field. */
+  unknownValues?: UnmatchedWord[];
 }
 
-/** "Amount (cents) is not above zero: "-5"" becomes "Amount (cents) is not above zero", so like reasons group. */
+/** "Amount is not above zero: "-5"" becomes "Amount is not above zero", so like reasons group. */
 export function reasonFamily(reason: string): string {
   return reason.replace(/: ".*"$/, "");
 }
 
-export async function checkFile(path: string, kind: FileKind, mapping: Mapping, headers: readonly string[], now: Date): Promise<CheckResult> {
+const UNKNOWN_PER_FIELD = 50;
+
+export async function checkFile(path: string, kind: FileKind, mapping: Mapping, headers: readonly string[], now: Date, reading?: Reading | null): Promise<CheckResult> {
   const scanner = new PiiScanner(headers);
   const byReason = new Map<string, number>();
   const firstProblems: Problem[] = [];
@@ -37,8 +43,9 @@ export async function checkFile(path: string, kind: FileKind, mapping: Mapping, 
   let rowsOk = 0;
   let from = Infinity;
   let to = -Infinity;
+  const unknown = new Map<string, Set<string>>();
 
-  for await (const { line, record, result } of scanFile(path, kind, mapping, now)) {
+  for await (const { line, record, result } of scanFile(path, kind, mapping, now, reading)) {
     rowsRead += 1;
     scanner.row(record);
     if (result.ok) {
@@ -52,6 +59,11 @@ export async function checkFile(path: string, kind: FileKind, mapping: Mapping, 
       if (firstProblems.length < 10) firstProblems.push({ line, reason: result.reason });
       const family = reasonFamily(result.reason);
       byReason.set(family, (byReason.get(family) ?? 0) + 1);
+      if (result.unknown) {
+        const words = unknown.get(result.unknown.field) ?? new Set<string>();
+        if (words.size < UNKNOWN_PER_FIELD) words.add(result.unknown.value);
+        unknown.set(result.unknown.field, words);
+      }
     }
   }
 
@@ -64,5 +76,6 @@ export async function checkFile(path: string, kind: FileKind, mapping: Mapping, 
     pii: scanner.findings(),
     dataFrom: Number.isFinite(from) ? new Date(from).toISOString() : null,
     dataTo: Number.isFinite(to) ? new Date(to).toISOString() : null,
+    unknownValues: [...unknown].flatMap(([field, words]) => [...words].map((value) => ({ field, value }))),
   };
 }

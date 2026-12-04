@@ -18,6 +18,7 @@
     "db:reset": "tsx --env-file=.env db/reset.ts",
     "sample:generate": "tsx --env-file=.env scripts/sample-generate.ts",
     "sample:import": "tsx --env-file=.env scripts/sample-import.ts",
+    "sample:reshape": "tsx scripts/sample-reshape.ts",
     "model:rebuild": "tsx --env-file=.env scripts/model-rebuild.ts",
     "engine:run": "tsx --env-file=.env scripts/engine-run.ts",
     "platform:owner": "tsx --env-file=.env scripts/platform-owner.ts"

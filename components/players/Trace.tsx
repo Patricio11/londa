@@ -1,10 +1,11 @@
 import { SIGNAL_NAME } from "@/lib/engine/rules";
+import { PRODUCT_LABEL, productOf } from "@/lib/engine/products";
+import { duration } from "@/lib/engine/reasons";
 import type { SignalId } from "@/lib/engine/types";
 import { cx } from "@/lib/cx";
 import { formatDayWithYear, formatRands } from "@/lib/format";
 import type { TraceMark, TraceRow } from "@/lib/work/trace";
 
-const PRODUCT: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
 const METHOD: Record<string, string> = {
   card: "Card", instant_eft: "Instant EFT", voucher: "Voucher", bank_transfer: "Bank transfer", wallet: "Wallet", branch_cash: "Cash at a branch", other: "Other method",
 };
@@ -24,7 +25,7 @@ function wording(r: TraceRow): { what: string; detail: string } {
       return { what: "Deposit", detail: `${METHOD[r.a ?? ""] ?? plain(r.a)}${r.b === "success" ? "" : r.b === "declined" ? ", declined" : ", failed"}` };
     case "bet": {
       const outcome = r.cents2 === null ? "not settled" : r.cents2 > 0 ? "won" : "lost";
-      return { what: "Bet", detail: `${PRODUCT[r.a ?? ""] ?? plain(r.a)}, ${r.b ?? ""}, ${outcome}` };
+      return { what: "Bet", detail: `${PRODUCT_LABEL[productOf(r.a)]}, ${r.b ?? ""}, ${outcome}` };
     }
     case "payout":
       return { what: "Win paid", detail: r.b ?? "" };
@@ -47,6 +48,13 @@ function wording(r: TraceRow): { what: string; detail: string } {
     }
     case "missed":
       return { what: "No bet", detail: `${r.a ?? "The usual market"} ran this day` };
+    case "session": {
+      const minutes = r.startedAt != null ? (r.at - r.startedAt) / 60_000 : 0;
+      const rounds = r.rounds ?? 0;
+      const each = rounds > 0 && r.cents !== null ? `, ${rounds.toLocaleString("en-ZA").replaceAll(",", " ")} rounds at ${money(Math.round(r.cents / rounds))}` : "";
+      const from = r.startedAt != null ? `, from ${timeOf(r.startedAt)}` : "";
+      return { what: "Game session", detail: `${r.a ?? ""}, ${PRODUCT_LABEL[productOf(r.b)].toLowerCase()}, ${duration(minutes)}${from}${each}, staked ${money(r.cents ?? 0)}` };
+    }
   }
 }
 

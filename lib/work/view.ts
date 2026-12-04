@@ -6,7 +6,7 @@ import { reasonFor } from "@/lib/engine/reasons";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId, SignalResult } from "@/lib/engine/types";
 import { formatDay, formatDaysAgo, formatDayWithYear } from "@/lib/format";
-import { LOCK_REASON_LABEL, type LockReason } from "@/lib/guard/promotable";
+import { LOCK_REASON_LABEL, type LockReason, NOT_LOCKS } from "@/lib/guard/promotable";
 import { can, type Role } from "@/lib/guard/roles";
 import { loadStandings, lockReasons, refusals, type Standing, standingOf } from "@/lib/guard/standing";
 import { keepWeekResult, type KeepWeekResult, newestDataDay } from "@/lib/results/keep";
@@ -36,6 +36,8 @@ export interface RowView {
   noConsent: boolean;
   /** Keep only: in this week's comparison group, so shown greyed and not contacted through Londa. */
   comparison: boolean;
+  /** Keep only: plays nothing the operator promotes, so never on a promotional list (Phase 10A.6). */
+  notPromoted: boolean;
   /** Why the player is locked out of every promotion, in words. Null when they are not. */
   lockReason: string | null;
   contacted: { channel: string; offer: string; by: string; when: string } | null;
@@ -100,7 +102,7 @@ export function keepRows(records: readonly WorkRecord[], standings: ReadonlyMap<
   const rows: RowView[] = [];
   for (const r of records) {
     const refused = refusals(standingOf(standings, r.playerCode));
-    if (refused.some((reason) => reason !== "no_marketing_consent" && reason !== "comparison_group")) continue;
+    if (refused.some((reason) => !NOT_LOCKS.includes(reason))) continue;
     rows.push({
       code: r.playerCode,
       list: "keep",
@@ -113,6 +115,7 @@ export function keepRows(records: readonly WorkRecord[], standings: ReadonlyMap<
       owner: r.owner,
       noConsent: refused.includes("no_marketing_consent"),
       comparison: refused.includes("comparison_group"),
+      notPromoted: refused.includes("not_promoted"),
       lockReason: null,
       contacted: r.contact ? { channel: r.contact.channel, offer: r.contact.offer, by: r.contact.by, when: formatDay(localDayOf(r.contact.at)) } : null,
       status: "open",
@@ -126,7 +129,7 @@ export function keepRows(records: readonly WorkRecord[], standings: ReadonlyMap<
 
 /** Open to contact: on Keep, not locked, with a marketing opt-in, and not in the comparison group. Contacted is counted inside that group. */
 function contactFigures(keep: readonly RowView[]): { openToContact: number; contacted: number; comparison: number } {
-  const open = keep.filter((r) => !r.noConsent && !r.comparison);
+  const open = keep.filter((r) => !r.noConsent && !r.comparison && !r.notPromoted);
   return { openToContact: open.length, contacted: open.filter((r) => r.contacted).length, comparison: keep.filter((r) => r.comparison).length };
 }
 
@@ -164,6 +167,7 @@ export async function buildWeek(orgId: string, roles: readonly Role[], week: Wee
     owner: r.owner,
     noConsent: false,
     comparison: false,
+    notPromoted: false,
     lockReason: lockWords(lockReasons(standingOf(standings, r.playerCode))),
     contacted: null,
     status: protectStatus(r.lastAction?.action ?? null),

@@ -6,14 +6,14 @@ import { askFiltersAction } from "@/app/(app)/lists/actions";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
-import { LEVEL_LABEL, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES, type ListFilters, parseFilters, PRODUCT_LABEL, sentenceFor, SOURCE_LABEL } from "@/lib/lists/filters";
+import { LEVEL_LABEL, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES, type ListFilters, type ListProduct, PRODUCT_LABEL, sentenceFor, SOURCE_LABEL } from "@/lib/lists/filters";
 
 /**
  * Plain-language filters. A question is turned into the same three filters the builder has.
  * The reading is shown as a sentence with its choices open to change, and nothing is built
  * until the person says to use it.
  */
-export function AskFilters({ weekNumber }: { weekNumber: number }) {
+export function AskFilters({ weekNumber, products }: { weekNumber: number; products: readonly ListProduct[] }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
   const [read, setRead] = useState<{ filters: ListFilters; understood: boolean } | null>(null);
@@ -32,7 +32,7 @@ export function AskFilters({ weekNumber }: { weekNumber: number }) {
       }
     });
   const change = (patch: Partial<ListFilters>) => {
-    if (read) setRead({ ...read, filters: parseFilters({ ...read.filters, ...patch }) });
+    if (read) setRead({ ...read, filters: { ...read.filters, ...patch, ...(patch.source && patch.source !== "keep" ? { level: "any" as const } : {}) } });
   };
   const use = () => {
     if (!read) return;
@@ -86,7 +86,7 @@ export function AskFilters({ weekNumber }: { weekNumber: number }) {
           )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3">
             <Select label="Who" options={LIST_SOURCES.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))} value={read.filters.source} onValueChange={(v) => change({ source: v as ListFilters["source"] })} testId="ask-source" />
-            <Select label="Product" options={LIST_PRODUCTS.map((s) => ({ value: s, label: PRODUCT_LABEL[s] }))} value={read.filters.product} onValueChange={(v) => change({ product: v as ListFilters["product"] })} testId="ask-product" />
+            <Select label="Product" options={products.map((s) => ({ value: s, label: PRODUCT_LABEL[s] }))} value={read.filters.product} onValueChange={(v) => change({ product: v as ListFilters["product"] })} testId="ask-product" />
             {read.filters.source === "keep" ? (
               <Select label="Keep level" options={LIST_LEVELS.map((s) => ({ value: s, label: LEVEL_LABEL[s] }))} value={read.filters.level} onValueChange={(v) => change({ level: v as ListFilters["level"] })} testId="ask-level" />
             ) : null}

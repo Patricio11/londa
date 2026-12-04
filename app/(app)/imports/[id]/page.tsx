@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { desc, eq, and, asc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { importRejects } from "@/db/schema";
-import { getImport, getSavedMapping } from "@/db/queries/imports";
+import { getImport, getOrgZone, getSavedShape } from "@/db/queries/imports";
 import { CommitForm } from "@/components/imports/CommitForm";
 import { MatchForm } from "@/components/imports/MatchForm";
 import { LinkButton } from "@/components/ui/Button";
@@ -16,10 +16,15 @@ import { earlierImportOfSameFile } from "@/lib/import/flow";
 import { importerOrNull } from "@/lib/import/guard";
 import { FIELDS, IMPORT_STEPS, isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { suggestMapping } from "@/lib/import/map";
+import type { FileProfile } from "@/lib/import/profile";
+import type { Delimiter, Reading } from "@/lib/import/read";
+import { suggestReading } from "@/lib/import/reading";
 import { askForRole } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Import" };
+
+const DELIMITER_WORD: Record<Delimiter, string> = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "pipes" };
 
 function Problems({ title, problems }: { title: string; problems: Array<{ line: number; reason: string }> }) {
   if (problems.length === 0) return null;
@@ -82,17 +87,25 @@ export default async function ImportPage({
     const asked = (await searchParams).kind;
     const kind = isFileKind(asked) ? asked : isFileKind(record.kind) ? record.kind : null;
     const headers = record.headers ?? [];
-    // The record's own mapping is used for its own kind. Another kind is matched afresh.
-    const mapping = kind
-      ? kind === record.kind && record.mapping
-        ? record.mapping
-        : suggestMapping(headers, kind, await getSavedMapping(who.orgId, kind))
+    const profile = (record.profile as FileProfile | null) ?? null;
+    const stored = (record.reading ?? {}) as Reading;
+    const zone = await getOrgZone(who.orgId);
+    const delimiter: Delimiter = stored.delimiter ?? ",";
+    // The record's own mapping and reading are used for its own kind. Another kind is matched afresh.
+    const own = kind !== null && kind === record.kind && record.mapping !== null;
+    const saved = kind && !own ? await getSavedShape(who.orgId, kind) : null;
+    const mapping = kind ? (own ? record.mapping! : suggestMapping(headers, kind, saved?.mapping, profile)) : {};
+    const reading: Reading = kind
+      ? { ...(own ? stored : suggestReading({ kind, mapping, profile, saved: saved?.reading, zone, delimiter })), unknown: stored.unknown }
       : {};
     return (
       <>
         <Steps steps={IMPORT_STEPS} current={1} />
         {fileLine}
-        <MatchForm id={record.id} kind={kind} fields={kind ? FIELDS[kind] : []} headers={headers} mapping={mapping} />
+        <p className="text-ink-2" data-testid="file-shape" data-delimiter={delimiter}>
+          {profile ? `Londa read the first ${formatCount(profile.rows)} rows. ` : ""}The columns are separated by {DELIMITER_WORD[delimiter]}.
+        </p>
+        <MatchForm id={record.id} kind={kind} fields={kind ? FIELDS[kind] : []} headers={headers} mapping={mapping} reading={reading} profile={profile} zone={zone} />
       </>
     );
   }
@@ -136,6 +149,15 @@ export default async function ImportPage({
               ))}
             </ul>
           </section>
+        ) : null}
+        {check.unknownValues && check.unknownValues.length > 0 ? (
+          <p className="rounded-tag border border-rule-strong bg-sheet-2 px-3 py-2" data-testid="unknown-words" data-count={check.unknownValues.length}>
+            {check.unknownValues.length === 1 ? "One word" : `${formatCount(check.unknownValues.length)} words`} in this file{" "}
+            {check.unknownValues.length === 1 ? "matches" : "match"} none of Londa&apos;s values, so{" "}
+            {check.unknownValues.length === 1 ? "its rows are" : "their rows are"} set aside:{" "}
+            {check.unknownValues.slice(0, 8).map((u) => `"${u.value}"`).join(", ")}
+            {check.unknownValues.length > 8 ? " and more" : ""}. Choose Change the columns to say what each means.
+          </p>
         ) : null}
         <Problems title="The first rows set aside, in full" problems={check.firstProblems} />
         <p className="text-ink-2">

@@ -136,3 +136,40 @@ describe("the pack's tables, read back for Excel and CSV", () => {
     expect(tables[7]!.rows[0]![4]).toBe(300);
   });
 });
+
+describe("the every-game page (Phase 10A)", () => {
+  const withGames: PackDocument = {
+    ...doc,
+    lists: { built: 2, heldBack: { not_promoted: 7 }, exports: 1, droppedAtExport: 0 },
+    games: { protectByGroup: { betting: 3, numbers: 1, casino: 2, other: 0 }, longSittings: { sittings: 5, players: 2 }, productRefusals: 1, notPromotedHeldBack: 7, promoted: ["sports", "horse_racing", "lucky_numbers"] },
+  };
+  const html = renderPack(withGames, null);
+
+  it("adds a fifth page and moves rule sets and imports to sections 7 and 8", () => {
+    expect(html.split('<section class="lp-page"').slice(1)).toHaveLength(5);
+    expect(html).toContain("Page 5 of 5");
+    const titles = packTables(html).map((t) => t.title);
+    expect(titles).toContain("6. Every game the players play");
+    expect(titles.at(-2)).toBe("7. Rule sets in force");
+    expect(titles.at(-1)).toBe("8. Imports covering the period");
+  });
+
+  it("counts who on Protect plays what, the long sittings and the refused promotions", () => {
+    const table = packTables(html).find((t) => t.title === "6. Every game the players play")!;
+    expect(table.rows).toEqual([["Betting", 3], ["Numbers", 1], ["Casino games", 2]]);
+    expect(html).toContain("5 sittings of four hours or longer ended in the month, by 2 players.");
+    expect(html).toContain("7 places on lists were withheld for that reason in the month.");
+    expect(html).toContain("When this pack was made the operator promoted sports, horse racing and lucky numbers. No casino product was promoted.");
+    expect(html).toContain("1 request for a promotional list for a product that is not promoted was refused");
+  });
+
+  it("says time is not known without a game sessions file", () => {
+    const noFile = renderPack({ ...withGames, games: { ...withGames.games!, longSittings: null } }, null);
+    expect(noFile).toContain("No game sessions file has been imported");
+  });
+
+  it("leaves a pack made before Phase 10A as it was", () => {
+    expect(renderPack(doc, null)).not.toContain("Every game");
+    expect(renderPack(doc, null)).toContain("Page 4 of 4");
+  });
+});

@@ -7,6 +7,7 @@ import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime, weekLabel } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { parseMonth } from "@/lib/pack/month";
+import { isProduct, PRODUCT_LABEL } from "@/lib/engine/products";
 import { listRequests, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type PlatformRequest, type RequestStatus } from "@/lib/platform/requests";
 import { getSession } from "@/lib/session";
 import { parseWeekId } from "@/lib/week";
@@ -24,6 +25,9 @@ function about(r: PlatformRequest, ownOrg: boolean): { words: string; href: stri
     const week = parseWeekId(r.subject);
     const label = week ? weekLabel(week) : null;
     return { words: label ? `${label.week}, ${label.range}` : r.subject, href: ownOrg && week ? `/desk?week=${week.id}` : null };
+  }
+  if (r.kind === "promote_product") {
+    return { words: `Promotion of ${isProduct(r.subject) ? PRODUCT_LABEL[r.subject] : r.subject}`, href: ownOrg ? "/settings" : null };
   }
   const month = parseMonth(r.subject);
   return { words: month ? `Evidence pack, ${month.label}` : r.subject, href: ownOrg && month ? `/evidence/${month.id}` : null };
@@ -113,6 +117,12 @@ export default async function RequestsPage() {
                   <p className="text-[13px] text-ink-3">Withdrawn by {r.askedBy}, {formatDateTime(r.decidedAt!)}.</p>
                 ) : null}
 
+                {r.status === "pending" && platform && r.kind === "promote_product" ? (
+                  <p className="text-[13px] text-ink-2" data-testid="legal-open">
+                    Legal question 5, on promoting casino games, is still with the attorney. A grant lets this operator switch the
+                    product on; it can be taken back on the operator&apos;s page.
+                  </p>
+                ) : null}
                 {r.status === "pending" && platform ? <DecideButtons id={r.id} what={`${REQUEST_KIND_LABEL[r.kind]}, ${what.words}`} /> : null}
                 {r.status === "pending" && !platform && mine ? <WithdrawButton id={r.id} /> : null}
                 {r.status === "pending" && !platform && !mine ? (

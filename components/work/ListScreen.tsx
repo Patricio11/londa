@@ -7,6 +7,7 @@ import { BlockedState, EmptyState } from "@/components/ui/State";
 import { FilterBar, type FilterSpec } from "@/components/work/FilterBar";
 import { WorkRows } from "@/components/work/WorkRows";
 import { getClock } from "@/lib/clock";
+import { GROUP_LABEL, groupOf, PRODUCT_GROUPS, PRODUCT_LABEL, PRODUCTS } from "@/lib/engine/products";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import type { SignalId } from "@/lib/engine/types";
 import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
@@ -21,9 +22,7 @@ import { dayFromIso, resolveWeek } from "@/lib/week";
 import { askForRole, signedInWords } from "@/lib/role-words";
 
 const PAGE_SIZE = 50;
-const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
-
-export type ListQuery = { week?: string; level?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string; tab?: string; window?: string };
+export type ListQuery = { week?: string; level?: string; group?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string; tab?: string; window?: string };
 
 const COPY = {
   keep: {
@@ -96,11 +95,12 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
 
   const rows = all.filter((r) => {
     if (query.level && r.level !== query.level) return false;
+    if (query.group && !r.products.some((p) => groupOf(p) === query.group)) return false;
     if (query.product && !r.products.includes(query.product)) return false;
     if (query.reason && showReasons && !r.reasons.some((x) => x.signalId === query.reason)) return false;
     if (query.owner === "none" ? r.owner !== null : query.owner ? r.owner?.id !== query.owner : false) return false;
     if (list === "keep" && query.contacted === "yes" && !r.contacted) return false;
-    if (list === "keep" && query.contacted === "no" && (r.contacted || r.noConsent || r.comparison)) return false;
+    if (list === "keep" && query.contacted === "no" && (r.contacted || r.noConsent || r.comparison || r.notPromoted)) return false;
     if (list === "protect" && query.status && r.status !== query.status) return false;
     return true;
   });
@@ -111,9 +111,18 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
   const filters: FilterSpec[] = [
     { name: "level", label: "Level", options: [{ value: "all", label: "Every level" }, ...Object.entries(levels).map(([value, text]) => ({ value, label: text }))] },
   ];
-  if (list === "keep") {
-    filters.push({ name: "product", label: "Product", options: [{ value: "all", label: "Every product" }, ...["sports", "lucky_numbers"].map((p) => ({ value: p, label: PRODUCT_LABEL[p]! }))] });
-  }
+  // Every game (Phase 10A): what the players on this list play, by group and by product.
+  const played = new Set(all.flatMap((r) => r.products));
+  filters.push({
+    name: "group",
+    label: "Plays",
+    options: [{ value: "all", label: "Any kind of game" }, ...PRODUCT_GROUPS.filter((g) => [...played].some((p) => groupOf(p) === g)).map((g) => ({ value: g, label: GROUP_LABEL[g] }))],
+  });
+  filters.push({
+    name: "product",
+    label: "Product",
+    options: [{ value: "all", label: "Every product" }, ...PRODUCTS.filter((p) => played.has(p)).map((p) => ({ value: p, label: PRODUCT_LABEL[p] }))],
+  });
   if (showReasons) {
     filters.push({ name: "reason", label: "Reason", options: [{ value: "all", label: "Every reason" }, ...reasonIds.map((id) => ({ value: id, label: SIGNAL_NAME[id as SignalId] ?? id }))] });
   }

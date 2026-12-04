@@ -3,7 +3,8 @@
 // after it is unsettled, a withdrawal completed after it is still pending.
 
 import type { TransactionSql } from "postgres";
-import type { Baseline, BetFact, BonusFact, DayFacts, DepositFact, Facts, LimitFact, RunContext, WithdrawalFact } from "@/lib/engine/types";
+import { groupOf, type ProductGroup } from "@/lib/engine/products";
+import type { Baseline, BetFact, BonusFact, DayFacts, DepositFact, Facts, LimitFact, RunContext, SessionFact, WithdrawalFact } from "@/lib/engine/types";
 import { MARKET_DAY_MIN_PLAYERS } from "@/lib/model/rebuild";
 import { dayFromIso, isoOfDay, type LocalDay, ZONE } from "@/lib/week";
 
@@ -20,6 +21,7 @@ export interface LoadedFacts {
   snapshots: Map<string, PlayerSnapshot>;
   context: RunContext;
   hasLimitsFile: boolean;
+  hasSessionsFile: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -43,7 +45,7 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
     Array<{ player_code: string; last_bet: string | null; deposits: number; first_deposit: string | null; opening: string | null; recent: boolean }>
   >`
     select player_code,
-      (max(day) filter (where bet_count > 0))::text as last_bet,
+      (max(day) filter (where bet_count > 0 or session_count > 0))::text as last_bet,
       sum(dep_count)::int as deposits,
       (min(day) filter (where dep_count > 0))::text as first_deposit,
       ((array_agg(balance_est_cents order by day desc) filter (where day <= ${day}::date - 14))[1])::text as opening,
@@ -65,15 +67,28 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
 
   const days = new Map<string, DayFacts[]>();
   for (const r of await tx<
-    Array<{ player_code: string; day: string; dep_count: number; dep_cents: string; bet_count: number; night: number; markets: string[] }>
+    Array<{
+      player_code: string; day: string; dep_count: number; dep_cents: string; bet_count: number; night: number; markets: string[];
+      stake: string; payout: string; by_product: Record<string, { stake?: number }>; minutes: number; night_minutes: number;
+    }>
   >`
     select player_code, day::text as day, dep_count, dep_cents::text as dep_cents, bet_count,
       coalesce((bets_by_band ->> 'night')::int, 0) as night,
-      array(select jsonb_object_keys(bets_by_market)) as markets
+      array(select jsonb_object_keys(bets_by_market)) as markets,
+      stake_cents::text as stake, settled_payout_cents::text as payout, bets_by_product as by_product,
+      play_minutes as minutes, night_minutes
     from player_days
-    where org_id = ${orgId} and day > ${day}::date - 28 and day <= ${day}::date
+    where org_id = ${orgId} and day > ${day}::date - 56 and day <= ${day}::date
     order by day`) {
-    push(days, r.player_code, { day: dayFromIso(r.day), depCount: r.dep_count, depCents: Number(r.dep_cents), betCount: r.bet_count, nightBets: r.night, markets: r.markets });
+    const stakeByGroup: Partial<Record<ProductGroup, number>> = {};
+    for (const [product, totals] of Object.entries(r.by_product)) {
+      const group = groupOf(product);
+      stakeByGroup[group] = (stakeByGroup[group] ?? 0) + Number(totals.stake ?? 0);
+    }
+    push(days, r.player_code, {
+      day: dayFromIso(r.day), depCount: r.dep_count, depCents: Number(r.dep_cents), betCount: r.bet_count, nightBets: r.night, markets: r.markets,
+      stakeCents: Number(r.stake), payoutCents: Number(r.payout), stakeByGroup, minutes: r.minutes, nightMinutes: r.night_minutes,
+    });
   }
 
   const deposits = new Map<string, DepositFact[]>();
@@ -86,15 +101,33 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
   }
 
   const bets = new Map<string, BetFact[]>();
-  for (const r of await tx<Array<{ player_code: string; at: number; stake: string; payout: string; settled: number | null }>>`
+  for (const r of await tx<Array<{ player_code: string; at: number; stake: string; payout: string; settled: number | null; product: string }>>`
     select player_code, (extract(epoch from placed_at) * 1000)::float8 as at, stake_cents::text as stake, payout_cents::text as payout,
-      (extract(epoch from settled_at) * 1000)::float8 as settled
+      (extract(epoch from settled_at) * 1000)::float8 as settled, product
     from bets
     where org_id = ${orgId} and placed_at < ${ts(end)}::timestamptz
       and (placed_at >= ${ts(start14)}::timestamptz or settled_at >= ${ts(start14)}::timestamptz)
     order by placed_at`) {
     const known = r.settled !== null && r.settled < end;
-    push(bets, r.player_code, { at: r.at, stakeCents: Number(r.stake), payoutCents: known ? Number(r.payout) : 0, settledAt: known ? r.settled : null });
+    push(bets, r.player_code, { at: r.at, stakeCents: Number(r.stake), payoutCents: known ? Number(r.payout) : 0, settledAt: known ? r.settled : null, product: r.product });
+  }
+
+  // Game sessions (Phase 10A) that ended in the last 15 days: a sitting that began the day before
+  // the 14-day window still counts whole. A session still running at the end of asOf is cut there.
+  const [sessionsFile] = await tx<Array<{ has: boolean }>>`
+    select exists (select 1 from imports where org_id = ${orgId} and kind = 'sessions' and status = 'committed') as has`;
+  const hasSessionsFile = sessionsFile?.has ?? false;
+  const sessions = new Map<string, SessionFact[]>();
+  if (hasSessionsFile) {
+    for (const r of await tx<Array<{ player_code: string; started: number; ended: number; rounds: number; staked: string; won: string; product: string }>>`
+      select s.player_code, (extract(epoch from s.started_at) * 1000)::float8 as started, (extract(epoch from s.ended_at) * 1000)::float8 as ended,
+        s.rounds, s.staked_cents::text as staked, s.won_cents::text as won, coalesce(s.product, g.product, 'other') as product
+      from game_sessions s left join games g on g.org_id = s.org_id and g.game_id = s.game_id
+      where s.org_id = ${orgId} and s.started_at < ${ts(end)}::timestamptz and s.ended_at >= ${ts(endOf(asOf - 15))}::timestamptz
+        and s.ended_at < ${ts(end)}::timestamptz
+      order by s.started_at`) {
+      push(sessions, r.player_code, { startedAt: r.started, endedAt: r.ended, rounds: r.rounds, stakedCents: Number(r.staked), wonCents: Number(r.won), product: r.product });
+    }
   }
 
   const withdrawals = new Map<string, WithdrawalFact[]>();
@@ -137,10 +170,11 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
     Array<{
       player_code: string; bet_days: number; bet_count: number; usual_gap_days: number | null; longest_gap_days: number | null; median_stake_cents: string | null;
       dep_count: number; dep_days: number; usual_deposit_cents: string | null; market_weekdays: Record<string, Record<string, number>>;
+      by_product: Record<string, { median: number; count: number }>;
     }>
   >`
     select player_code, bet_days, bet_count, usual_gap_days, longest_gap_days, median_stake_cents::text as median_stake_cents, dep_count, dep_days,
-      usual_deposit_cents::text as usual_deposit_cents, market_weekdays
+      usual_deposit_cents::text as usual_deposit_cents, market_weekdays, median_stake_by_product as by_product
     from player_baselines where org_id = ${orgId} and as_of = ${day}::date`) {
     const marketWeekdays: Record<string, number[]> = {};
     for (const [market, byDay] of Object.entries(r.market_weekdays)) {
@@ -152,6 +186,7 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
       usualGapDays: r.usual_gap_days,
       longestGapDays: r.longest_gap_days,
       medianStakeCents: r.median_stake_cents === null ? null : Number(r.median_stake_cents),
+      stakeByProduct: Object.fromEntries(Object.entries(r.by_product).map(([p, v]) => [p, { median: Number(v.median), count: Number(v.count) }])),
       depCount: r.dep_count,
       depDays: r.dep_days,
       usualDepositCents: r.usual_deposit_cents === null ? null : Number(r.usual_deposit_cents),
@@ -181,6 +216,7 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
       days: days.get(t.player_code) ?? [],
       deposits: deposits.get(t.player_code) ?? [],
       bets: bets.get(t.player_code) ?? [],
+      sessions: sessions.get(t.player_code) ?? [],
       withdrawals: withdrawals.get(t.player_code) ?? [],
       bonuses: bonuses.get(t.player_code) ?? [],
       limitChanges: hasLimitsFile ? (limits.get(t.player_code) ?? []) : null,
@@ -188,5 +224,5 @@ export async function loadFacts(tx: TransactionSql, orgId: string, asOf: LocalDa
       baseline: baselines.get(t.player_code) ?? null,
     });
   }
-  return { facts, snapshots, context: { roundDays }, hasLimitsFile };
+  return { facts, snapshots, context: { roundDays }, hasLimitsFile, hasSessionsFile };
 }

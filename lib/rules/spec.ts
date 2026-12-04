@@ -12,7 +12,7 @@ import { formatCount } from "@/lib/format";
 export const ALL_SIGNALS: readonly SignalId[] = [...KEEP_SIGNALS, ...PROTECT_SIGNALS];
 export const isProtectSignal = (id: SignalId) => (PROTECT_SIGNALS as readonly string[]).includes(id);
 
-export type Unit = "days" | "times" | "multiple" | "percent" | "count";
+export type Unit = "days" | "times" | "multiple" | "percent" | "count" | "hours";
 
 export interface Threshold {
   /** The key inside the signal's rule. */
@@ -25,7 +25,7 @@ export interface Threshold {
   unit: Unit;
 }
 
-/** The one threshold of each signal that can be moved. P9 and P10 are off and have none. */
+/** The one threshold of each signal that can be moved. P10 is off and has none. */
 export const THRESHOLD: Record<SignalId, Threshold | null> = {
   K1: { key: "gapMultiple", label: "Times the usual gap", min: 1.5, max: 4, step: 0.5, unit: "multiple" },
   K2: { key: "ratio", label: "Share of the usual deposit", min: 0.3, max: 0.7, step: 0.05, unit: "percent" },
@@ -42,8 +42,13 @@ export const THRESHOLD: Record<SignalId, Threshold | null> = {
   P6: { key: "times", label: "Times in 14 days", min: 1, max: 4, step: 1, unit: "times" },
   P7: { key: "multiple", label: "Times the usual stake", min: 1.5, max: 4, step: 0.5, unit: "multiple" },
   P8: { key: "times", label: "Times in 30 days", min: 1, max: 4, step: 1, unit: "times" },
-  P9: null,
+  P9: { key: "minHours", label: "Hours in one sitting", min: 2, max: 8, step: 0.5, unit: "hours" },
   P10: null,
+  P11: { key: "times", label: "Times in 14 days", min: 2, max: 5, step: 1, unit: "times" },
+  P12: { key: "minRoundsPerMinute", label: "Rounds a minute", min: 6, max: 24, step: 1, unit: "count" },
+  P13: { key: "recentShare", label: "Share of the stake on casino games", min: 0.4, max: 0.8, step: 0.05, unit: "percent" },
+  P14: { key: "multiple", label: "Times the usual week's loss", min: 2, max: 5, step: 0.5, unit: "multiple" },
+  P15: { key: "growth", label: "Weekly growth", min: 1.25, max: 2, step: 0.05, unit: "multiple" },
 };
 
 type Rule = { on: boolean; offBecause?: string } & Record<string, unknown>;
@@ -73,6 +78,8 @@ export function formatThreshold(t: Threshold, value: number): string {
       return value === 1 ? "once" : value === 2 ? "twice" : `${formatCount(value)} times`;
     case "count":
       return formatCount(value);
+    case "hours":
+      return value === 1 ? "1 hour" : `${String(value)} hours`;
   }
 }
 

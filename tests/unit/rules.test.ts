@@ -19,7 +19,6 @@ describe("changing a rule set", () => {
       expect(value, id).toBeLessThanOrEqual(t.max);
       expect(applyChanges(DEFAULT_RULE_SET, { value: { [id]: value } }, officer).ok, id).toBe(true);
     }
-    expect(THRESHOLD.P9).toBeNull();
     expect(THRESHOLD.P10).toBeNull();
   });
 
@@ -50,7 +49,7 @@ describe("changing a rule set", () => {
   });
 
   it("a signal that is off for a fixed reason cannot be switched on", () => {
-    for (const id of ["P9", "P10"] as const) {
+    for (const id of ["P10"] as const) {
       const result = applyChanges(DEFAULT_RULE_SET, { on: { [id]: true } }, officer);
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error).toContain("cannot be switched on");
@@ -143,8 +142,11 @@ describe("plain-language filters", () => {
   it("the instructions hold the builder's choices and nothing about any player", async () => {
     process.env.DATABASE_URL ??= "postgres://unused:unused@localhost:1/unused";
     const { FILTER_INSTRUCTIONS } = await import("@/lib/ai/filters");
-    const { LIST_SOURCES, LIST_PRODUCTS, LIST_LEVELS } = await import("@/lib/lists/build");
-    for (const value of [...LIST_SOURCES, ...LIST_PRODUCTS, ...LIST_LEVELS]) expect(FILTER_INSTRUCTIONS).toContain(`"${value}"`);
+    const { LIST_SOURCES, listProductsFor, LIST_LEVELS } = await import("@/lib/lists/build");
+    const { DEFAULT_PROMO } = await import("@/lib/guard/promoted");
+    for (const value of [...LIST_SOURCES, ...listProductsFor(DEFAULT_PROMO), ...LIST_LEVELS]) expect(FILTER_INSTRUCTIONS).toContain(`"${value}"`);
+    // A product the operator does not promote is not offered to the model.
+    expect(FILTER_INSTRUCTIONS).not.toContain('"slots"');
     expect(FILTER_INSTRUCTIONS).not.toMatch(/P-\d|\d{4,}/);
   }, 20_000);
 
