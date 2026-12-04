@@ -36,11 +36,31 @@ export type AuditAction =
   | "pack.opened"
   | "pack.downloaded"
   | "assistant.asked"
-  | "access.refused";
+  | "access.refused"
+  | "auth.signed_in"
+  | "auth.sign_in_refused"
+  | "auth.signed_out"
+  | "auth.reset_requested"
+  | "auth.password_reset"
+  | "auth.two_factor_on"
+  | "auth.sign_in_reset"
+  | "member.invited"
+  | "member.roles_changed"
+  | "member.removed"
+  | "invite.revoked"
+  | "invite.accepted"
+  | "org.created"
+  | "org.licence_checked"
+  | "org.suspended"
+  | "org.reinstated"
+  | "integration.saved"
+  | "integration.switched"
+  | "integration.tested";
 
 export interface AuditEntry {
   orgId: string;
-  actor: { id: string; displayName: string };
+  /** A null id is Londa itself, or the platform owner's set-up script: no member of staff. */
+  actor: { id: string | null; displayName: string };
   action: AuditAction;
   subject?: { type: string; id: string };
   reason?: string;

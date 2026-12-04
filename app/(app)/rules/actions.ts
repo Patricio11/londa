@@ -5,7 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import { setAiFiltersOn } from "@/db/queries/orgs";
-import { aiConfigured } from "@/lib/ai/filters";
+import { aiConfig } from "@/lib/integrations/store";
 import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
@@ -66,7 +66,7 @@ export async function setAiFiltersAction(on: boolean): Promise<{ ok: true } | { 
     await logRefused(session, "Only an operator admin switches plain-language filters on or off.");
     return { ok: false, error: "Only an operator admin switches plain-language filters on or off." };
   }
-  if (on === true && !aiConfigured()) return { ok: false, error: "This environment has no key for the assistant, so it cannot be switched on." };
+  if (on === true && !(await aiConfig())) return { ok: false, error: "No model is set up for the assistant, so it cannot be switched on." };
   await setAiFiltersOn(session.org.id, on === true);
   await logAccess({
     orgId: session.org.id, actor: session.member, action: "settings.changed", subject: { type: "setting", id: "Plain-language filters" },

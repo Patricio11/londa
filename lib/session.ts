@@ -1,29 +1,97 @@
-// Part A: there is no sign-in. A clearly labelled demo switcher picks which member of staff you
-// are, and a cookie remembers it. Part B replaces this file with real accounts.
+// Who is asking, and at which operator. Every screen, action and file route asks here.
+//
+// A real sign-in comes first (Better Auth, lib/auth/server.ts). A person may be staff at more
+// than one operator: the one they chose is kept in a cookie and checked against their
+// memberships on every request, so a forged cookie reaches nothing.
+//
+// With no sign-in, and only where the environment runs on generated data (SAMPLE_DATA=1), the
+// demo switcher stands in: a member of the sample operator, chosen in the account menu. It never
+// reaches a real operator.
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { getDemoOrg, listMembers, type Member, type Org } from "@/db/queries/orgs";
+import { getDemoOrg, listMembers, membershipsOf, type Member, type Membership, type Org } from "@/db/queries/orgs";
+import { auth } from "@/lib/auth/server";
+import { isSampleData } from "@/lib/env";
+import { needsTwoFactor } from "@/lib/guard/roles";
 
 export const DEMO_MEMBER_COOKIE = "londa_demo_member";
+export const ORG_COOKIE = "londa_org";
 export const RAIL_COOKIE = "londa_rail";
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  twoFactorEnabled: boolean;
+}
 
 export interface Session {
   org: Org;
   member: Member;
+  /** The operator's active staff. */
   members: Member[];
+  /** True when the demo switcher stands in for a sign-in. */
+  demo: boolean;
+  /** The signed-in person. Null in the demo. */
+  user: SessionUser | null;
+  /** Every operator the person may move to. Empty in the demo. */
+  memberships: Membership[];
 }
 
-export const getSession = cache(async (): Promise<Session | null> => {
-  const org = await getDemoOrg();
-  if (!org) return null;
-  const members = await listMembers(org.id);
+export type Gate =
+  | { kind: "ok"; session: Session }
+  | { kind: "signed_out" }
+  /** Signed in, but their role asks for the authenticator app and it is not set up yet. */
+  | { kind: "needs_two_factor"; user: SessionUser }
+  | { kind: "no_operator"; user: SessionUser }
+  | { kind: "pending"; user: SessionUser; org: Org }
+  | { kind: "suspended"; user: SessionUser; org: Org };
+
+/** The signed-in person, or null. Never throws: a broken cookie is no sign-in. */
+export const getSignedInUser = cache(async (): Promise<SessionUser | null> => {
+  try {
+    const found = await auth.api.getSession({ headers: await headers() });
+    if (!found) return null;
+    const u = found.user;
+    return { id: u.id, email: u.email, name: u.name, twoFactorEnabled: Boolean(u.twoFactorEnabled) };
+  } catch {
+    return null;
+  }
+});
+
+export const getGate = cache(async (): Promise<Gate> => {
+  const user = await getSignedInUser();
   const jar = await cookies();
-  const chosen = jar.get(DEMO_MEMBER_COOKIE)?.value;
-  const member =
-    members.find((m) => m.id === chosen) ??
-    members.find((m) => m.roles.includes("operator_admin")) ??
-    members[0];
-  if (!member) return null;
-  return { org, member, members };
+  if (user) {
+    const memberships = await membershipsOf(user.id);
+    if (memberships.length === 0) return { kind: "no_operator", user };
+    if (!user.twoFactorEnabled && memberships.some((m) => needsTwoFactor(m.roles))) return { kind: "needs_two_factor", user };
+    const chosen = jar.get(ORG_COOKIE)?.value;
+    const here = memberships.find((m) => m.org.id === chosen) ?? memberships[0]!;
+    const org: Org = { id: here.org.id, name: here.org.name, isSample: here.org.isSample, kind: here.org.kind };
+    if (here.org.status === "suspended") return { kind: "suspended", user, org };
+    if (here.org.status === "pending") return { kind: "pending", user, org };
+    const members = await listMembers(org.id);
+    const member = members.find((m) => m.id === here.memberId);
+    if (!member) return { kind: "no_operator", user };
+    return { kind: "ok", session: { org, member, members, demo: false, user, memberships } };
+  }
+
+  if (!isSampleData()) return { kind: "signed_out" };
+  const org = await getDemoOrg();
+  if (!org) return { kind: "signed_out" };
+  const members = await listMembers(org.id);
+  // Only the generated staff. Someone who signs in for real is never stood in for by the switcher.
+  const demoStaff = members.filter((m) => !m.userId);
+  const picked = jar.get(DEMO_MEMBER_COOKIE)?.value;
+  const member = demoStaff.find((m) => m.id === picked) ?? demoStaff.find((m) => m.roles.includes("operator_admin")) ?? demoStaff[0];
+  if (!member) return { kind: "signed_out" };
+  return { kind: "ok", session: { org, member, members, demo: true, user: null, memberships: [] } };
+});
+
+/** The session for work at an operator, or null: signed out, held at a gate, or nothing set up. */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const gate = await getGate();
+  return gate.kind === "ok" ? gate.session : null;
 });

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { signOutAction, switchOrgAction } from "@/app/(auth)/actions";
 import { switchDemoMember } from "@/app/(app)/actions";
-import { Menu, MenuContent, MenuLabel, MenuNote, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/Menu";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuNote, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/Menu";
 
 export interface MenuMember {
   id: string;
@@ -14,8 +15,28 @@ export interface MenuMember {
   platform?: boolean;
 }
 
-/** Part A only: a demo switcher in place of sign-in, labelled as one. */
-export function AccountMenu({ current, members }: { current: MenuMember; members: MenuMember[] }) {
+export interface MenuAccount {
+  email: string;
+  orgId: string;
+  orgName: string;
+  /** Every operator the person is staff at. */
+  operators: Array<{ id: string; name: string }>;
+}
+
+function Who({ m }: { m: MenuMember }) {
+  return (
+    <span className="flex flex-col py-1 leading-tight">
+      <span>{m.displayName}</span>
+      <span className="text-[12px] text-ink-3">{m.roleLabel}</span>
+    </span>
+  );
+}
+
+/**
+ * The account menu. Signed in, it names the account, moves between operators and signs out. In
+ * the demo (sample data, nobody signed in) it is the demo switcher instead, labelled as one.
+ */
+export function AccountMenu({ current, members, account }: { current: MenuMember; members: MenuMember[]; account: MenuAccount | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -45,31 +66,54 @@ export function AccountMenu({ current, members }: { current: MenuMember; members
         </span>
         {/* The name is the words on the button, so a voice user can say what they see. On a phone only the initials show. */}
         <span className="sr-only sm:hidden">{current.displayName} {current.roleLabel}</span>
-        <span className="sr-only">, demo role: change who you are</span>
+        <span className="sr-only">{account ? ", account" : ", demo role: change who you are"}</span>
       </MenuTrigger>
-      <MenuContent>
-        <MenuLabel>Demo role switcher</MenuLabel>
-        <MenuNote>This demo has no sign-in. Choose which member of staff you are.</MenuNote>
-        <MenuRadioGroup value={current.id} onValueChange={choose}>
-          {members.filter((m) => !m.platform).map((m) => (
-            <MenuRadioItem key={m.id} value={m.id}>
-              <span className="flex flex-col py-1 leading-tight">
-                <span>{m.displayName}</span>
-                <span className="text-[12px] text-ink-3">{m.roleLabel}</span>
-              </span>
-            </MenuRadioItem>
-          ))}
-          {members.some((m) => m.platform) ? <MenuLabel>Platform</MenuLabel> : null}
-          {members.filter((m) => m.platform).map((m) => (
-            <MenuRadioItem key={m.id} value={m.id}>
-              <span className="flex flex-col py-1 leading-tight">
-                <span>{m.displayName}</span>
-                <span className="text-[12px] text-ink-3">{m.roleLabel}</span>
-              </span>
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
-      </MenuContent>
+      {account ? (
+        <MenuContent>
+          <MenuLabel>Signed in</MenuLabel>
+          <MenuNote>
+            <span data-testid="signed-in-email">{account.email}</span>, at {account.orgName}.
+          </MenuNote>
+          {account.operators.length > 1 ? (
+            <>
+              <MenuSeparator />
+              <MenuLabel>Operator</MenuLabel>
+              <MenuRadioGroup value={account.orgId} onValueChange={(id) => startTransition(() => switchOrgAction(id))}>
+                {account.operators.map((o) => (
+                  <MenuRadioItem key={o.id} value={o.id}>
+                    {o.name}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </>
+          ) : null}
+          <MenuSeparator />
+          <MenuItem onSelect={() => router.push("/account/security")}>Sign-in security</MenuItem>
+          <MenuItem data-testid="menu-sign-out" onSelect={() => startTransition(() => signOutAction())}>
+            Sign out
+          </MenuItem>
+        </MenuContent>
+      ) : (
+        <MenuContent>
+          <MenuLabel>Demo role switcher</MenuLabel>
+          <MenuNote>This demo needs no sign-in. Choose which member of staff you are.</MenuNote>
+          <MenuRadioGroup value={current.id} onValueChange={choose}>
+            {members.filter((m) => !m.platform).map((m) => (
+              <MenuRadioItem key={m.id} value={m.id}>
+                <Who m={m} />
+              </MenuRadioItem>
+            ))}
+            {members.some((m) => m.platform) ? <MenuLabel>Platform</MenuLabel> : null}
+            {members.filter((m) => m.platform).map((m) => (
+              <MenuRadioItem key={m.id} value={m.id}>
+                <Who m={m} />
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuItem onSelect={() => router.push("/sign-in")}>Sign in with an account</MenuItem>
+        </MenuContent>
+      )}
     </Menu>
   );
 }

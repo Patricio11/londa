@@ -1,11 +1,13 @@
 import {
   Ban,
+  Building2,
   Inbox,
   KeyRound,
   BookOpen,
   FileText,
   ListChecks,
   MailCheck,
+  Plug,
   ScrollText,
   Send,
   Settings,
@@ -35,6 +37,8 @@ const ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   requests: Inbox,
   platform: KeyRound,
+  operators: Building2,
+  integrations: Plug,
 };
 
 /** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */

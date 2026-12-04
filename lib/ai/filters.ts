@@ -2,33 +2,26 @@
 // list builder's own fixed choices. The model is given the choices and the question. It is
 // never given a player, a code, a count or a row: nothing in this file reads the database.
 //
-// Off unless the environment has a key and an operator admin has switched it on. With it off
-// the builder is whole: this only fills in the same three controls a person would set.
+// Off unless a model is set up and an operator admin has switched it on. With it off the
+// builder is whole: this only fills in the same three controls a person would set.
 //
-// Two providers, chosen by which key is set: OPENAI_API_KEY first (the model in OPENAI_MODEL,
-// gpt-4.1-mini when it is not set), then ANTHROPIC_API_KEY. Either way the answer is held to
-// the same schema and read again by the builder's own parser.
+// Which model, and its key, is handed in (lib/ai/config.ts): the platform owner's card on the
+// Integrations page, or the keys in the environment. Either way the answer is held to the same
+// schema and read again by the builder's own parser.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { type AiConfig, envAiConfig } from "@/lib/ai/config";
 import { LEVEL_LABEL, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES, type ListFilters, parseFilters, PRODUCT_LABEL, SOURCE_LABEL } from "@/lib/lists/filters";
 
 export const QUESTION_MAX = 300;
 
-/** True when the environment can reach a model at all. The operator's own switch is asked separately. */
-export function aiConfigured(): boolean {
-  return aiProvider() !== null;
-}
+export type AiProvider = AiConfig["provider"];
 
-export type AiProvider = "openai" | "anthropic" | "fake";
-
-/** Which model answers, by the keys the environment holds. Null: none, and the assistant is off. */
+/** Which model the environment's own keys would use. Null: none. */
 export function aiProvider(): AiProvider | null {
-  if (process.env.LONDA_AI_FAKE === "1") return "fake";
-  if (process.env.OPENAI_API_KEY) return "openai";
-  if (process.env.ANTHROPIC_API_KEY) return "anthropic";
-  return null;
+  return envAiConfig()?.provider ?? null;
 }
 
 const Answer = z.object({
@@ -60,12 +53,12 @@ export const FILTER_INSTRUCTIONS = [
 ].join("\n");
 
 /** An adapter takes the question and gives back an answer in the schema. It has no other input. */
-type Adapter = (question: string) => Promise<Answer | null>;
+type Adapter = (question: string, config: AiConfig) => Promise<Answer | null>;
 
-const claude: Adapter = async (question) => {
-  const client = new Anthropic();
+const claude: Adapter = async (question, config) => {
+  const client = new Anthropic({ apiKey: config.apiKey });
   const response = await client.messages.parse({
-    model: "claude-opus-5-5",
+    model: config.model,
     max_tokens: 4000,
     output_config: { effort: "low", format: zodOutputFormat(Answer) },
     system: FILTER_INSTRUCTIONS,
@@ -88,12 +81,12 @@ export const ANSWER_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-const openai: Adapter = async (question) => {
+const openai: Adapter = async (question, config) => {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+      model: config.model,
       messages: [
         { role: "system", content: FILTER_INSTRUCTIONS },
         { role: "user", content: question },
@@ -124,15 +117,17 @@ const fake: Adapter = async (question) => {
 
 export type Asked = { ok: true; filters: ListFilters; understood: boolean } | { ok: false; error: string };
 
-/** The question as filters. Whatever comes back is read again by the builder's own parser, so only its fixed choices survive. */
-export async function askFilters(questionAsked: string): Promise<Asked> {
+/**
+ * The question as filters. Whatever comes back is read again by the builder's own parser, so only
+ * its fixed choices survive. With no model handed in, the environment's keys are used.
+ */
+export async function askFilters(questionAsked: string, config: AiConfig | null = envAiConfig()): Promise<Asked> {
   const question = String(questionAsked ?? "").trim();
   if (question.length < 3) return { ok: false, error: "Write who the list is for, in a few words." };
   if (question.length > QUESTION_MAX) return { ok: false, error: `Keep the question under ${QUESTION_MAX} characters.` };
-  if (!aiConfigured()) return { ok: false, error: "Plain-language filters are not set up in this environment." };
+  if (!config) return { ok: false, error: "Plain-language filters are not set up in this environment." };
   try {
-    const provider = aiProvider();
-    const answer = await (provider === "fake" ? fake : provider === "openai" ? openai : claude)(question);
+    const answer = await (config.provider === "fake" ? fake : config.provider === "openai" ? openai : claude)(question, config);
     const checked = answer ? Answer.safeParse(answer) : null;
     if (!checked?.success) return { ok: false, error: "That could not be turned into filters. Set them by hand below." };
     return { ok: true, filters: parseFilters(checked.data), understood: checked.data.understood };

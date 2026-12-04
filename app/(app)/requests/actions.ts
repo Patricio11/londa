@@ -89,13 +89,16 @@ export async function grantOrDecline(_: WorkState, form: FormData): Promise<Work
   const input = DecideInput.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: input.error.issues[0]?.message ?? FAILED };
   const grant = input.data.decision === "grant";
-  const decided = await decideRequest({ id: input.data.id, grant, note: input.data.note, member: session.member, now: getClock().now() });
+  const decided = await decideRequest({ id: input.data.id, grant, note: input.data.note, member: session.member, now: getClock().now(), onlyOrgId: session.org.kind === "platform" ? undefined : session.org.id });
   if (!decided.ok) return { error: decided.error };
   const r = decided.request;
-  await logAccess({
-    orgId: r.orgId, actor: session.member, action: grant ? "request.granted" : "request.declined", subject: subjectOf(r.kind, r.subject), reason: input.data.note,
-    meta: { requestId: r.id, kind: r.kind, what: REQUEST_KIND_LABEL[r.kind], askedBy: r.askedBy },
-  });
+  // On the operator's log, and on Londa's own when the platform owner is signed in there.
+  for (const orgId of new Set([r.orgId, session.org.id])) {
+    await logAccess({
+      orgId, actor: session.member, action: grant ? "request.granted" : "request.declined", subject: subjectOf(r.kind, r.subject), reason: input.data.note,
+      meta: { requestId: r.id, kind: r.kind, what: REQUEST_KIND_LABEL[r.kind], askedBy: r.askedBy },
+    });
+  }
   refresh();
   return { ok: true };
 }

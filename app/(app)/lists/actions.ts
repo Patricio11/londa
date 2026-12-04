@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAiFiltersOn } from "@/db/queries/orgs";
-import { aiConfigured, askFilters, type Asked } from "@/lib/ai/filters";
+import { askFilters, type Asked } from "@/lib/ai/filters";
+import { aiConfig } from "@/lib/integrations/store";
 import { logAccess, logRefused } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { can } from "@/lib/guard/roles";
@@ -51,8 +52,9 @@ export async function askFiltersAction(question: string): Promise<Asked> {
     await logRefused(session, "Your role does not build promo lists.");
     return { ok: false, error: "Your role does not build promo lists." };
   }
-  if (!aiConfigured() || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
-  const answer = await askFilters(question);
+  const model = await aiConfig();
+  if (!model || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
+  const answer = await askFilters(question, model);
   // What was sent out is kept: the words, and what came back.
   await logAccess({
     orgId: session.org.id, actor: session.member, action: "assistant.asked", subject: { type: "setting", id: "Plain-language filters" },

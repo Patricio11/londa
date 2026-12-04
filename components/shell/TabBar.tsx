@@ -48,7 +48,7 @@ export function TabBar({ items }: { items: NavItem[] }) {
           >
             {active ? <span aria-hidden="true" className="absolute inset-x-3 top-0 h-0.5 bg-blue" /> : null}
             <NavIcon id={item.id} />
-            <span className="max-w-full truncate px-1">{item.label}</span>
+            <span className="max-w-full truncate px-1">{item.short ?? item.label}</span>
           </Link>
         );
       })}

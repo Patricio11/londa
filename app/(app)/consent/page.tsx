@@ -12,6 +12,7 @@ import { formatCount, formatDayWithYear } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Consent" };
 
@@ -29,8 +30,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!can(session.member.roles, "consent.read")) {
     return (
       <BlockedState title="Consent is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read the consent ledger. Use the demo role
-        switcher in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not read the consent ledger. {askForRole(session)}
       </BlockedState>
     );
   }

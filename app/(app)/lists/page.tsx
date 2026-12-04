@@ -8,6 +8,7 @@ import { can } from "@/lib/guard/roles";
 import { heldLines } from "@/lib/lists/build";
 import { listSaved } from "@/lib/lists/saved";
 import { getSession } from "@/lib/session";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Promo lists" };
 
@@ -17,8 +18,7 @@ export default async function ListsPage() {
   if (!can(session.member.roles, "lists.build_and_export")) {
     return (
       <BlockedState title="Promo lists is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not build promo lists. Use the demo role
-        switcher in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not build promo lists. {askForRole(session)}
       </BlockedState>
     );
   }

@@ -5,6 +5,8 @@ import { BlockedState } from "@/components/ui/State";
 import { Steps } from "@/components/ui/Steps";
 import { importerOrNull } from "@/lib/import/guard";
 import { IMPORT_STEPS } from "@/lib/import/kinds";
+import { askForRole } from "@/lib/role-words";
+import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Import files" };
 
@@ -13,7 +15,7 @@ export default async function NewImportPage() {
   if (!who) {
     return (
       <BlockedState title="Imports is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        Only an operator admin imports files. Use the demo role switcher in the top bar to view this as one.
+        Only an operator admin imports files. {askForRole(await getSession(), "one")}
       </BlockedState>
     );
   }

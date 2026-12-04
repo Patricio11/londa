@@ -18,6 +18,7 @@ import { KEEP_LEVEL_LABEL, PROTECT_LEVEL_LABEL, PROTECT_STATUS_LABEL, type WorkL
 import { rowPowers } from "@/lib/work/powers";
 import { buildWeek, type RowView } from "@/lib/work/view";
 import { dayFromIso, resolveWeek } from "@/lib/week";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 const PAGE_SIZE = 50;
 const PRODUCT_LABEL: Record<string, string> = { sports: "Sports", lucky_numbers: "Lucky numbers", other: "Other" };
@@ -48,8 +49,7 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
   if (!can(roles, list === "keep" ? "keep.read" : "protect.read")) {
     return (
       <BlockedState title={`${copy.title} is not part of your role`} action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read this list. Use the demo role switcher in
-        the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not read this list. {askForRole(session)}
       </BlockedState>
     );
   }

@@ -10,6 +10,7 @@ import { parseMonth } from "@/lib/pack/month";
 import { listRequests, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type PlatformRequest, type RequestStatus } from "@/lib/platform/requests";
 import { getSession } from "@/lib/session";
 import { parseWeekId } from "@/lib/week";
+import { signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Requests" };
 
@@ -36,13 +37,15 @@ export default async function RequestsPage() {
   if (!platform && !can(roles, "requests.read")) {
     return (
       <BlockedState title="Requests are not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not ask the platform owner for anything. An
+        {signedInWords(session)} in a role that does not ask the platform owner for anything. An
         operator admin asks to reopen a frozen week, and a protection officer asks to re-issue a signed pack.
       </BlockedState>
     );
   }
 
-  const requests = await listRequests(platform ? null : session.org.id);
+  // Every operator's requests only from Londa's own side. Anywhere else (the demo's platform
+  // owner sits in the sample operator) the list is that operator's own.
+  const requests = await listRequests(platform && session.org.kind === "platform" ? null : session.org.id);
   const waiting = requests.filter((r) => r.status === "pending").length;
 
   return (

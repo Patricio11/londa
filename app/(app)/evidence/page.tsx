@@ -6,6 +6,7 @@ import { formatCount, formatDateTime } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { listPackMonths } from "@/lib/pack/store";
 import { getSession } from "@/lib/session";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Evidence" };
 
@@ -15,8 +16,7 @@ export default async function EvidencePage() {
   if (!can(session.member.roles, "evidence_and_audit.read")) {
     return (
       <BlockedState title="Evidence is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read evidence packs. Use the demo role switcher
-        in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not read evidence packs. {askForRole(session)}
       </BlockedState>
     );
   }

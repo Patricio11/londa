@@ -10,7 +10,7 @@ import { getClock } from "@/lib/clock";
 import { formatOf, type ExportDoc } from "@/lib/export/model";
 import { fileResponse, PDF_UNAVAILABLE, writeExport } from "@/lib/export/respond";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { can } from "@/lib/guard/roles";
+import { can, canHere } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
 import { isoOfDay, localDayOf } from "@/lib/week";
 
@@ -19,7 +19,7 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
 export async function GET(request: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return plain("Not signed in.", 401);
-  if (!can(session.member.roles, "evidence_and_audit.read")) {
+  if (!can(session.member.roles, "evidence_and_audit.read") && !canHere(session.member.roles, "platform.audit", session.org.kind)) {
     await logRefused(session, "Your role does not read the audit log.");
     return plain("Your role does not read the audit log.", 403);
   }

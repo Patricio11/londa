@@ -35,11 +35,30 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "pack.downloaded": "Downloaded an evidence pack",
   "assistant.asked": "Asked the assistant for filters",
   "access.refused": "Was refused",
+  "auth.signed_in": "Signed in",
+  "auth.sign_in_refused": "Sign-in refused",
+  "auth.signed_out": "Signed out",
+  "auth.reset_requested": "Asked to reset the password",
+  "auth.password_reset": "Reset the password",
+  "auth.two_factor_on": "Set up the authenticator app",
+  "auth.sign_in_reset": "Reset someone's sign-in",
+  "member.invited": "Invited a member of staff",
+  "member.roles_changed": "Changed a member's roles",
+  "member.removed": "Removed a member of staff",
+  "invite.revoked": "Withdrew an invitation",
+  "invite.accepted": "Accepted an invitation",
+  "org.created": "Created an operator",
+  "org.licence_checked": "Recorded the licence check",
+  "org.suspended": "Suspended an operator",
+  "org.reinstated": "Reinstated an operator",
+  "integration.saved": "Saved an integration",
+  "integration.switched": "Switched an integration on or off",
+  "integration.tested": "Tested an integration",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];
 
-const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks", week: "Week", request: "Request" };
+const SUBJECT: Record<string, string> = { player: "Player", promo_list: "Promo list", pack: "Pack", import: "Import", member: "Member", org_member: "Member", audit: "Audit log", rule_set: "Rule set", setting: "Setting", weeks: "Weeks", week: "Week", request: "Request", invitation: "Invitation", operator: "Operator", integration: "Integration" };
 
 /** What the entry was about: "Player P-10134", "Pack 2026-11". A promo list or an import shows its name when the entry kept one. */
 export function subjectWords(type: string | null, id: string | null, meta: Record<string, unknown> | null): string {

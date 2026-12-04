@@ -21,6 +21,14 @@ const RECORDED_ELSEWHERE: Record<string, string> = {
   commitAction: "runCommit in lib/import/flow.ts writes import.committed, and weeks.scored when it scores",
   discardAction: "abandonImport in lib/import/flow.ts writes import.discarded",
   previewRulesAction: "scores in a read-only transaction and writes nothing; a refusal inside it is recorded",
+  signInAction: "the after-hook in lib/auth/server.ts writes auth.signed_in, or auth.sign_in_refused, for any way in",
+  resetPasswordAction: "onPasswordReset in lib/auth/server.ts writes auth.password_reset",
+  forgotPasswordAction: "sendResetPassword in lib/auth/server.ts writes auth.reset_requested, only when the address has an account",
+  acceptInviteAction: "acceptInvitation in lib/auth/invitations.ts writes invite.accepted; the sign-in after it is the hook's",
+  inviteMemberAction: "invite in lib/auth/invitations.ts writes member.invited; a refusal is recorded by admin()",
+  inviteAdminAction: "invite in lib/auth/invitations.ts writes member.invited on both sides; a refusal is recorded by owner()",
+  startTwoFactorAction: "keeps an unconfirmed key and switches nothing on; confirmTwoFactorAction records the app being set up",
+  switchOrgAction: "changes only which of their own operators the person is looking at; nothing is changed or opened",
 };
 
 describe("every action is recorded", () => {
@@ -39,7 +47,8 @@ describe("every action is recorded", () => {
         // The body runs to the next top-level declaration.
         const body = part.split(/^(?:async function|function|const|export) /m)[0]!;
         if (name in RECORDED_ELSEWHERE) continue;
-        if (!/\blog(Access|Refused|Scored)\(/.test(body)) silent.push(`${file}: ${name}`);
+        // Helpers that write the entry: auditFor* (a person's sign-in events), both() (Londa's side and the operator's).
+        if (!/\b(log(Access|Refused|Scored)|auditFor(User|Email)|both)\(/.test(body)) silent.push(`${file}: ${name}`);
       }
     }
     expect(silent, "these server actions change something and write no audit entry").toEqual([]);

@@ -13,6 +13,7 @@ import { getSession } from "@/lib/session";
 import { AskReissuePackButton } from "@/components/requests/RequestButtons";
 import { latestRequestFor, packIssues, REQUEST_STATUS_LABEL } from "@/lib/platform/requests";
 import { localDayOf } from "@/lib/week";
+import { signedInWords } from "@/lib/role-words";
 
 export async function generateMetadata({ params }: { params: Promise<{ month: string }> }): Promise<Metadata> {
   const month = parseMonth((await params).month);
@@ -28,7 +29,7 @@ export default async function PackPage({ params }: { params: Promise<{ month: st
   if (!can(roles, "evidence_and_audit.read")) {
     return (
       <BlockedState title="Evidence is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read evidence packs.
+        {signedInWords(session)} in a role that does not read evidence packs.
       </BlockedState>
     );
   }

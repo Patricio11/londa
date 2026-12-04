@@ -12,6 +12,7 @@ import { heldLines } from "@/lib/lists/build";
 import { exportList, getSaved } from "@/lib/lists/saved";
 import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
+import { signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Promo list" };
 
@@ -25,7 +26,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
   if (!can(session.member.roles, "lists.build_and_export")) {
     return (
       <BlockedState title="Promo lists is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not build promo lists.
+        {signedInWords(session)} in a role that does not build promo lists.
       </BlockedState>
     );
   }

@@ -12,8 +12,9 @@ import { FilterBar, type FilterSpec } from "@/components/work/FilterBar";
 import { AUDIT_ACTIONS, AUDIT_LABEL, subjectWords } from "@/lib/audit/words";
 import type { AuditAction } from "@/lib/audit/logAccess";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { can } from "@/lib/guard/roles";
+import { can, canHere } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Audit" };
 
@@ -22,11 +23,10 @@ const PAGE_SIZE = 50;
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; actor?: string; q?: string; page?: string }> }) {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "evidence_and_audit.read")) {
+  if (!can(session.member.roles, "evidence_and_audit.read") && !canHere(session.member.roles, "platform.audit", session.org.kind)) {
     return (
       <BlockedState title="Audit is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read the audit log. Use the demo role
-        switcher in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not read the audit log. {askForRole(session)}
       </BlockedState>
     );
   }

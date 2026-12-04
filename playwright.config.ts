@@ -22,6 +22,12 @@ export default defineConfig({
       // A stand-in for the assistant, so plain-language filters are tested without a key or a network (lib/ai/filters.ts).
       LONDA_AI_FAKE: "1",
       DATABASE_URL: process.env.DATABASE_URL ?? "postgres://londa:londa@localhost:5440/londa",
+      // Sign-in (Phase 10). Test values: the tests' database is reset on every run, so nothing
+      // made with them outlives it. Sign-in limits are switched off so the tests can sign in often.
+      BETTER_AUTH_URL: `http://localhost:${PORT}`,
+      BETTER_AUTH_SECRET: "tests-only-secret-not-for-any-real-environment-0001",
+      LONDA_SECRETS_KEY: "dGVzdHMtb25seS1rZXktMzItYnl0ZXMtbG9uZy0wMDE=",
+      LONDA_AUTH_RATE_LIMIT: "off",
     },
   },
 });

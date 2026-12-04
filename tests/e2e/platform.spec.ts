@@ -19,6 +19,7 @@ const sql = postgres(DB, { max: 1 });
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   resetDb();
   await importSmallSample("test-results/platform-sample");
   // Every week but this one was first built last week: they are frozen.

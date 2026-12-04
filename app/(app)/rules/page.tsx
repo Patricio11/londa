@@ -6,7 +6,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { BlockedState } from "@/components/ui/State";
 import { sql } from "@/db/client";
 import { getAiFiltersOn } from "@/db/queries/orgs";
-import { aiConfigured } from "@/lib/ai/filters";
+import { aiConfig } from "@/lib/integrations/store";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import { KEEP_SIGNALS } from "@/lib/engine/types";
 import { AWAITING_REVIEW, HELPLINE, keepTemplate, LANGUAGES, saferTemplate } from "@/lib/messages/templates";
@@ -16,6 +16,7 @@ import { getCurrentRules, listRuleSets } from "@/lib/rules/store";
 import type { RunStats } from "@/lib/run/run";
 import { parseWeekId } from "@/lib/week";
 import { getSession } from "@/lib/session";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Rules" };
 
@@ -34,8 +35,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   if (!can(roles, "rules.change")) {
     return (
       <BlockedState title="Rules is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not include Rules. Use the demo role switcher in
-        the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not include Rules. {askForRole(session)}
       </BlockedState>
     );
   }
@@ -99,7 +99,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab.id === "assistant") {
-    const [on, configured] = [await getAiFiltersOn(orgId), aiConfigured()];
+    const [on, configured] = [await getAiFiltersOn(orgId), (await aiConfig()) !== null];
     const admin = can(roles, "team_and_settings.manage");
     return (
       <>
@@ -116,7 +116,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
               <h2 className="text-[15px] font-semibold">Plain-language filters</h2>
               <p className="text-[13px] text-ink-2" data-testid="assistant-state">
                 {!configured
-                  ? "This environment has no key for the assistant, so it is off and cannot be switched on."
+                  ? "No model is set up for the assistant, so it is off and cannot be switched on. The platform owner sets one up on Integrations."
                   : on
                     ? "On. The promo list builder shows a box to describe the list."
                     : "Off. The promo list builder has its three filters and nothing else."}

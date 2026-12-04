@@ -7,7 +7,7 @@ import { checkAuditSeal } from "@/db/queries/audit";
 import { logAccess, logRefused, type AuditAction } from "@/lib/audit/logAccess";
 import { AUDIT_LABEL } from "@/lib/audit/words";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { can } from "@/lib/guard/roles";
+import { can, canHere } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
 
 export type SealResult = { ok: true; intact: boolean; lines: string[] } | { ok: false; error: string };
@@ -15,7 +15,7 @@ export type SealResult = { ok: true; intact: boolean; lines: string[] } | { ok: 
 export async function checkSealAction(): Promise<SealResult> {
   const session = await getSession();
   if (!session) return { ok: false, error: "That could not be done. Reload and try again." };
-  if (!can(session.member.roles, "evidence_and_audit.read")) {
+  if (!can(session.member.roles, "evidence_and_audit.read") && !canHere(session.member.roles, "platform.audit", session.org.kind)) {
     await logRefused(session, "Your role does not read the audit log.");
     return { ok: false, error: "Your role does not read the audit log." };
   }

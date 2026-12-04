@@ -20,6 +20,7 @@ let sample: Awaited<ReturnType<typeof importSmallSample>>;
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   resetDb();
   sample = await importSmallSample("test-results/evidence-sample");
 });

@@ -11,6 +11,7 @@ import { can } from "@/lib/guard/roles";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
 import { dayFromIso, localDayOf } from "@/lib/week";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Exclusions" };
 
@@ -37,8 +38,7 @@ export default async function ExclusionsPage() {
   if (!can(session.member.roles, "exclusions.read")) {
     return (
       <BlockedState title="Exclusions is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not read exclusions. Use the demo role switcher
-        in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not read exclusions. {askForRole(session)}
       </BlockedState>
     );
   }

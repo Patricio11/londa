@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { AccountMenu, type MenuMember } from "@/components/shell/AccountMenu";
+import { AccountMenu, type MenuAccount, type MenuMember } from "@/components/shell/AccountMenu";
 import { WeekPicker } from "@/components/shell/WeekPicker";
 import { SearchField } from "@/components/ui/SearchField";
 import { NAV } from "@/lib/nav";
@@ -12,6 +12,7 @@ export function TopBar({
   freshness,
   current,
   members,
+  account,
   canSearchPlayers,
 }: {
   /** Null for the platform owner, who works on no operator's weeks. */
@@ -20,6 +21,8 @@ export function TopBar({
   freshness: ReactNode;
   current: MenuMember;
   members: MenuMember[];
+  /** The signed-in person. Null in the demo, where the menu is the demo switcher. */
+  account: MenuAccount | null;
   /** Search is by player code, so it shows only to a role that may open player records. */
   canSearchPlayers: boolean;
 }) {
@@ -41,7 +44,7 @@ export function TopBar({
           </form>
         ) : null}
         <div className="print:hidden">
-          <AccountMenu current={current} members={members} />
+          <AccountMenu current={current} members={members} account={account} />
         </div>
       </div>
     </header>

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { getNewestImport } from "@/db/queries/imports";
 import { FreshnessLine } from "@/components/shell/FreshnessLine";
@@ -7,14 +8,14 @@ import { SkipLink } from "@/components/shell/SkipLink";
 import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
 import type { MenuMember } from "@/components/shell/AccountMenu";
-import { BlockedState } from "@/components/ui/State";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { getClock } from "@/lib/clock";
 import { formatDateTime } from "@/lib/format";
 import { freshnessOf } from "@/lib/freshness";
 import { can, ROLE_LABEL } from "@/lib/guard/roles";
 import { navFor } from "@/lib/nav";
-import { getSession, RAIL_COOKIE } from "@/lib/session";
+import { GateScreen } from "@/components/auth/GateScreen";
+import { getGate, RAIL_COOKIE } from "@/lib/session";
 import type { Member } from "@/db/queries/orgs";
 import { weekAt } from "@/lib/week";
 
@@ -29,22 +30,16 @@ function toMenuMember(m: Member): MenuMember {
 }
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const session = await getSession();
-  if (!session) {
-    return (
-      <main className="mx-auto max-w-[720px] p-6">
-        <BlockedState title="No operator is set up">
-          The database has no operator in it. Run <code className="font-mono">npm run db:reset</code> to create the
-          sample operator, then reload.
-        </BlockedState>
-      </main>
-    );
-  }
+  const gate = await getGate();
+  if (gate.kind === "signed_out") redirect("/sign-in");
+  if (gate.kind === "needs_two_factor") redirect("/account/security");
+  if (gate.kind !== "ok") return <GateScreen gate={gate} />;
+  const session = gate.session;
 
   const now = getClock().now();
   const freshness = freshnessOf(await getNewestImport(session.org.id), now);
   const collapsed = (await cookies()).get(RAIL_COOKIE)?.value === "collapsed";
-  const nav = navFor(session.member.roles);
+  const nav = navFor(session.member.roles, session.org.kind);
   // The platform owner looks after the platform, not an operator's weeks: no week and no import line.
   const operatorWork = can(session.member.roles, "desk.see");
 
@@ -61,7 +56,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               currentWeekId={operatorWork ? weekAt(now).id : null}
               freshness={operatorWork ? <FreshnessLine freshness={freshness} /> : null}
               current={toMenuMember(session.member)}
-              members={session.members.map(toMenuMember)}
+              members={session.demo ? session.members.filter((m) => !m.userId).map(toMenuMember) : []}
+              account={session.user ? { email: session.user.email, orgName: session.org.name, operators: session.memberships.map((m) => ({ id: m.org.id, name: m.org.name })), orgId: session.org.id } : null}
               canSearchPlayers={can(session.member.roles, "player.open")}
             />
           </Suspense>

@@ -9,6 +9,9 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+/** The roles an operator admin can give: every role but the platform owner's. */
+export const OPERATOR_ROLES: readonly Role[] = ["retention_lead", "protection_officer", "operator_admin", "viewer"];
+
 export const ROLE_LABEL: Record<Role, string> = {
   retention_lead: "Retention lead",
   protection_officer: "Protection officer",
@@ -39,7 +42,13 @@ export type Permission =
   /** Read the operator's requests to the platform owner, and ask or withdraw one. */
   | "requests.read"
   /** Grant or decline what operators ask of the platform. The platform owner only. */
-  | "platform.requests";
+  | "platform.requests"
+  /** Add operators, record their licence check, suspend them. The platform owner only. */
+  | "platform.operators"
+  /** Set up the services Londa calls, with their keys. The platform owner only. */
+  | "platform.integrations"
+  /** Read the audit log of Londa's own side. The platform owner only. */
+  | "platform.audit";
 
 const GRANTS: Record<Role, readonly Permission[]> = {
   retention_lead: [
@@ -88,7 +97,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   ],
   viewer: ["desk.see", "protect.reasons", "evidence_and_audit.read"],
   // The platform owner decides what operators ask of the platform, and reads no player data by role.
-  platform_admin: ["platform.requests"],
+  platform_admin: ["platform.requests", "platform.operators", "platform.integrations", "platform.audit"],
 };
 
 /**
@@ -97,6 +106,25 @@ const GRANTS: Record<Role, readonly Permission[]> = {
  */
 export function can(roles: readonly Role[], permission: Permission): boolean {
   return roles.some((role) => GRANTS[role].includes(permission));
+}
+
+/**
+ * Permissions that work only on Londa's own side. The demo's platform owner sits in the sample
+ * operator: there these give nothing, so the platform owner never reads an operator's records by role.
+ */
+export const PLATFORM_SIDE_ONLY: readonly Permission[] = ["platform.operators", "platform.integrations", "platform.audit"];
+
+/** A permission, checked against where the person is working: an operator, or Londa's own side. */
+export function canHere(roles: readonly Role[], permission: Permission, orgKind: string): boolean {
+  if (PLATFORM_SIDE_ONLY.includes(permission) && orgKind !== "platform") return false;
+  return can(roles, permission);
+}
+
+/** Roles that must sign in with an authenticator app as well as a password (ROADMAP.md Phase 10). */
+export const TWO_FACTOR_ROLES: readonly Role[] = ["protection_officer", "operator_admin", "platform_admin"];
+
+export function needsTwoFactor(roles: readonly Role[]): boolean {
+  return roles.some((r) => TWO_FACTOR_ROLES.includes(r));
 }
 
 export function isRole(value: string): value is Role {

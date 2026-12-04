@@ -469,15 +469,16 @@ phone, in either theme, and reaches the signed pack with no dead end. **This is 
 
 ---
 
-## Phase 10: Accounts, operators, roles
-- [ ] Better Auth: email and password, verification, reset. The demo role switcher is removed
-      from every non-sample environment.
-- [ ] Operators (`orgs`) with profile, province, licence number and licensing board.
-- [ ] Membership with the five roles; invite and activate; one user, several roles.
-- [ ] TOTP 2FA, required for protection officers, operator admins and platform admins.
-- [ ] Route guards and server-action guards per role. Viewers get absent actions, not disabled.
-- [ ] Platform console: create an operator, record the licence check, suspend.
-- [ ] **Integrations page** in the platform console, for the platform owner (asked by the owner,
+## Phase 10: Accounts, operators, roles (complete 2026-12-04)
+- [x] Better Auth: email and password, verification, reset. The demo role switcher is removed
+      from every non-sample environment. 2026-12-04.
+- [x] Operators (`orgs`) with profile, province, licence number and licensing board. 2026-12-04.
+- [x] Membership with the five roles; invite and activate; one user, several roles. 2026-12-04.
+- [x] TOTP 2FA, required for protection officers, operator admins and platform admins. 2026-12-04.
+- [x] Route guards and server-action guards per role. Viewers get absent actions, not disabled.
+      2026-12-04.
+- [x] Platform console: create an operator, record the licence check, suspend. 2026-12-04.
+- [x] **Integrations page** (2026-12-04) in the platform console, for the platform owner (asked by the owner,
       2026-12-04). Each integration has one card: configure it, **Test** it with a real call
       that says plainly what worked or failed, and switch it on or off. Keys are entered here,
       never shown again after saving, encrypted at rest (Phase 12), and every change and test

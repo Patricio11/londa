@@ -152,14 +152,15 @@ describe("plain-language filters", () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync("lib/ai/filters.ts", "utf8");
     expect(source).not.toMatch(/@\/db\/|from "postgres"|buildList|loadStandings/);
-    const { aiConfigured, askFilters } = await import("@/lib/ai/filters");
+    const { askFilters } = await import("@/lib/ai/filters");
+    const { envAiConfig } = await import("@/lib/ai/config");
     const key = process.env.ANTHROPIC_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
     const fakeFlag = process.env.LONDA_AI_FAKE;
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.LONDA_AI_FAKE;
-    expect(aiConfigured()).toBe(false);
+    expect(envAiConfig()).toBeNull();
     expect((await askFilters("Keep players who bet on sports")).ok).toBe(false);
     process.env.LONDA_AI_FAKE = "1";
     expect(await askFilters("Very likely Keep players who bet on sports")).toEqual({ ok: true, understood: true, filters: { source: "keep", product: "sports", level: "very_likely" } });

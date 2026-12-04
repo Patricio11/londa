@@ -16,6 +16,7 @@ import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { bringUpToDate } from "./actions";
+import { askForRole, signedInWords } from "@/lib/role-words";
 
 export const metadata: Metadata = { title: "Players" };
 
@@ -41,8 +42,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   if (!can(session.member.roles, "player.open")) {
     return (
       <BlockedState title="Players is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not open player records. Use the demo
-        role switcher in the top bar to view it as someone who can.
+        {signedInWords(session)} in a role that does not open player records. {askForRole(session)}
       </BlockedState>
     );
   }

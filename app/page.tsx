@@ -3,8 +3,9 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { LinkButton } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Mark";
-import { can } from "@/lib/guard/roles";
-import { getSession } from "@/lib/session";
+import { isSampleData } from "@/lib/env";
+import { homeFor } from "@/lib/home";
+import { getSession, getSignedInUser } from "@/lib/session";
 
 // The landing page (DESIGN.md, Landing page): left-aligned, in the product's own paper and ink,
 // every picture a real screen on the sample bookmaker with the ribbon showing. No pricing, no
@@ -39,8 +40,11 @@ function Section({ title, children, shot }: { title: string; children: ReactNode
 
 export default async function Landing() {
   const session = await getSession();
+  const signedIn = Boolean(await getSignedInUser());
   // The platform owner reads no operator's lists: the demo opens on their requests.
-  const demo = session && can(session.member.roles, "platform.requests") && !can(session.member.roles, "desk.see") ? "/requests" : "/desk";
+  const demo = session ? homeFor(session) : "/desk";
+  // The demo exists only where the environment runs on generated data.
+  const sample = isSampleData();
   const contact = process.env.LONDA_CONTACT_EMAIL?.trim() || "info@londaza.com";
 
   return (
@@ -50,9 +54,22 @@ export default async function Landing() {
           <Mark />
           <span className="text-[18px] font-semibold">Londa</span>
         </div>
-        <LinkButton href={demo} variant="secondary">
-          Open the demo
-        </LinkButton>
+        <div className="flex items-center gap-2">
+          {signedIn ? (
+            <LinkButton href="/go" variant="secondary" data-testid="open-londa">
+              Open Londa
+            </LinkButton>
+          ) : (
+            <LinkButton href="/sign-in" variant={sample ? "quiet" : "secondary"} data-testid="landing-sign-in">
+              Sign in
+            </LinkButton>
+          )}
+          {sample && !signedIn ? (
+            <LinkButton href={demo} variant="secondary">
+              Open the demo
+            </LinkButton>
+          ) : null}
+        </div>
       </header>
 
       <div className="flex max-w-[760px] flex-col gap-5">
@@ -64,10 +81,16 @@ export default async function Landing() {
           anyone at risk of harm off every promotion. For licensed South African bookmakers.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <LinkButton href={demo} variant="primary" data-testid="open-demo">
-            Open the demo
-          </LinkButton>
-          <span className="text-[13px] text-ink-3">The demo runs on a sample bookmaker. Nothing in it is a real person.</span>
+          {sample ? (
+            <>
+              <LinkButton href={demo} variant="primary" data-testid="open-demo">
+                Open the demo
+              </LinkButton>
+              <span className="text-[13px] text-ink-3">The demo runs on a sample bookmaker. Nothing in it is a real person.</span>
+            </>
+          ) : (
+            <span className="text-[13px] text-ink-3">For operators invited to Londa. Your operator admin sends the invitation.</span>
+          )}
         </div>
       </div>
 

@@ -10,9 +10,22 @@ const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" 
 export const orgs = pgTable("orgs", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  /** "operator", or "platform" for Londa's own side: the platform owner's home, and where platform actions are audited. */
+  kind: text("kind").notNull().default("operator"),
+  /** ISO 3166 country, the IANA time zone and the ISO 4217 currency the operator works in. South Africa only so far. */
+  country: text("country").notNull().default("ZA"),
+  timezone: text("timezone").notNull().default("Africa/Johannesburg"),
+  currency: text("currency").notNull().default("ZAR"),
   province: text("province"),
   licensingBoard: text("licensing_board"),
   licenceNumber: text("licence_number"),
+  /** "pending" until the platform owner records the licence check (Rule 14), then "active", or "suspended". */
+  status: text("status").notNull().default("active"),
+  licenceCheckedAt: at("licence_checked_at"),
+  licenceCheckedBy: text("licence_checked_by"),
+  licenceCheckNote: text("licence_check_note"),
+  suspendedAt: at("suspended_at"),
+  suspendedReason: text("suspended_reason"),
   /** True for a generated operator. Its screens always carry the sample ribbon. */
   isSample: boolean("is_sample").notNull().default(false),
   /** Plain-language filters in the list builder. Off unless an operator admin switches it on, and only works with a key in the environment. */
@@ -20,18 +33,163 @@ export const orgs = pgTable("orgs", {
   createdAt: at("created_at").notNull(),
 });
 
-/** Staff at an operator. One person may hold several roles. Sign-in arrives in Part B. */
+// Sign-in (Better Auth). Platform-level: a person, who may be staff at more than one operator.
+// The field names are the ones Better Auth asks for. It fills every timestamp itself.
+
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  createdAt: at("created_at").notNull(),
+  updatedAt: at("updated_at").notNull(),
+});
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: at("expires_at").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: at("created_at").notNull(),
+    updatedAt: at("updated_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("auth_sessions_user_idx").on(t.userId)],
+);
+
+export const authAccounts = pgTable(
+  "auth_accounts",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: at("access_token_expires_at"),
+    refreshTokenExpiresAt: at("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: at("created_at").notNull(),
+    updatedAt: at("updated_at").notNull(),
+  },
+  (t) => [index("auth_accounts_user_idx").on(t.userId)],
+);
+
+export const authVerifications = pgTable(
+  "auth_verifications",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: at("expires_at").notNull(),
+    createdAt: at("created_at").notNull(),
+    updatedAt: at("updated_at").notNull(),
+  },
+  (t) => [index("auth_verifications_identifier_idx").on(t.identifier)],
+);
+
+export const twoFactors = pgTable(
+  "two_factors",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: at("locked_until"),
+  },
+  (t) => [index("two_factors_user_idx").on(t.userId), index("two_factors_secret_idx").on(t.secret)],
+);
+
+/**
+ * Staff at an operator. One person may hold several roles. A member of the sample operator may
+ * have no sign-in: the demo switcher stands in for one there. A removed member keeps the row, so
+ * every record they made still names them.
+ */
 export const orgMembers = pgTable(
   "org_members",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     orgId: uuid("org_id").notNull().references(() => orgs.id),
+    userId: text("user_id").references(() => users.id),
     displayName: text("display_name").notNull(),
     initials: text("initials").notNull(),
     roles: text("roles").array().notNull(),
     createdAt: at("created_at").notNull(),
+    removedAt: at("removed_at"),
   },
-  (t) => [index("org_members_org_idx").on(t.orgId)],
+  (t) => [index("org_members_org_idx").on(t.orgId), uniqueIndex("org_members_org_user_idx").on(t.orgId, t.userId)],
+);
+
+/** An invitation to join an operator with given roles. Only the hash of its token is kept. */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    email: text("email").notNull(),
+    roles: text("roles").array().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedByMemberId: uuid("invited_by_member_id").references(() => orgMembers.id),
+    invitedByLabel: text("invited_by_label").notNull(),
+    createdAt: at("created_at").notNull(),
+    expiresAt: at("expires_at").notNull(),
+    acceptedAt: at("accepted_at"),
+    acceptedMemberId: uuid("accepted_member_id").references(() => orgMembers.id),
+    revokedAt: at("revoked_at"),
+  },
+  (t) => [index("invitations_org_idx").on(t.orgId), index("invitations_email_idx").on(t.email)],
+);
+
+/**
+ * Platform-level services Londa calls: one row per card on the Integrations page. A key is held
+ * only encrypted (AES-256-GCM, lib/secrets.ts) and is never shown again after it is saved.
+ */
+export const integrations = pgTable("integrations", {
+  /** "ai" or "email". */
+  id: text("id").primaryKey(),
+  /** "openai" or "anthropic" for ai; "resend" for email. */
+  provider: text("provider").notNull(),
+  on: boolean("on").notNull().default(false),
+  settings: jsonb("settings").$type<Record<string, string>>().notNull().default({}),
+  secretCipher: text("secret_cipher"),
+  /** The last four characters of the key, so the owner can tell which key is saved. */
+  secretHint: text("secret_hint"),
+  updatedAt: at("updated_at").notNull(),
+  updatedByLabel: text("updated_by_label").notNull(),
+  lastTestAt: at("last_test_at"),
+  lastTestOk: boolean("last_test_ok"),
+  lastTestMessage: text("last_test_message"),
+});
+
+/**
+ * Every email Londa writes. With no email service switched on it is kept here and not sent, and
+ * says so. Platform-level: the recipients are staff, never players.
+ */
+export const emailLog = pgTable(
+  "email_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    to: text("to").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    /** "invite", "reset", "verify" or "test". */
+    purpose: text("purpose").notNull(),
+    /** "kept" (no service on), "sent" or "failed". */
+    status: text("status").notNull(),
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    createdAt: at("created_at").notNull(),
+  },
+  (t) => [index("email_log_to_idx").on(t.to, t.id)],
 );
 
 /** One record per imported file: who, when, what it covered. Rows arrive in Phase 1. */

@@ -93,11 +93,12 @@ export function isReopened(reopenedUntil: Date | null, now: Date): boolean {
  * Decides a pending request. Granting a reopened week sets how long it stays open. Granting a
  * re-issue keeps the signed document exactly as it was, for good, and makes the pack a draft again.
  */
-export async function decideRequest(o: { id: string; grant: boolean; note: string; member: { id: string; displayName: string }; now: Date }): Promise<Outcome> {
+/** `onlyOrgId`: the demo's platform owner decides only the sample operator's requests. */
+export async function decideRequest(o: { id: string; grant: boolean; note: string; member: { id: string; displayName: string }; now: Date; onlyOrgId?: string }): Promise<Outcome> {
   if (!/^[0-9a-f-]{36}$/i.test(o.id)) return { ok: false, error: "There is no such request." };
   return (await sql.begin(async (tx) => {
     const [row] = await tx<Row[]>`select r.*, o.name as org_name from platform_requests r join orgs o on o.id = r.org_id where r.id = ${o.id} for update of r`;
-    if (!row) return { ok: false as const, error: "There is no such request." };
+    if (!row || (o.onlyOrgId && row.org_id !== o.onlyOrgId)) return { ok: false as const, error: "There is no such request." };
     if (row.status !== "pending") return { ok: false as const, error: "This request has already been decided or withdrawn." };
     if (o.grant && row.kind === "reopen_week") {
       const done = await tx`update runs set reopened_until = ${reopenUntil(o.now).toISOString()}::timestamptz where org_id = ${row.org_id} and week_id = ${row.subject} returning id`;

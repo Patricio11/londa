@@ -128,16 +128,28 @@ releasing the lock on the record, with a reason.
   `tests/e2e/demo.spec.ts` on a laptop and a phone in both themes. See `docs/completed/PHASE_9_COMPLETE.md`
   and `docs/completed/PART_A_COMPLETE.md`. Still open: a person to follow the demo unaided. The landing
   page offers info@londaza.com (londaza.com is the domain). The owner confirmed the sent-check rules on 2026-12-04.
+- **Built:** Phase 10, accounts, operators, roles (2026-12-04). Better Auth with email and password, invitations
+  (seven days), resets (one hour) and the authenticator app, required of protection officers, operator admins and
+  platform admins. Londa's own side is an org of its own, holding the platform owner. The platform console:
+  Operators (add with a licence number, record the licence check, suspend, reinstate, reset a sign-in) and
+  Integrations (AI and Resend, keys encrypted with `LONDA_SECRETS_KEY`, switched on only after a test). Team and
+  Settings for an operator admin. The demo still needs no sign-in, only with sample data on, and never as a real
+  person. The first platform owner: `npm run platform:owner` (info@londaza.com), which prints the link while email
+  is off. Isolation is by query and review; Row-Level Security is Phase 11. See
+  `docs/completed/PHASE_10_COMPLETE.md`, whose choices (session 7 days, no trusted devices, 12 character
+  passwords) the owner confirmed on 2026-12-04.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
 - **Look approved:** the design preview (identity and screens) on 2026-12-03.
-- **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440.
+- **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440. `.env` needs
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `LONDA_SECRETS_KEY` (see `.env.example`). Then
+  `npm run platform:owner` and open the printed link to be the platform owner.
 - **Operator conversations held:** 0 of 5 (see `ROADMAP.md`, Validation track).
 - **Legal questions answered:** 0 of 4 (see `ROADMAP.md`, Legal gate).
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
 - **Next:** a person follows `docs/DEMO.md` unaided (the last box of the Part A gate), the Legal gate
-  and the Validation track, then Part B, Phase 10: accounts, operators, roles.
+  and the Validation track. In Part B, Phase 11: isolation and scale (Row-Level Security first).
 
 ---
 
@@ -157,8 +169,10 @@ releasing the lock on the record, with a reason.
   testable and what lets a compliance officer trust it.
 - **Imports:** streaming CSV parse (`csv-parse`), validated with Zod, staged then committed.
 - **Jobs:** `pg-boss` (a queue that lives in Postgres). No Redis.
-- **Auth (Part B):** Better Auth, email and password, TOTP 2FA required for protection officers,
-  operator admins and platform admins.
+- **Auth:** Better Auth (Drizzle adapter, the two-factor plugin), email and password, TOTP 2FA required
+  for protection officers, operator admins and platform admins. Accounts only by invitation. The QR
+  square is drawn by Londa from `uqr`. Keys saved in the product are sealed with AES-256-GCM
+  (`lib/secrets.ts`). Email goes through Resend only when switched on, and is always kept in `email_log`.
 - **Documents:** the evidence pack is an HTML document with a print stylesheet first, then
   `pdf-lib` for a stored, hashed PDF in Part B.
 - **Charts:** hand-written inline SVG. No chart library.

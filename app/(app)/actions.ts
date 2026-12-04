@@ -10,8 +10,9 @@ import { DEMO_MEMBER_COOKIE, getSession } from "@/lib/session";
 export async function switchDemoMember(memberId: string): Promise<void> {
   const session = await getSession();
   if (!session) throw new Error("No operator is set up.");
-  // The member must belong to this operator. An id from anywhere else is refused.
-  const next = session.members.find((m) => m.id === memberId);
+  // Only in the demo, and only to another generated member of the sample operator.
+  if (!session.demo) throw new Error("The demo switcher is for the demo only. Sign out to change who you are.");
+  const next = session.members.find((m) => m.id === memberId && !m.userId);
   if (!next) throw new Error("That member of staff is not at this operator.");
 
   const jar = await cookies();

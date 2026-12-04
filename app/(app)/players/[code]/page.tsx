@@ -35,6 +35,7 @@ import { playerGames } from "@/lib/work/games";
 import { GamesPanel } from "@/components/players/GamesPanel";
 import { buildTrace, weeklyTotals } from "@/lib/work/trace";
 import { dayFromIso, isoOfDay, localDayOf, parseWeekId, resolveWeek, startOfLocalDay, weekAt } from "@/lib/week";
+import { signedInWords } from "@/lib/role-words";
 
 const RANGES = [30, 90, 180] as const;
 const TIMELINE_SHOWN = 80;
@@ -72,7 +73,7 @@ export default async function PlayerPage({
   if (!can(roles, "player.open")) {
     return (
       <BlockedState title="Player records are not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        {session.member.displayName} is signed in to this demo in a role that does not open player records. Nothing about this
+        {signedInWords(session)} in a role that does not open player records. Nothing about this
         player was loaded, and nothing was written to the audit log.
       </BlockedState>
     );

@@ -1,0 +1,137 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { InviteAdminButton, LicenceCheckButton, ResetSignInButton, SuspendButton } from "@/components/admin/PlatformControls";
+import { BlockedState } from "@/components/ui/State";
+import { formatDateTime } from "@/lib/format";
+import { needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
+import { getOperator, openInvitations, staffOf, STATUS_WORDS } from "@/lib/platform/operators";
+import { platformPage } from "@/lib/platform/page-guard";
+
+export const metadata: Metadata = { title: "Operator" };
+
+const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
+const HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 border-b border-rule px-5 py-3 last:border-b-0 rail:grid-cols-[200px_minmax(0,1fr)] rail:gap-4">
+      <dt className="text-[13px] text-ink-3">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+export default async function OperatorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string }> }) {
+  const page = await platformPage("platform.operators", "Operators");
+  if (!page) return null;
+  if ("blocked" in page) return page.blocked;
+  const op = await getOperator((await params).id);
+  if (!op) {
+    return (
+      <BlockedState title="No such operator" action={<Link href="/platform/operators" className="text-blue underline underline-offset-2">All operators</Link>}>
+        Nothing on Londa has that address.
+      </BlockedState>
+    );
+  }
+  const inviteError = (await searchParams).invite;
+  const [staff, invites] = await Promise.all([staffOf(op.id), openInvitations(op.id)]);
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <Link href="/platform/operators" className="self-start text-[13px] text-blue underline underline-offset-2">
+          All operators
+        </Link>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em]" data-testid="operator-name">
+          {op.name}
+        </h2>
+        <p className="font-medium" data-testid="operator-status">
+          {STATUS_WORDS[op.status] ?? op.status}
+          {op.status === "suspended" && op.suspendedReason ? <span className="font-normal text-ink-2">: {op.suspendedReason}</span> : null}
+        </p>
+      </div>
+      {inviteError ? (
+        <p role="alert" className="rounded-tag border border-rule-strong bg-sheet-2 px-3 py-2 font-medium">
+          The operator was added, but the first admin was not invited: {inviteError}
+        </p>
+      ) : null}
+
+      <section className={PANEL} aria-label="Licence">
+        <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
+          <h3 className="text-[15px] font-semibold">Licence</h3>
+          <LicenceCheckButton id={op.id} again={Boolean(op.licenceCheckedAt)} />
+        </div>
+        <dl>
+          <Row label="Licence number"><span className="font-mono">{op.licenceNumber}</span></Row>
+          <Row label="Licensing board">{op.licensingBoard}</Row>
+          <Row label="Province">{op.province}</Row>
+          <Row label="Checked">
+            {op.licenceCheckedAt ? (
+              <span data-testid="licence-checked">
+                {formatDateTime(op.licenceCheckedAt)}, by {op.licenceCheckedBy}.
+                <span className="mt-0.5 block text-[13px] text-ink-2">{op.licenceCheckNote}</span>
+              </span>
+            ) : (
+              <span className="font-medium" data-testid="licence-checked">Not yet. Nobody at {op.name} can use Londa until it is.</span>
+            )}
+          </Row>
+        </dl>
+      </section>
+
+      <section className={PANEL} aria-label="Staff">
+        <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
+          <div>
+            <h3 className="text-[15px] font-semibold">Staff</h3>
+            <p className="text-[13px] text-ink-2">The operator admins invite everyone else. Shown so you can help with signing in.</p>
+          </div>
+          <InviteAdminButton id={op.id} />
+        </div>
+        {staff.length === 0 && invites.length === 0 ? (
+          <p className="px-5 py-4 text-ink-2">Nobody yet. Invite the first operator admin.</p>
+        ) : (
+          <table className="ltable" data-testid="operator-staff">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Signs in as</th>
+                <th scope="col">Roles</th>
+                <th scope="col">Authenticator app</th>
+                <th scope="col"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff.map((m) => (
+                <tr key={m.id} data-member={m.displayName}>
+                  <td data-lead className="font-medium">{m.displayName}</td>
+                  <td data-label="Signs in as">{m.email ?? <span className="text-ink-3">No sign-in: a sample member</span>}</td>
+                  <td data-label="Roles">{m.roles.map((r) => ROLE_LABEL[r]).join(", ")}</td>
+                  <td data-label="Authenticator app">{!m.userId ? <span className="text-ink-3">Not applicable</span> : m.twoFactor ? "On" : needsTwoFactor(m.roles) ? <span className="font-medium">Asked for at next sign-in</span> : "Not set up"}</td>
+                  <td data-label="">{m.userId && m.twoFactor ? <ResetSignInButton id={op.id} memberId={m.id} name={m.displayName} /> : null}</td>
+                </tr>
+              ))}
+              {invites.map((i) => (
+                <tr key={i.id} data-invite={i.email}>
+                  <td data-lead className="text-ink-2">Invited</td>
+                  <td data-label="Signs in as">{i.email}</td>
+                  <td data-label="Roles">{i.roles.map((r) => ROLE_LABEL[r]).join(", ")}</td>
+                  <td data-label="Authenticator app" className="text-ink-3">Not joined yet</td>
+                  <td data-label="" className="text-[13px] text-ink-3">Works until {formatDateTime(i.expiresAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className={`${PANEL} flex flex-col items-start gap-3 px-5 py-4`} aria-label="Suspension">
+        <h3 className="text-[15px] font-semibold">{op.status === "suspended" ? "Suspended" : "Suspend"}</h3>
+        <p className="max-w-[640px] text-ink-2">
+          {op.status === "suspended"
+            ? `Suspended ${op.suspendedAt ? formatDateTime(op.suspendedAt) : ""}. Nobody at ${op.name} can use Londa until it is reinstated.`
+            : "Suspending stops everyone at the operator from using Londa, at once. Nothing is deleted."}
+        </p>
+        <SuspendButton id={op.id} suspended={op.status === "suspended"} />
+      </section>
+    </>
+  );
+}

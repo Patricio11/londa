@@ -16,6 +16,8 @@ import { earlierImportOfSameFile } from "@/lib/import/flow";
 import { importerOrNull } from "@/lib/import/guard";
 import { FIELDS, IMPORT_STEPS, isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { suggestMapping } from "@/lib/import/map";
+import { askForRole } from "@/lib/role-words";
+import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Import" };
 
@@ -47,7 +49,7 @@ export default async function ImportPage({
   if (!who) {
     return (
       <BlockedState title="Imports is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
-        Only an operator admin imports files. Use the demo role switcher in the top bar to view this as one.
+        Only an operator admin imports files. {askForRole(await getSession(), "one")}
       </BlockedState>
     );
   }

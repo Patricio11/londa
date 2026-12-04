@@ -115,10 +115,18 @@ test("the demo role switcher changes the rail, is refused by the server, and is 
   }
 });
 
-test("a screen that is not built says so", async ({ page }) => {
-  await page.goto("/team");
-  await expect(page.getByRole("heading", { name: "Not built yet" })).toBeVisible();
-  await expect(page.getByText("Team arrives in Phase 10 of the roadmap.")).toBeVisible();
+test("every screen in the menu is built, and an address that is not a screen says so", async ({ page }) => {
+  // Since Phase 10 every screen in the menu has its own page: none says "Not built yet".
+  for (const route of ["/team", "/settings", "/requests"]) {
+    await page.goto(route);
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Not built yet" })).toHaveCount(0);
+  }
+  // A menu item's name is not an address: the platform console lives under /platform.
+  for (const route of ["/platform", "/operators", "/integrations"]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
+  }
   await page.goto("/no-such-screen");
   await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
 });
@@ -179,13 +187,14 @@ test("on a phone the menu is a bottom tab bar with More, not a hamburger", async
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await sheet.getByRole("button", { name: "Switch to light theme" }).click();
 
-  await sheet.getByRole("link", { name: "Team" }).click();
-  await expect(page).toHaveURL(/\/team$/);
+  await sheet.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(sheet).toBeHidden();
   await expect(bar.getByRole("button", { name: "More" })).toHaveClass(/text-blue/);
 
   // Nothing on the page hides behind the bar.
-  const last = page.getByRole("link", { name: "Back to the Desk" });
+  const last = page.locator("main > *").last();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const lastBox = await last.boundingBox();
   const barBox = await bar.boundingBox();
   expect(lastBox && barBox && lastBox.y + lastBox.height <= barBox.y).toBe(true);
