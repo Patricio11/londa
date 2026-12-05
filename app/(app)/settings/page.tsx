@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState } from "@/components/ui/State";
-import { formatDateTime } from "@/lib/format";
+import { JobProgress } from "@/components/jobs/JobProgress";
+import { CheckRetentionButton, PruneButton } from "@/components/settings/RetentionControls";
+import { formatCount, formatDateTime } from "@/lib/format";
+import { latestJob } from "@/lib/jobs/store";
+import { getPeriod, lastPruned, openReport, RAW } from "@/lib/retention/retention";
 import { can, ROLE_LABEL, TWO_FACTOR_ROLES } from "@/lib/guard/roles";
 import { getOrg, STATUS_WORDS } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
@@ -40,6 +44,7 @@ export default async function SettingsPage() {
   }
   const org = (await getOrg(session.org.id))!;
   const promo = await getPromo(session.org.id);
+  const [period, report, pruned, pruneJob] = await Promise.all([getPeriod(session.org.id), openReport(session.org.id), lastPruned(session.org.id), latestJob(session.org.id, "retention.prune")]);
   const asked = new Map(await Promise.all(PROMO_PRODUCTS.filter(needsGrant).map(async (p) => [p, await latestRequestFor(session.org.id, "promote_product", p)] as const)));
   return (
     <>
@@ -112,6 +117,81 @@ export default async function SettingsPage() {
             );
           })}
         </ul>
+      </section>
+      <section className="rounded-panel border border-rule bg-sheet" aria-labelledby="retention-title" data-testid="retention-settings">
+        <div className="border-b border-rule px-5 pt-4 pb-3.5">
+          <h2 id="retention-title" className="text-[15px] font-semibold">How long raw rows are kept</h2>
+          <p className="max-w-[720px] text-[13px] text-ink-2">
+            The bets, deposits, withdrawals, game sessions and bonuses your files brought in are kept for the period agreed with
+            Londa, then reported here. Nothing is deleted until an operator admin says so. The daily summary, the weekly lists,
+            signed packs and the audit log are never pruned.
+          </p>
+        </div>
+        {pruneJob && (pruneJob.status === "queued" || pruneJob.status === "running") ? (
+          <div className="px-5 py-4">
+            <JobProgress id={pruneJob.id} initial={{ status: pruneJob.status, step: pruneJob.step, done: pruneJob.done, total: pruneJob.total }} title="Deleting rows past the period" />
+          </div>
+        ) : (
+          <dl>
+            <Row label="Period" testId="retention-period">
+              {period.months ? (
+                <>
+                  {period.months} months. Recorded by {period.setBy}{period.setAt ? ` on ${formatDateTime(period.setAt)}` : ""}.
+                  <span className="mt-0.5 block text-[13px] text-ink-2">{period.note}</span>
+                </>
+              ) : (
+                <span className="font-medium">Not recorded yet. The platform owner records it from your agreement with Londa. Until then nothing is pruned.</span>
+              )}
+            </Row>
+            {period.months ? (
+              <Row label="Past the period now" testId="retention-report">
+                {report ? (
+                  <div className="flex flex-col items-start gap-3">
+                    <p>
+                      <span className="font-medium">{formatCount(report.total)} rows</span> from before {report.cutoff}, counted {formatDateTime(report.madeAt)}.
+                    </p>
+                    <table className="ltable max-w-[420px]" data-testid="retention-counts">
+                      <thead>
+                        <tr>
+                          <th scope="col">Kind of row</th>
+                          <th scope="col" className="text-right">Past the period</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {RAW.map(({ table, label }) => (
+                          <tr key={table}>
+                            <td data-lead>{label}</td>
+                            <td data-label="Past the period" className="text-right font-mono">{formatCount(report.counts[table] ?? 0)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="flex flex-wrap items-start gap-3">
+                      <PruneButton report={report.id} total={formatCount(report.total)} cutoff={report.cutoff} />
+                      <CheckRetentionButton />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-start gap-2">
+                    <p className="text-ink-2">Nothing is past the period.</p>
+                    <CheckRetentionButton />
+                  </div>
+                )}
+              </Row>
+            ) : null}
+            {pruned ? (
+              <Row label="Last deleted" testId="retention-last">
+                {formatCount(Object.values(pruned.removed ?? {}).reduce((a, b) => a + b, 0))} rows from before {pruned.cutoff}, on{" "}
+                {pruned.finishedAt ? formatDateTime(pruned.finishedAt) : ""}, decided by {pruned.decidedByLabel}.
+              </Row>
+            ) : null}
+            {pruneJob?.status === "failed" ? (
+              <Row label="Last attempt">
+                <span className="font-medium" role="alert">{pruneJob.error}</span>
+              </Row>
+            ) : null}
+          </dl>
+        )}
       </section>
       <section className="rounded-panel border border-rule bg-sheet" aria-label="Signing in">
         <h2 className="border-b border-rule px-5 pt-4 pb-3.5 text-[15px] font-semibold">Signing in</h2>

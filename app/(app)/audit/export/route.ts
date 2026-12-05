@@ -29,7 +29,7 @@ export async function GET(request: Request): Promise<Response> {
   const action = AUDIT_ACTIONS.find((a) => a === asked.get("action"));
   const actor = asked.get("actor") ?? undefined;
   const q = (asked.get("q") ?? "").trim().slice(0, 40) || undefined;
-  const [{ rows }, head] = await Promise.all([listAudit(session.org.id, { action, actor, q }, null), auditHead(session.org.id)]);
+  const [{ rows }, head] = await Promise.all([listAudit(session.org.id, { action, actor, q, withoutPeople: session.demo }, null), auditHead(session.org.id)]);
   const now = getClock().now();
   const filters = [action ? `what was done: ${AUDIT_LABEL[action]}` : "", actor ? `who: ${actor}` : "", q ? `about: ${q}` : ""].filter(Boolean);
 

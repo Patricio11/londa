@@ -38,7 +38,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actor = actors.find((a) => a === asked.actor);
   const q = (asked.q ?? "").trim().slice(0, 40);
   const page = Math.max(1, Math.floor(Number(asked.page)) || 1);
-  const [{ rows, total }, head] = await Promise.all([listAudit(orgId, { action, actor, q }, { page, pageSize: PAGE_SIZE }), auditHead(orgId)]);
+  const [{ rows, total }, head] = await Promise.all([listAudit(orgId, { action, actor, q, withoutPeople: session.demo }, { page, pageSize: PAGE_SIZE }), auditHead(orgId)]);
 
   const query = (o: { page?: number } = {}) => {
     const p = new URLSearchParams();

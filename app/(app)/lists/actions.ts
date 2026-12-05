@@ -61,6 +61,11 @@ export async function askFiltersAction(question: string): Promise<Asked> {
   }
   const model = await aiConfig();
   if (!model || !(await getAiFiltersOn(session.org.id))) return { ok: false, error: "Plain-language filters are switched off." };
+  // The demo is open to anyone without signing in, and each question to a real model is paid for.
+  if (session.demo && model.provider !== "fake") {
+    await logRefused(session, "The assistant is not part of the demo.");
+    return { ok: false, error: "The assistant is not part of the demo. Sign in with an account to use it." };
+  }
   const answer = await askFilters(question, model, await getPromo(session.org.id));
   // What was sent out is kept: the words, and what came back.
   await logAccess({

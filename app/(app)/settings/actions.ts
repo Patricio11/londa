@@ -14,6 +14,8 @@ import { getPromo, revokePromo, switchPromo } from "@/lib/guard/promo-store";
 import { needsGrant, PROMO_PRODUCTS } from "@/lib/guard/promoted";
 import { can } from "@/lib/guard/roles";
 import { askPlatform, REQUEST_KIND_LABEL } from "@/lib/platform/requests";
+import { requestPrune } from "@/lib/jobs/request";
+import { decideToPrune, getReport, lookForPast } from "@/lib/retention/retention";
 import { getSession } from "@/lib/session";
 
 const FAILED = "That could not be done. Reload and try again.";
@@ -95,5 +97,44 @@ export async function revokePromoteAction(_: WorkState, form: FormData): Promise
     });
   }
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const PruneInput = z.object({ report: z.string().uuid(), note: z.string().trim().min(10, "Write a note of at least 10 characters: who agreed these rows can go.").max(1000) });
+
+/** Looks now for raw rows past the agreed period and writes the report. Deletes nothing. */
+export async function checkRetentionAction(): Promise<WorkState> {
+  const session = await getSession();
+  if (!session) return { error: FAILED };
+  if (!can(session.member.roles, "team_and_settings.manage")) {
+    await logRefused(session, "Only an operator admin looks after the retention period.");
+    return { error: "Only an operator admin looks after the retention period." };
+  }
+  const looked = await lookForPast(session.org.id, session.member);
+  revalidatePath("/settings");
+  if (looked.kind === "no_period") return { error: "No period is recorded yet. The platform owner records it from your agreement with Londa." };
+  if (looked.kind === "busy") return { error: "Rows are being deleted now." };
+  return { ok: true };
+}
+
+/** The admin's decision that the reported rows go. Recorded by name, then done in the background. */
+export async function pruneAction(_: WorkState, form: FormData): Promise<WorkState> {
+  const session = await getSession();
+  if (!session) return { error: FAILED };
+  if (!can(session.member.roles, "team_and_settings.manage")) {
+    await logRefused(session, "Only an operator admin deletes rows past the retention period.");
+    return { error: "Only an operator admin deletes rows past the retention period." };
+  }
+  if (session.demo) {
+    await logRefused(session, "The demo deletes nothing.");
+    return { error: "The demo deletes nothing. Sign in with an account to delete rows past the period." };
+  }
+  const input = PruneInput.safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: input.error.issues[0]?.message ?? FAILED };
+  const taken = await decideToPrune(session.org.id, input.data.report, session.member, input.data.note);
+  // Decided already and then interrupted for good: the same decision is carried on, not made twice.
+  if (!taken && (await getReport(session.org.id, input.data.report))?.status !== "deleting") return { error: "That report is no longer waiting. Reload to see the newest." };
+  await requestPrune({ orgId: session.org.id, member: session.member }, input.data.report);
+  revalidatePath("/settings");
   return { ok: true };
 }

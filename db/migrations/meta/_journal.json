@@ -127,6 +127,20 @@
       "when": 1796419534776,
       "tag": "0017_load_test",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796449251209,
+      "tag": "0018_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796450008395,
+      "tag": "0019_review_fixes",
+      "breakpoints": true
     }
   ]
 }

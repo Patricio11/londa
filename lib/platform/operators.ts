@@ -11,7 +11,7 @@ import { isId } from "@/lib/ids";
 /** South Africa's nine provinces. Each licenses bookmakers through its own board. */
 export const PROVINCES = ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "North West", "Northern Cape", "Western Cape"] as const;
 
-export const STATUS_WORDS: Record<string, string> = { pending: "Waiting for the licence check", active: "Active", suspended: "Suspended" };
+export const STATUS_WORDS: Record<string, string> = { pending: "Waiting for the licence check", active: "Active", suspended: "Suspended", closed: "Left. Its data is deleted" };
 
 export type OperatorRow = typeof orgs.$inferSelect & { staff: number };
 

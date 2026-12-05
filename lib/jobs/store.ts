@@ -4,7 +4,7 @@
 import { sql } from "@/db/client";
 import { getClock } from "@/lib/clock";
 
-export type JobKind = "import.check" | "import.commit" | "model.update" | "week.score";
+export type JobKind = "import.check" | "import.commit" | "model.update" | "week.score" | "retention.prune" | "org.exit";
 export type JobStatus = "queued" | "running" | "done" | "failed";
 
 export interface Job {

@@ -41,7 +41,8 @@ export async function sendEmail(email: Email, config?: EmailConfig | null): Prom
   await db.insert(emailLog).values({
     to: email.to.toLowerCase(),
     subject: email.subject,
-    body: email.body,
+    // Once the email has gone, the link in it is the recipient's alone: the log keeps the words, not the way in.
+    body: sent.status === "sent" ? email.body.replace(/https?:\/\/\S+/g, "[the link, sent in the email and not kept here]") : email.body,
     purpose: email.purpose,
     status: sent.status,
     providerMessageId: sent.status === "sent" ? sent.id : null,

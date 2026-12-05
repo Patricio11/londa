@@ -7,14 +7,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, sql as rawSql } from "@/db/client";
 import { authSessions, orgMembers, orgs, twoFactors, users } from "@/db/schema";
 import { logAccess, logRefused, type AuditAction } from "@/lib/audit/logAccess";
 import { invite } from "@/lib/auth/invitations";
 import { getClock } from "@/lib/clock";
 import { canHere, type Permission } from "@/lib/guard/roles";
 import { siteOrigin } from "@/lib/origin";
-import { getOperator, PROVINCES } from "@/lib/platform/operators";
+import { removeExportFile } from "@/lib/exit/exit";
+import { createExit, exitOf, getExit } from "@/lib/exit/store";
+import { requestExit } from "@/lib/jobs/request";
+import { getOperator, getOrg, PROVINCES } from "@/lib/platform/operators";
+import { LONGEST_MONTHS, SHORTEST_MONTHS } from "@/lib/retention/retention";
 import { getSession, type Session } from "@/lib/session";
 import { isId } from "@/lib/ids";
 
@@ -84,6 +88,7 @@ export async function recordLicenceCheckAction(_: PlatformState, form: FormData)
   if ("error" in who) return who;
   const op = await getOperator(text(form, "id"));
   if (!op) return { error: "That operator does not exist." };
+  if (op.status === "closed") return { error: "That operator has left." };
   const note = text(form, "note");
   if (note.length < 10) return { error: "Say how the licence was checked: where, and what it showed." };
   await db
@@ -128,6 +133,7 @@ export async function inviteAdminAction(_: PlatformState, form: FormData): Promi
   if ("error" in who) return who;
   const op = await getOperator(text(form, "id"));
   if (!op) return { error: "That operator does not exist." };
+  if (op.status === "closed") return { error: "That operator has left. Nobody can be invited to it." };
   const invited = await invite({ orgId: op.id, email: text(form, "email"), roles: ["operator_admin"], by: { id: who.session.member.id, displayName: who.session.member.displayName, orgId: who.session.org.id }, origin: await siteOrigin() });
   if (!invited.ok) return { error: invited.error };
   revalidatePath(`/platform/operators/${op.id}`);
@@ -160,4 +166,77 @@ export async function resetSignInAction(_: PlatformState, form: FormData): Promi
   await both(who.session, op.id, "auth.sign_in_reset", `Reset the sign-in of ${member.name}: the authenticator app was removed and every session signed out. ${note}`, undefined, { type: "member", id: member.name });
   revalidatePath(`/platform/operators/${op.id}`);
   return { ok: true, done: `${member.name} sets up the app again at their next sign-in.` };
+}
+
+/**
+ * How long the operator's raw rows are kept, as agreed in its data processing agreement. Londa
+ * has no period of its own: until one is recorded here nothing is pruned.
+ */
+export async function setRetentionAction(_: PlatformState, form: FormData): Promise<PlatformState> {
+  const who = await owner("platform.operators");
+  if ("error" in who) return who;
+  const op = await getOperator(text(form, "id"));
+  if (!op) return { error: "That operator does not exist." };
+  if (op.status === "closed") return { error: "That operator has left. There is nothing to keep." };
+  const months = Number(text(form, "months"));
+  const note = text(form, "note");
+  if (!Number.isInteger(months) || months < SHORTEST_MONTHS || months > LONGEST_MONTHS) {
+    return { error: `Write the period in whole months, from ${SHORTEST_MONTHS} to ${LONGEST_MONTHS}. Londa needs the last ${SHORTEST_MONTHS} months to score a week.` };
+  }
+  if (note.length < 10) return { error: "Say where the period was agreed: the agreement and its clause." };
+  await db
+    .update(orgs)
+    .set({ retentionMonths: months, retentionNote: note, retentionSetAt: getClock().now(), retentionSetBy: who.session.member.displayName })
+    .where(eq(orgs.id, op.id));
+  await both(who.session, op.id, "retention.set", `Raw rows are kept for ${months} months. ${note}`, { months, before: op.retentionMonths }, { type: "operator", id: op.name });
+  revalidatePath(`/platform/operators/${op.id}`);
+  return { ok: true };
+}
+
+/**
+ * An operator leaving: its records are exported, its data deleted, and a certificate written. It
+ * cannot be undone, so it asks for the operator's name typed out, and the operator must already
+ * be suspended, so nobody there is working while it runs.
+ */
+export async function startExitAction(_: PlatformState, form: FormData): Promise<PlatformState> {
+  const who = await owner("platform.operators");
+  if ("error" in who) return who;
+  const session = who.session;
+  const op = await getOperator(text(form, "id"));
+  if (!op) return { error: "That operator does not exist." };
+  const refuse = async (why: string): Promise<PlatformState> => {
+    await logRefused(session, why, { type: "operator", id: op.name });
+    return { error: why };
+  };
+  if (op.isSample) return refuse("The sample operator is rebuilt from its generator, not closed.");
+  if (op.status === "closed") return refuse("That operator has already left and its data is deleted.");
+  if (op.status !== "suspended") return refuse("Suspend the operator first, so nobody there is working while its data is deleted.");
+  const open = await exitOf(op.id);
+  if (open && open.status !== "failed") return refuse("Its exit is already under way.");
+  const reason = text(form, "note");
+  if (reason.length < 10) return { error: "Say why it is leaving and who asked. This is printed on the certificate." };
+  if (text(form, "name") !== op.name) return { error: `Type the operator's name exactly as it is written: ${op.name}` };
+  const by = { id: session.member.id, displayName: session.member.displayName };
+  const exitId = await createExit(op.id, by, reason);
+  await both(session, op.id, "org.exit_started", `Started the exit of ${op.name}: its records are exported, then its data is deleted. ${reason}`, { exit: exitId }, { type: "operator", id: op.name });
+  await requestExit({ orgId: session.org.id, member: by }, exitId);
+  revalidatePath(`/platform/operators/${op.id}`);
+  redirect(`/platform/operators/${op.id}/exit`);
+}
+
+/** Once the export has been handed to the operator, the copy on Londa's disk is removed. */
+export async function removeExportAction(_: PlatformState, form: FormData): Promise<PlatformState> {
+  const who = await owner("platform.operators");
+  if ("error" in who) return who;
+  const exit = await getExit(text(form, "exit"));
+  if (!exit || exit.status !== "done") return { error: "That exit is not finished." };
+  if (exit.exportRemovedAt) return { error: "The export was removed already." };
+  const note = text(form, "note");
+  if (note.length < 10) return { error: "Say who the export was handed to, and how." };
+  const op = await getOrg(exit.orgId);
+  await removeExportFile(exit.id);
+  await rawSql`update exits set export_removed_at = ${getClock().now().toISOString()}::timestamptz, export_removed_by = ${who.session.member.displayName} where id = ${exit.id}`;
+  await both(who.session, exit.orgId, "org.export_removed", `Removed the export file from Londa's disk. ${note}`, { exit: exit.id, sha256: exit.exportHash }, { type: "operator", id: op?.name ?? exit.orgId });
+  revalidatePath(`/platform/operators/${exit.orgId}/exit`);
+  return { ok: true };
 }

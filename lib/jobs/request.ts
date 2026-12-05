@@ -51,3 +51,13 @@ export async function requestModelUpdate(who: Who): Promise<string> {
 export async function requestWeekScore(who: Who, weekId: string): Promise<string> {
   return (await alreadyUnderWay(who, weekId)) ?? request(who, "week.score", weekId, "Waiting to score the week");
 }
+
+/** Deleting what a retention report named. The decision is recorded first, by name. */
+export async function requestPrune(who: Who, reportId: string): Promise<string> {
+  return (await alreadyUnderWay(who, reportId)) ?? request(who, "retention.prune", reportId, "Waiting to delete the rows");
+}
+
+/** An operator's exit. The work is recorded on Londa's own side: the operator's own records are what it removes. */
+export async function requestExit(platform: Who, exitId: string): Promise<string> {
+  return (await alreadyUnderWay(platform, exitId)) ?? request(platform, "org.exit", exitId, "Waiting to export the records");
+}

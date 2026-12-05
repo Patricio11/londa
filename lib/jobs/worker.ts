@@ -4,6 +4,7 @@
 
 import { getBoss, queueName, RETRY_LIMIT, type Ticket } from "@/lib/jobs/queue";
 import { giveUp, runJob } from "@/lib/jobs/work";
+import { sweep } from "@/lib/retention/retention";
 
 const store = globalThis as unknown as { londaWorker?: Promise<string> };
 
@@ -15,6 +16,10 @@ export function startWorker(): Promise<string> {
     await boss.work<Ticket>(`${queueName()}-given-up`, { pollingIntervalSeconds: 2, batchSize: 1 }, async ([job]) => {
       if (job) await giveUp(job.data);
     });
+    // Rows past an operator's retention period are looked for now and four times a day. This only reports.
+    const look = () => void sweep().catch((error) => console.error("The retention check stopped.", error));
+    look();
+    setInterval(look, 6 * 3600_000).unref();
     return boss.work<Ticket>(
       queueName(),
       // Several operators' work at once. The queue itself lets only one job run for each operator.

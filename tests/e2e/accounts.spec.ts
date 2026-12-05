@@ -67,7 +67,7 @@ test("the platform owner joins by invitation, must set up the authenticator app 
   const secret = await setUpApp(page);
   await expect(page).toHaveURL(/\/requests$/);
   await expect(page.getByTestId("current-role")).toHaveText("Platform owner");
-  expect(await railLabels(page)).toEqual(["Audit", "Requests to decide", "Operators", "Integrations"]);
+  expect(await railLabels(page)).toEqual(["Audit", "Requests to decide", "Operators", "Integrations", "Breach register"]);
   people.owner = { page, context, email: "info@londaza.com", name: "Pat Owner", secret };
 
   // The link works once.
@@ -208,6 +208,7 @@ test("a retention lead is refused a lock release by the server, from a page that
   await invite.getByLabel("Email").fill("officer@sample.test");
   await invite.getByRole("checkbox", { name: /Protection officer/ }).check();
   await invite.getByRole("button", { name: "Send the invitation" }).click();
+  await expect(sampleAdmin.page.getByTestId("invites-table").locator('tr[data-invite="officer@sample.test"]')).toBeVisible();
   const officer = await join(browser, sql, "officer@sample.test", "Ben O", { twoFactor: true });
   people.sampleOfficer = officer;
 

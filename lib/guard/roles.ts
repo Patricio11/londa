@@ -48,7 +48,9 @@ export type Permission =
   /** Set up the services Londa calls, with their keys. The platform owner only. */
   | "platform.integrations"
   /** Read the audit log of Londa's own side. The platform owner only. */
-  | "platform.audit";
+  | "platform.audit"
+  /** Keep the breach register. The platform owner only. */
+  | "platform.breaches";
 
 const GRANTS: Record<Role, readonly Permission[]> = {
   retention_lead: [
@@ -97,7 +99,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   ],
   viewer: ["desk.see", "protect.reasons", "evidence_and_audit.read"],
   // The platform owner decides what operators ask of the platform, and reads no player data by role.
-  platform_admin: ["platform.requests", "platform.operators", "platform.integrations", "platform.audit"],
+  platform_admin: ["platform.requests", "platform.operators", "platform.integrations", "platform.audit", "platform.breaches"],
 };
 
 /**
@@ -112,7 +114,7 @@ export function can(roles: readonly Role[], permission: Permission): boolean {
  * Permissions that work only on Londa's own side. The demo's platform owner sits in the sample
  * operator: there these give nothing, so the platform owner never reads an operator's records by role.
  */
-export const PLATFORM_SIDE_ONLY: readonly Permission[] = ["platform.operators", "platform.integrations", "platform.audit"];
+export const PLATFORM_SIDE_ONLY: readonly Permission[] = ["platform.operators", "platform.integrations", "platform.audit", "platform.breaches"];
 
 /** A permission, checked against where the person is working: an operator, or Londa's own side. */
 export function canHere(roles: readonly Role[], permission: Permission, orgKind: string): boolean {

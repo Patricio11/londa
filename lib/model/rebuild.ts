@@ -96,6 +96,9 @@ export async function rebuildModel(orgId: string, opts: { full?: boolean } = {})
         where org_id = ${orgId} and player_code in (select player_code from _whole)
       union select player_code, (granted_at at time zone ${ZONE})::date from bonuses where org_id = ${orgId} and player_code in (select player_code from _whole)
       union select player_code, (at at time zone ${ZONE})::date from limit_changes where org_id = ${orgId} and player_code in (select player_code from _whole)`;
+    // Raw rows past the agreed period have been pruned (lib/retention). A day from before then is
+    // left as it stands: rebuilt from rows that are gone it would come out empty.
+    await tx`delete from _pd where day < (select pruned_before from orgs where id = ${orgId})`;
     await tx`create unique index on _pd (player_code, day)`;
     await tx`create temp table _aff on commit drop as select distinct player_code from _pd`;
     await tx`create unique index on _aff (player_code)`;

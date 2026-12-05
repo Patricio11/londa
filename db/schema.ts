@@ -35,6 +35,19 @@ export const orgs = pgTable("orgs", {
    * platform owner granted. Read through lib/guard/promoted.ts readPromo, never directly.
    */
   promoProducts: jsonb("promo_products").$type<{ on: string[]; granted: string[] }>().notNull().default(sql`'{"on":["sports","horse_racing","lucky_numbers"],"granted":[]}'::jsonb`),
+  /**
+   * How long raw rows are kept, in months, as agreed with the operator in its data processing
+   * agreement (Phase 12). Null until the platform owner records it: nothing is pruned before then.
+   */
+  retentionMonths: integer("retention_months"),
+  retentionNote: text("retention_note"),
+  retentionSetAt: at("retention_set_at"),
+  retentionSetBy: text("retention_set_by"),
+  /** Raw rows before this day have been pruned. The player model never rebuilds a day before it. */
+  prunedBefore: date("pruned_before"),
+  /** Set when the operator left and its data was deleted (status "closed"). */
+  closedAt: at("closed_at"),
+  closedBy: text("closed_by"),
   createdAt: at("created_at").notNull(),
 });
 
@@ -950,4 +963,129 @@ export const jobs = pgTable(
     finishedAt: at("finished_at"),
   },
   (t) => [index("jobs_org_subject_idx").on(t.orgId, t.subject, t.createdAt), index("jobs_org_status_idx").on(t.orgId, t.status)],
+);
+
+/**
+ * Each file sent to the import, kept to hold an operator that sends too many too fast
+ * (lib/import/limits.ts). On real time, like the sign-in tries. Old rows are pruned.
+ */
+export const uploadAttempts = pgTable(
+  "upload_attempts",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    memberId: uuid("member_id"),
+    /** False when the file was turned away for coming too fast. */
+    ok: boolean("ok").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("upload_attempts_org_idx").on(t.orgId, t.at)],
+);
+
+/**
+ * Raw rows past the period agreed with the operator (Phase 12). The report comes first: what
+ * would go, table by table. Nothing is deleted until an operator admin says so, by name.
+ */
+export const retentionReports = pgTable(
+  "retention_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    months: integer("months").notNull(),
+    /** Rows before this day are past the period. */
+    cutoff: date("cutoff").notNull(),
+    /** Rows past the period, by table, as counted when the report was made. */
+    counts: jsonb("counts").$type<Record<string, number>>().notNull(),
+    total: bigint("total", { mode: "number" }).notNull(),
+    /** "waiting", "deleting", "deleted" or "replaced" (a newer report took its place). */
+    status: text("status").notNull(),
+    madeAt: at("made_at").notNull(),
+    madeBy: text("made_by").notNull(),
+    decidedByMemberId: uuid("decided_by_member_id").references(() => orgMembers.id),
+    decidedByLabel: text("decided_by_label"),
+    decidedAt: at("decided_at"),
+    note: text("note"),
+    /** Rows actually deleted, by table. */
+    removed: jsonb("removed").$type<Record<string, number>>(),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("retention_reports_org_idx").on(t.orgId, t.status)],
+);
+
+/**
+ * An operator leaving (Phase 12): its records exported, its data deleted, and a certificate of
+ * what was removed and what was kept. The row outlives the operator's data.
+ */
+export const exits = pgTable(
+  "exits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** "exporting", "deleting", "done" or "failed". */
+    status: text("status").notNull(),
+    reason: text("reason").notNull(),
+    /** The platform owner who asked: a member on Londa's own side. */
+    askedByMemberId: uuid("asked_by_member_id").notNull().references(() => orgMembers.id),
+    askedByLabel: text("asked_by_label").notNull(),
+    askedAt: at("asked_at").notNull(),
+    /** The export: its name on disk, size, SHA-256, and the files inside with their own hashes. */
+    exportFile: text("export_file"),
+    exportBytes: bigint("export_bytes", { mode: "number" }),
+    exportHash: text("export_hash"),
+    exportFiles: jsonb("export_files").$type<Array<{ name: string; rows: number | null; sha256: string }>>(),
+    exportRemovedAt: at("export_removed_at"),
+    exportRemovedBy: text("export_removed_by"),
+    /** Rows deleted, by table. Filled as each table is emptied, so an interrupted exit loses no count. */
+    removed: jsonb("removed").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+    /** What was kept, and why, in the words printed on the certificate. */
+    kept: jsonb("kept").$type<Array<{ what: string; count: number; why: string }>>(),
+    certificateHtml: text("certificate_html"),
+    certificateHash: text("certificate_hash"),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("exits_org_idx").on(t.orgId)],
+);
+
+/**
+ * The breach register (Phase 12): every time personal information was, or may have been, reached
+ * by someone who should not have. Londa's own record, kept by the platform owner. It belongs to
+ * no one operator, because a breach may touch several.
+ */
+export const breaches = pgTable("breaches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** "B-2026-001": the year it was found and its number in that year. */
+  ref: text("ref").notNull().unique(),
+  title: text("title").notNull(),
+  what: text("what").notNull(),
+  /** What kinds of information were reached, in words. */
+  dataKinds: text("data_kinds").notNull(),
+  foundAt: at("found_at").notNull(),
+  foundHow: text("found_how").notNull(),
+  /** The operators whose records were or may have been reached. */
+  operators: jsonb("operators").$type<Array<{ id: string; name: string }>>().notNull(),
+  /** How many people, as far as is known, in words ("about 400", "not yet known"). */
+  people: text("people").notNull(),
+  /** "open", "contained" or "closed". */
+  status: text("status").notNull(),
+  recordedByMemberId: uuid("recorded_by_member_id").notNull().references(() => orgMembers.id),
+  recordedByLabel: text("recorded_by_label").notNull(),
+  recordedAt: at("recorded_at").notNull(),
+});
+
+/** What was done about a breach, step by step. Rows are only added. */
+export const breachSteps = pgTable(
+  "breach_steps",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    breachId: uuid("breach_id").notNull().references(() => breaches.id),
+    /** "contained", "operators_told", "regulator_told", "people_told", "closed" or "note". */
+    kind: text("kind").notNull(),
+    note: text("note").notNull(),
+    /** When it was done, as the person recording it says. */
+    doneAt: at("done_at").notNull(),
+    byMemberId: uuid("by_member_id").notNull().references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    recordedAt: at("recorded_at").notNull(),
+  },
+  (t) => [index("breach_steps_breach_idx").on(t.breachId, t.id)],
 );

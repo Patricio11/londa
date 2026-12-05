@@ -1,6 +1,6 @@
 "use client";
 
-import { createOperatorAction, inviteAdminAction, recordLicenceCheckAction, reinstateAction, resetSignInAction, suspendAction } from "@/app/(app)/platform/actions";
+import { createOperatorAction, inviteAdminAction, recordLicenceCheckAction, reinstateAction, removeExportAction, resetSignInAction, setRetentionAction, startExitAction, suspendAction } from "@/app/(app)/platform/actions";
 import { ActionDialog } from "@/components/admin/ActionDialog";
 import { Select } from "@/components/ui/Select";
 import { TextArea } from "@/components/ui/TextArea";
@@ -88,6 +88,59 @@ export function ResetSignInButton({ id, memberId, name }: { id: string; memberId
       testId="reset-sign-in"
     >
       <TextArea label="How you know it is them asking · required" name="note" maxLength={1000} hint="The operator reads this in its audit log." />
+    </ActionDialog>
+  );
+}
+
+export function RetentionButton({ id, months, shortest, longest }: { id: string; months: number | null; shortest: number; longest: number }) {
+  return (
+    <ActionDialog
+      action={setRetentionAction}
+      fields={{ id }}
+      button={months ? "Change the period" : "Record the period"}
+      buttonVariant={months ? "secondary" : "primary"}
+      title="How long raw rows are kept"
+      description="The period agreed with the operator in its data processing agreement. Rows older than it are reported to the operator admin, who decides when they are deleted. Londa has no period of its own."
+      save="Record it"
+      testId="set-retention"
+    >
+      <TextField label="Months" name="months" type="number" min={shortest} max={longest} required defaultValue={months ? String(months) : undefined} hint={`From ${shortest} to ${longest}.`} />
+      <TextArea label="Where it was agreed · required" name="note" maxLength={1000} hint="The agreement and its clause. The operator reads this in its audit log." />
+    </ActionDialog>
+  );
+}
+
+export function ExitButton({ id, name }: { id: string; name: string }) {
+  return (
+    <ActionDialog
+      action={startExitAction}
+      fields={{ id }}
+      button="Export its records and delete its data"
+      title={`${name} is leaving`}
+      description="Its records are exported to one file. Then its data is deleted: players, files, lists, packs, staff sign-ins. This cannot be undone. The audit log is kept, as it always is, and a certificate says what was removed."
+      save="Export, then delete"
+      working="Starting"
+      testId="exit-operator"
+    >
+      <TextArea label="Why it is leaving, and who asked · required" name="note" maxLength={1000} hint="Printed on the certificate." />
+      <TextField label={`Type the operator's name to confirm: ${name}`} name="name" required autoComplete="off" />
+    </ActionDialog>
+  );
+}
+
+export function RemoveExportButton({ exit }: { exit: string }) {
+  return (
+    <ActionDialog
+      action={removeExportAction}
+      fields={{ exit }}
+      button="Remove the export from Londa"
+      title="Remove the export file"
+      description="Once the operator has its export, the copy on Londa's disk is the last of its data here. Removing it cannot be undone."
+      save="Remove it"
+      working="Removing"
+      testId="remove-export"
+    >
+      <TextArea label="Who it was handed to, and how · required" name="note" maxLength={1000} />
     </ActionDialog>
   );
 }

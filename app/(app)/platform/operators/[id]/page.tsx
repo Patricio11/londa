@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { InviteAdminButton, LicenceCheckButton, ResetSignInButton, SuspendButton } from "@/components/admin/PlatformControls";
+import { ExitButton, InviteAdminButton, LicenceCheckButton, ResetSignInButton, RetentionButton, SuspendButton } from "@/components/admin/PlatformControls";
+import { exitOf } from "@/lib/exit/store";
+import { LONGEST_MONTHS, openReportFor, SHORTEST_MONTHS } from "@/lib/retention/retention";
 import { BlockedState } from "@/components/ui/State";
-import { formatDateTime } from "@/lib/format";
+import { formatCount, formatDateTime } from "@/lib/format";
 import { needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
 import { getOperator, openInvitations, staffOf, STATUS_WORDS } from "@/lib/platform/operators";
 import { platformPage } from "@/lib/platform/page-guard";
@@ -39,7 +41,8 @@ export default async function OperatorPage({ params, searchParams }: { params: P
     );
   }
   const inviteError = (await searchParams).invite;
-  const [staff, invites, promo] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id)]);
+  const [staff, invites, promo, exit, waiting] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id), exitOf(op.id), openReportFor(op.id)]);
+  const closed = op.status === "closed";
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -63,7 +66,7 @@ export default async function OperatorPage({ params, searchParams }: { params: P
       <section className={PANEL} aria-label="Licence">
         <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
           <h3 className="text-[15px] font-semibold">Licence</h3>
-          <LicenceCheckButton id={op.id} again={Boolean(op.licenceCheckedAt)} />
+          {closed ? null : <LicenceCheckButton id={op.id} again={Boolean(op.licenceCheckedAt)} />}
         </div>
         <dl>
           <Row label="Licence number"><span className="font-mono">{op.licenceNumber}</span></Row>
@@ -113,7 +116,7 @@ export default async function OperatorPage({ params, searchParams }: { params: P
             <h3 className="text-[15px] font-semibold">Staff</h3>
             <p className="text-[13px] text-ink-2">The operator admins invite everyone else. Shown so you can help with signing in.</p>
           </div>
-          <InviteAdminButton id={op.id} />
+          {closed ? null : <InviteAdminButton id={op.id} />}
         </div>
         {staff.length === 0 && invites.length === 0 ? (
           <p className="px-5 py-4 text-ink-2">Nobody yet. Invite the first operator admin.</p>
@@ -152,6 +155,40 @@ export default async function OperatorPage({ params, searchParams }: { params: P
         )}
       </section>
 
+      <section className={PANEL} aria-label="Retention" data-testid="retention-panel">
+        <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
+          <div>
+            <h3 className="text-[15px] font-semibold">How long raw rows are kept</h3>
+            <p className="text-[13px] text-ink-2">Bets, deposits, withdrawals, game sessions and bonuses, as the operator&apos;s files brought them in.</p>
+          </div>
+          {closed ? null : <RetentionButton id={op.id} months={op.retentionMonths} shortest={SHORTEST_MONTHS} longest={LONGEST_MONTHS} />}
+        </div>
+        <dl>
+          <Row label="Period">
+            {op.retentionMonths ? (
+              <span data-testid="retention-period">
+                {op.retentionMonths} months. Recorded {op.retentionSetAt ? formatDateTime(op.retentionSetAt) : ""} by {op.retentionSetBy}.
+                <span className="mt-0.5 block text-[13px] text-ink-2">{op.retentionNote}</span>
+              </span>
+            ) : (
+              <span className="font-medium" data-testid="retention-period">Not recorded. Nothing is pruned until it is.</span>
+            )}
+          </Row>
+          <Row label="Past the period now">
+            {waiting ? (
+              <span data-testid="retention-waiting">
+                {formatCount(waiting.total)} rows from before {waiting.cutoff}, reported {formatDateTime(waiting.madeAt)}.{" "}
+                {waiting.status === "deleting" ? "Being deleted now." : "Waiting for an operator admin to delete them."}
+              </span>
+            ) : (
+              <span className="text-ink-2">Nothing reported.</span>
+            )}
+          </Row>
+          <Row label="Pruned so far">{op.prunedBefore ? `Rows from before ${op.prunedBefore} are deleted.` : <span className="text-ink-2">Nothing yet.</span>}</Row>
+        </dl>
+      </section>
+
+      {closed ? null : (
       <section className={`${PANEL} flex flex-col items-start gap-3 px-5 py-4`} aria-label="Suspension">
         <h3 className="text-[15px] font-semibold">{op.status === "suspended" ? "Suspended" : "Suspend"}</h3>
         <p className="max-w-[640px] text-ink-2">
@@ -160,6 +197,32 @@ export default async function OperatorPage({ params, searchParams }: { params: P
             : "Suspending stops everyone at the operator from using Londa, at once. Nothing is deleted."}
         </p>
         <SuspendButton id={op.id} suspended={op.status === "suspended"} />
+      </section>
+      )}
+
+      <section className={`${PANEL} flex flex-col items-start gap-3 px-5 py-4`} aria-label="Leaving" data-testid="exit-panel">
+        <h3 className="text-[15px] font-semibold">{closed ? "Left" : "Leaving Londa"}</h3>
+        {exit && exit.status !== "failed" ? (
+          <>
+            <p className="max-w-[640px] text-ink-2">
+              {exit.status === "done"
+                ? `Its records were exported and its data deleted on ${exit.finishedAt ? formatDateTime(exit.finishedAt) : ""}. The audit log is kept.`
+                : "Its records are being exported and its data deleted."}
+            </p>
+            <Link href={`/platform/operators/${op.id}/exit`} className="text-blue underline underline-offset-2" data-testid="exit-link">
+              {exit.status === "done" ? "The certificate and the export" : "See how far it has got"}
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="max-w-[640px] text-ink-2">
+              When an operator leaves, one action exports its records to a file and then deletes its data, and writes a certificate of
+              what was removed. The audit log is kept. {op.status === "suspended" ? "" : "Suspend the operator first, so nobody there is working while it runs."}
+            </p>
+            {op.status === "suspended" && !op.isSample ? <ExitButton id={op.id} name={op.name} /> : null}
+            {op.isSample ? <p className="text-[13px] text-ink-2">The sample operator is rebuilt from its generator, not closed.</p> : null}
+          </>
+        )}
       </section>
     </>
   );

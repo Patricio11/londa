@@ -27,7 +27,9 @@ const app = postgres(appUrl(), { max: 1, onnotice: () => {} });
 /** Tables that belong to no operator: people and their sign-ins, and Londa's own settings. Nothing else may lack org_id. */
 const PLATFORM_LEVEL = ["users", "auth_sessions", "auth_accounts", "auth_verifications", "two_factors", "sign_in_attempts", "integrations", "email_log"];
 /** Tables Londa's own side reaches, with a platform owner's membership. Every other table is the operator's alone. */
-const PLATFORM_REACH = ["orgs", "org_members", "invitations", "platform_requests", "runs", "packs", "pack_issues", "audit_log"];
+const PLATFORM_REACH = ["orgs", "org_members", "invitations", "platform_requests", "runs", "packs", "pack_issues", "audit_log", "retention_reports", "exits"];
+/** Londa's own records, of no one operator, that only the platform owner reaches: the database checks (Phase 12). */
+const PLATFORM_ONLY = ["breaches", "breach_steps", "email_log"];
 const GATE_READS = ["orgs", "org_members", "invitations"];
 
 let A: string;
@@ -124,6 +126,12 @@ test("every table is either an operator's and behind a forced policy, or one of 
     where n.nspname = 'public' and c.relkind = 'r' order by 1`).map((r) => ({ ...r }));
   expect(all.length).toBeGreaterThan(40);
   for (const table of all) {
+    if (PLATFORM_ONLY.includes(table.t)) {
+      expect(scoped, `${table.t} belongs to no operator`).not.toContain(table.t);
+      expect(table, table.t).toMatchObject({ on: true, forced: true });
+      expect(table.policies, `${table.t} has a policy`).toBeGreaterThan(0);
+      continue;
+    }
     if (PLATFORM_LEVEL.includes(table.t)) {
       expect(scoped, `${table.t} is listed as belonging to no operator`).not.toContain(table.t);
       continue;
@@ -135,7 +143,7 @@ test("every table is either an operator's and behind a forced policy, or one of 
   }
   // Londa's own side has a policy on exactly the tables listed, and the gate on exactly three.
   const reach = await owner<{ t: string; name: string }[]>`select c.relname as t, p.polname as name from pg_policy p join pg_class c on c.oid = p.polrelid order by 1, 2`;
-  expect(reach.filter((p) => p.name === "londa_platform").map((p) => p.t).sort()).toEqual([...PLATFORM_REACH].sort());
+  expect(reach.filter((p) => p.name === "londa_platform").map((p) => p.t).sort()).toEqual([...PLATFORM_REACH, ...PLATFORM_ONLY].sort());
   expect(reach.filter((p) => p.name === "londa_gate").map((p) => p.t).sort()).toEqual([...GATE_READS].sort());
   expect(reach.filter((p) => p.name === "londa_operator").map((p) => p.t).sort()).toEqual([...scoped].sort());
 });
@@ -187,7 +195,7 @@ test("an operator cannot write into another operator, change its rows, remove th
     expect(await refused(tx, `insert into players select (jsonb_populate_record(null::players, to_jsonb(p) || jsonb_build_object('org_id', '${A}', 'player_code', 'P-INTRUDER'))).* from players p limit 1`)).toContain("row-level security");
     expect(await refused(tx, `update players set org_id = '${A}'`)).toContain("row-level security");
     expect(await refused(tx, `update orgs set id = '${A}' where id = '${B}'`)).not.toBe("");
-    expect(await refused(tx, `insert into orgs (name, created_at) values ('A third operator', now())`)).toContain("row-level security");
+    expect(await refused(tx, `insert into orgs (name, created_at) values ('A third operator', now())`)).toContain("Only the platform owner adds or removes an operator.");
   });
   expect(await count(owner, "org_members", `display_name = 'Intruder'`)).toBe(0);
 });
@@ -271,7 +279,8 @@ test("the product's own client carries the operator into every query, and forget
   expect(mixed).toEqual(Array.from({ length: 40 }, (_, i) => (i % 2 ? 5 : 300)));
 
   // What one query writes, the next one reads: the answer comes back only once it is committed.
-  await inOrg(B, async () => {
+  // (The registry is the platform owner's to change, so this is done as the platform owner.)
+  await asPlatform(platformOwner, B, async () => {
     for (let i = 0; i < 20; i++) {
       await sql`update orgs set province = ${`Province ${i}`} where id = ${B}`;
       expect((await sql`select province from orgs where id = ${B}`)[0]!.province).toBe(`Province ${i}`);

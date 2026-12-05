@@ -23,7 +23,10 @@ export default async function TeamPage() {
       </BlockedState>
     );
   }
-  const [staff, invites] = await Promise.all([staffOf(session.org.id), openInvitations(session.org.id)]);
+  const [everyone, sent] = await Promise.all([staffOf(session.org.id), openInvitations(session.org.id)]);
+  // The demo is open to anyone without signing in. It shows the sample staff, and never a real person's address.
+  const staff = session.demo ? everyone.filter((m) => !m.userId) : everyone;
+  const invites = session.demo ? [] : sent;
   const manage = !session.demo;
 
   return (

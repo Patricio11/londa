@@ -19,3 +19,6 @@ sample-data-operator/
 # Screenshots from tests
 screenshots/
 screenshots/*
+
+# Sealed backups and the records beside them.
+backups/

@@ -8,11 +8,13 @@ import { getClock } from "@/lib/clock";
 import { bringUpToDate, checkStaged, ImportError, logScored, runCommit, type Progress, type Who } from "@/lib/import/flow";
 import { finishJob, getJob, reportProgress, startJob, type Job } from "@/lib/jobs/store";
 import { isReopened } from "@/lib/platform/requests";
+import { runExit } from "@/lib/exit/exit";
+import { JobRefused } from "@/lib/jobs/refused";
+import { prune } from "@/lib/retention/retention";
 import { runWeek } from "@/lib/run/run";
 import { parseWeekId } from "@/lib/week";
 
-/** Something the person can put right: said to them as it is, and not tried again. */
-export class JobRefused extends Error {}
+export { JobRefused };
 
 const PROBLEM = "Something went wrong and the work stopped. Nothing was half done. Try again, and tell Londa if it happens twice.";
 
@@ -24,7 +26,8 @@ function progressFor(job: Job): { report: Progress; settle: () => Promise<void> 
   const write = () => {
     const p = latest;
     latest = null;
-    if (p) writing = writing.then(() => reportProgress(job.orgId, job.id, p)).catch(() => {});
+    // Written as the job's own operator, whatever scope the work itself has opened (an exit works inside another operator).
+    if (p) writing = writing.then(() => inOrg(job.orgId, () => reportProgress(job.orgId, job.id, p))).catch(() => {});
   };
   return {
     report: (p) => {
@@ -65,6 +68,12 @@ async function perform(job: Job, who: Who, progress: Progress): Promise<void> {
       await logScored(who, [await runWeek(job.orgId, week, now)], `Week ${week.week} scored again, reopened by the platform owner`);
       return;
     }
+    case "retention.prune":
+      await prune(job.orgId, job.subject ?? "", who.member, progress);
+      return;
+    case "org.exit":
+      await runExit(job.subject ?? "", progress);
+      return;
   }
 }
 

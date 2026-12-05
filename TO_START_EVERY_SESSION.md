@@ -161,12 +161,21 @@ releasing the lock on the record, with a reason.
   background jobs (`pg-boss`, table `jobs`) with a progress line, one at a time for an operator, and pick themselves up
   after an interruption. A file set ten times the demo's size (50 000 players, 4.4 million rows) imports and scores in
   26 min 34 s. See `docs/completed/PHASE_11_COMPLETE.md`.
+- **Built:** Phase 12, security and data handling (2026-12-05), except the two things that wait on the owner:
+  hosting in a South African region and the outside security review. Every page carries a content policy with a
+  one-time number (`proxy.ts`); uploads are limited by rate, size and what the file really is. `npm run backup`
+  writes a sealed backup and `npm run restore:drill` restores and checks it (5.8 s for the full sample). Raw rows
+  are pruned after the period the platform owner records for an operator: a report first, deletion on an operator
+  admin's word. An operator's exit exports its records, deletes its data and writes a certificate; the audit log
+  is kept. The breach register is under Platform. An operator can no longer change its own registration at the
+  database. New platform-only tables use `londa_protect_platform_only`. See `docs/completed/PHASE_12_COMPLETE.md`
+  and `docs/compliance/`.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.
 - **Look approved:** the design preview (identity and screens) on 2026-12-03.
 - **Run it:** `npm run db:up`, `npm run db:reset`, `npm run dev`. Postgres is on port 5440. `.env` needs
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `LONDA_SECRETS_KEY` (see `.env.example`). `DATABASE_URL` is the owner's
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `LONDA_SECRETS_KEY` and, for backups, `LONDA_BACKUP_KEY` (see `.env.example`). `DATABASE_URL` is the owner's
   (migrations, tests); away from this machine `DATABASE_APP_URL` must name `londa_app`. A new table with `org_id`
   needs `SELECT londa_protect('table', 'operator');` in its migration, or the isolation test fails. Then
   `npm run platform:owner` and open the printed link to be the platform owner.
@@ -175,8 +184,10 @@ releasing the lock on the record, with a reason.
   whether casino-style play, lucky numbers and virtual sports may be scored and ever promoted.
 - **Real player data in the system:** none, and none allowed until the Legal gate is passed.
 - **Next:** a person follows `docs/DEMO.md` unaided (the last box of the Part A gate), the Legal gate
-  (question 5 decides whether casino play may ever be promoted) and the Validation track. In Part B, Phase 12:
-  security and data handling (hosting in a South African region, where the isolation test must be run again).
+  (question 5 decides whether casino play may ever be promoted; Phase 12 added questions on keeping a departed
+  operator's audit log, on whether the daily summary falls under retention, and on the breach notices) and the
+  Validation track. For Phase 12: the owner chooses the hosting (`docs/compliance/HOSTING_AND_BACKUP.md`) and
+  commissions the outside security review. In Part B, Phase 13 is next.
 
 ---
 

@@ -21,8 +21,12 @@ export { LIMITS, heldUntil, type AttemptKind };
 /** The network address the request came from: the first the proxy in front names. */
 export async function requestIp(): Promise<string | null> {
   const h = await headers();
-  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || h.get("x-real-ip")?.trim() || null;
+  // Each proxy adds the address it saw to the end of the list. Anything before that is whatever the
+  // sender chose to write. So the address is counted from the end: one proxy in front by default
+  // (LONDA_PROXY_HOPS says how many there are).
+  const hops = Math.max(1, Number(process.env.LONDA_PROXY_HOPS ?? 1) || 1);
+  const list = (h.get("x-forwarded-for") ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+  return list.at(-hops) ?? list[0] ?? h.get("x-real-ip")?.trim() ?? null;
 }
 
 async function triesSince(kind: AttemptKind, by: "email" | "ip", value: string, since: Date): Promise<Attempt[]> {
@@ -62,4 +66,18 @@ export async function recordTry(kind: AttemptKind, email: string, ip: string | n
 export function waitWords(hold: Hold): string {
   const minutes = Math.max(1, Math.ceil((hold.until.getTime() - systemClock.now().getTime()) / 60_000));
   return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+/**
+ * True the first time a held try is turned away in this hold, and false after: the audit log is
+ * only ever added to, so a hold writes one entry, not one for every try made while it lasts.
+ */
+export async function firstRefusal(kind: AttemptKind, email: string): Promise<boolean> {
+  const now = systemClock.now();
+  const marker = `${kind}.held`;
+  const since = new Date(now.getTime() - LIMITS[kind].perEmail.minutes * 60_000);
+  const seen = await db.select({ id: signInAttempts.id }).from(signInAttempts).where(and(eq(signInAttempts.kind, marker), eq(signInAttempts.email, email), gte(signInAttempts.at, since))).limit(1);
+  if (seen.length > 0) return false;
+  await db.insert(signInAttempts).values({ kind: marker, email, ip: null, ok: false, at: now });
+  return true;
 }

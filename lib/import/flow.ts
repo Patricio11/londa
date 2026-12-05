@@ -20,7 +20,7 @@ import { type FileProfile, PROFILE_ROWS, Profiler } from "@/lib/import/profile";
 import type { Delimiter, Reading } from "@/lib/import/read";
 import { cleanReading, suggestReading, unmatchedWords } from "@/lib/import/reading";
 import { piiByHeader, refusalText } from "@/lib/import/pii-guard";
-import { removeStaged, saveUpload } from "@/lib/import/store";
+import { removeStaged, saveUpload, UploadNotText, UploadTooLarge } from "@/lib/import/store";
 
 export interface Who {
   orgId: string;
@@ -45,11 +45,20 @@ export async function receiveUpload(
   opts: { check?: (id: string) => Promise<unknown> } = {},
 ): Promise<string> {
   const cleanName = fileName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "upload.csv";
-  if (!/\.csv$/i.test(cleanName)) throw new ImportError("Only .csv files can be imported.");
+  // A file turned away before it is kept has no import to hang the refusal on, so it is written against its name.
+  const turnAway = async (why: string): Promise<never> => {
+    await logAccess({ orgId: who.orgId, actor: who.member, action: "import.refused", subject: { type: "upload", id: cleanName }, reason: why });
+    throw new ImportError(why);
+  };
+  if (!/\.csv$/i.test(cleanName)) await turnAway("Only .csv files can be imported.");
 
   const id = randomUUID();
   const now = getClock().now();
-  const saved = await saveUpload(id, body);
+  const saved = await saveUpload(id, body).catch(async (error: unknown) => {
+    if (error instanceof UploadNotText) return turnAway(error.message);
+    if (error instanceof UploadTooLarge) await logAccess({ orgId: who.orgId, actor: who.member, action: "import.refused", subject: { type: "upload", id: cleanName }, reason: "The file is larger than 500 MB." });
+    throw error;
+  });
   const delimiter = await sniffDelimiter(saved.path);
   const headers = await readHeaders(saved.path, delimiter);
 

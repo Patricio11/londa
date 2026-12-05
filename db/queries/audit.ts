@@ -19,6 +19,11 @@ export interface AuditFilter {
   actor?: string;
   /** Part of what the entry was about: a player code, a month. */
   q?: string;
+  /**
+   * Leaves out entries about people with a sign-in: who signed in, who was invited, at which
+   * address. The demo is open to anyone without signing in, so it is never shown those.
+   */
+  withoutPeople?: boolean;
 }
 
 interface Row {
@@ -34,16 +39,19 @@ export async function listAudit(orgId: string, f: AuditFilter, o: { page: number
   const action = f.action ?? null;
   const actor = f.actor ?? null;
   const like = f.q ? codePattern(f.q) : null;
+  const all = !f.withoutPeople;
   const [count] = await sql<Array<{ n: number }>>`
     select count(*)::int as n from audit_log
     where org_id = ${orgId} and (${action}::text is null or action = ${action}) and (${actor}::text is null or actor_label = ${actor})
-      and (${like}::text is null or subject_id ilike ${like})`;
+      and (${like}::text is null or subject_id ilike ${like})
+      and (${all} or not (action like 'auth.%' or action like 'member.%' or action like 'invite.%'))`;
   const limit = o ? o.pageSize : null;
   const offset = o ? (o.page - 1) * o.pageSize : 0;
   const rows = await sql<Row[]>`
     select id, at, actor_label, action, subject_type, subject_id, reason, meta, hash from audit_log
     where org_id = ${orgId} and (${action}::text is null or action = ${action}) and (${actor}::text is null or actor_label = ${actor})
       and (${like}::text is null or subject_id ilike ${like})
+      and (${all} or not (action like 'auth.%' or action like 'member.%' or action like 'invite.%'))
     order by id desc limit ${limit}::int offset ${offset}`;
   return { rows: rows.map(toRow), total: count?.n ?? 0 };
 }

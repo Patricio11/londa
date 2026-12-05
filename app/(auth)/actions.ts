@@ -3,13 +3,15 @@
 // Signing in and out, the authenticator app, forgotten passwords and invitations. Each goes
 // through Better Auth's own endpoints (lib/auth/server.ts), which set and clear the cookies.
 
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isAPIError } from "better-auth/api";
 import { auditForEmail, auditForUser } from "@/lib/auth/audit";
 import { acceptInvitation } from "@/lib/auth/invitations";
-import { checkHold, recordTry, requestIp, waitWords } from "@/lib/auth/limits";
+import { checkHold, firstRefusal, recordTry, requestIp, waitWords } from "@/lib/auth/limits";
 import { auth, PASSWORD_MIN } from "@/lib/auth/server";
 import { siteOrigin } from "@/lib/origin";
 import { getGate, getSignedInUser, ORG_COOKIE } from "@/lib/session";
@@ -47,6 +49,17 @@ function isCodeHeld(e: unknown): boolean {
   return code.includes("LOCKED") || code.includes("TOO_MANY_ATTEMPTS");
 }
 
+const mark = (email: string) => createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(`londa.pending.${email}`).digest("base64url");
+const signedEmail = (email: string) => `${email}|${mark(email)}`;
+function readSignedEmail(value: string | undefined): string | null {
+  const cut = value?.lastIndexOf("|") ?? -1;
+  if (!value || cut < 1) return null;
+  const email = value.slice(0, cut);
+  const given = Buffer.from(value.slice(cut + 1));
+  const want = Buffer.from(mark(email));
+  return given.length === want.length && timingSafeEqual(given, want) ? email : null;
+}
+
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
@@ -55,7 +68,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   const ip = await requestIp();
   const hold = await checkHold("password", email, ip);
   if (hold) {
-    await auditForEmail(email, "auth.sign_in_refused", hold.by === "email" ? "Held: too many wrong passwords for this address in 15 minutes." : "Held: too many wrong passwords from the same network address in 15 minutes.");
+    if (await firstRefusal("password", email)) await auditForEmail(email, "auth.sign_in_refused", hold.by === "email" ? "Held: too many wrong passwords for this address in 15 minutes." : "Held: too many wrong passwords from the same network address in 15 minutes.");
     return { error: `Too many wrong passwords. Signing in is held for ${waitWords(hold)}.` };
   }
   let twoFactor = false;
@@ -69,7 +82,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   }
   await recordTry("password", email, ip, true);
   if (twoFactor) {
-    (await cookies()).set(PENDING_COOKIE, email, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 600 });
+    (await cookies()).set(PENDING_COOKIE, signedEmail(email), { path: "/", httpOnly: true, sameSite: "lax", maxAge: 600 });
     redirect("/sign-in/code");
   }
   redirect("/go");
@@ -78,10 +91,12 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
 export async function verifyCodeAction(_: FormState, form: FormData): Promise<FormState> {
   const code = text(form, "code").replace(/\s+/g, "");
   const backup = form.get("kind") === "backup";
-  const trustDevice = form.get("trust") === "on";
+  // Londa offers no "trust this device": the second step is asked for at every sign-in, whatever the form says.
+  const trustDevice = false;
   if (!code) return { error: backup ? "Write one of your backup codes." : "Write the six-digit code from your authenticator app." };
   const jar = await cookies();
-  const email = jar.get(PENDING_COOKIE)?.value ?? null;
+  // Only an address this server wrote into the cookie is believed: a made-up one writes nothing to anyone's audit log.
+  const email = readSignedEmail(jar.get(PENDING_COOKIE)?.value);
   try {
     const h = await headers();
     if (backup) await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers: h });
@@ -115,15 +130,21 @@ export async function forgotPasswordAction(_: FormState, form: FormData): Promis
   const ip = await requestIp();
   const hold = await checkHold("reset", email, ip);
   if (hold) {
-    await auditForEmail(email, "auth.reset_refused", hold.by === "email" ? "Held: three links asked for this address within the hour." : "Held: too many links asked for from the same network address within the hour.");
+    if (await firstRefusal("reset", email)) await auditForEmail(email, "auth.reset_refused", hold.by === "email" ? "Held: three links asked for this address within the hour." : "Held: too many links asked for from the same network address within the hour.");
     return { error: `Too many links asked for. Ask again in ${waitWords(hold)}.` };
   }
   await recordTry("reset", email, ip, true);
-  try {
-    await auth.api.requestPasswordReset({ body: { email, redirectTo: `${await siteOrigin()}/reset-password` }, headers: await headers() });
-  } catch (e) {
-    if (isAPIError(e) && e.statusCode === 429) return { error: said(e, "") };
-  }
+  // Sent after the answer has gone back. An address with an account has an email written and sent,
+  // and one without has nothing done: answered in the same breath, the two cannot be told apart by the clock.
+  const redirectTo = `${await siteOrigin()}/reset-password`;
+  const h = await headers();
+  after(async () => {
+    try {
+      await auth.api.requestPasswordReset({ body: { email, redirectTo }, headers: h });
+    } catch (e) {
+      console.error("A password reset could not be sent.", e instanceof Error ? e.message : e);
+    }
+  });
   // The same answer whether or not the address has an account, so this page cannot be used to find out.
   return { done: `If ${email} has an account, a link to choose a new password is on its way. It works for one hour.` };
 }

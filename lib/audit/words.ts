@@ -55,6 +55,15 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "integration.saved": "Saved an integration",
   "integration.switched": "Switched an integration on or off",
   "integration.tested": "Tested an integration",
+  "retention.set": "Recorded the retention period",
+  "retention.reported": "Reported rows past the retention period",
+  "retention.pruned": "Deleted rows past the retention period",
+  "org.exit_started": "Started an operator's exit",
+  "org.exported": "Exported an operator's records",
+  "org.deleted": "Deleted an operator's data",
+  "org.export_removed": "Removed an exit's export file",
+  "breach.recorded": "Recorded a breach",
+  "breach.step": "Recorded a step on a breach",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];

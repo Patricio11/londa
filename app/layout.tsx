@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
@@ -18,12 +19,14 @@ export const metadata: Metadata = {
 // Runs before first paint so the chosen theme never flashes. Light is the default.
 const themeScript = `(function(){try{var t=localStorage.getItem("londa-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch(e){}})()`;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   const sample = isSampleData();
+  // The one-time number proxy.ts made for this request: without it the browser refuses the script.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body data-sample={sample ? "1" : undefined}>
         {sample ? <Ribbon /> : null}

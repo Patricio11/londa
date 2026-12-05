@@ -86,7 +86,8 @@ async function resolveGate(): Promise<Gate> {
     const chosen = jar.get(ORG_COOKIE)?.value;
     const here = memberships.find((m) => m.org.id === chosen) ?? memberships[0]!;
     const org: Org = { id: here.org.id, name: here.org.name, isSample: here.org.isSample, kind: here.org.kind };
-    if (here.org.status === "suspended") return { kind: "suspended", user, org };
+    // An operator that left is as shut as one that is suspended. (Its staff are unlinked too, so this is belt and braces.)
+    if (here.org.status === "suspended" || here.org.status === "closed") return { kind: "suspended", user, org };
     if (here.org.status === "pending") return { kind: "pending", user, org };
     const members = await listMembers(org.id);
     const member = members.find((m) => m.id === here.memberId);

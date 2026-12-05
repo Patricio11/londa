@@ -1,6 +1,7 @@
 // Saved promo lists and their export. An export is decided again at the moment it is made: a
 // player locked since the list was built does not leave in the file.
 
+import { csvCell } from "@/lib/export/model";
 import { sql } from "@/db/client";
 import { getNewestImport } from "@/db/queries/imports";
 import { getRun } from "@/db/queries/work";
@@ -100,7 +101,7 @@ export async function exportList(orgId: string, list: SavedList, now: Date): Pro
   return {
     ok: true,
     fileName: `londa-${slug}-data-to-${stamp}.csv`,
-    csv: `player_code\n${decided.included.join("\n")}\n`,
+    csv: `player_code\n${decided.included.map(csvCell).join("\n")}\n`,
     codes: decided.included,
     droppedSinceBuilt: decided.held.length,
   };

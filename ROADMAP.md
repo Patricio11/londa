@@ -637,19 +637,29 @@ imports and scores within a time written down in the phase document. Both shown 
 
 ---
 
-## Phase 12: Security and data handling
+## Phase 12: Security and data handling (built 2026-12-05; two boxes wait on the owner)
 - [ ] Hosting in a South African region. Encrypted disks and backups. A restore drill, timed.
-- [ ] Security headers, rate limits on sign-in and import, upload size and type limits.
-- [ ] Secrets out of the repository; integration credentials encrypted at rest.
-- [ ] Retention: raw rows kept for a set period agreed in the DPA, then pruned by a job that
-      reports before it deletes. Signed evidence packs are kept.
-- [ ] **Operator exit:** one action exports an operator's records and deletes their data, with a
-      certificate of what was removed.
-- [ ] A breach register and a drafted notice.
+      *(Not hosted: choosing a provider is the owner's decision. Built and done on the development
+      machine: sealed backups, and the restore drill, timed at 5.8 s for 746 088 rows. The twelve
+      things the hosting must meet are in `docs/compliance/HOSTING_AND_BACKUP.md`.)*
+- [x] Security headers, rate limits on sign-in and import, upload size and type limits.
+- [x] Secrets out of the repository; integration credentials encrypted at rest. *(A test fails if
+      a tracked file ever holds a key.)*
+- [x] Retention: raw rows kept for a set period agreed in the DPA, then pruned by a job that
+      reports before it deletes. Signed evidence packs are kept. *(The period is per operator,
+      recorded by the platform owner, with no default. Deletion waits for an operator admin's word.)*
+- [x] **Operator exit:** one action exports an operator's records and deletes their data, with a
+      certificate of what was removed. *(The audit log is kept, and the certificate says so.)*
+- [x] A breach register and a drafted notice. *(Drafts, with four questions for the attorney in
+      `docs/compliance/BREACH_RESPONSE.md`.)*
 - [ ] An outside security review before the pilot. Fix what it finds; list what it could not test.
+      *(Not done. An internal review was: nine findings, eight closed, the rest written as accepted
+      risks in `docs/compliance/SECURITY_REVIEW.md`, with what an outside review should test.)*
 
 **Done when:** a restore from backup has been done and timed, the exit action has been proven on
 a throwaway operator, and the review's findings are closed or written down as accepted risks.
+*(All three are true of what could be done here, shown in `docs/completed/PHASE_12_COMPLETE.md`.
+The phase is not ticked as complete until the hosting and the outside review are done.)*
 
 ---
 

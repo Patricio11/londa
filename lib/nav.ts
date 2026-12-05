@@ -36,6 +36,7 @@ export const NAV: readonly NavItem[] = [
   { id: "platform", label: "Requests to decide", short: "Requests", href: "/requests", group: "Platform", needs: ["platform.requests"], phase: 9 },
   { id: "operators", label: "Operators", href: "/platform/operators", group: "Platform", needs: ["platform.operators"], phase: 10 },
   { id: "integrations", label: "Integrations", href: "/platform/integrations", group: "Platform", needs: ["platform.integrations"], phase: 10 },
+  { id: "breaches", label: "Breach register", short: "Breaches", href: "/platform/breaches", group: "Platform", needs: ["platform.breaches"], phase: 12 },
 ];
 
 export const NAV_GROUPS: readonly NavGroup[] = ["Work", "Records", "Setup", "Platform"];

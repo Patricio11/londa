@@ -56,7 +56,16 @@ export type AuditAction =
   | "org.reinstated"
   | "integration.saved"
   | "integration.switched"
-  | "integration.tested";
+  | "integration.tested"
+  | "retention.set"
+  | "retention.reported"
+  | "retention.pruned"
+  | "org.exit_started"
+  | "org.exported"
+  | "org.deleted"
+  | "org.export_removed"
+  | "breach.recorded"
+  | "breach.step";
 
 export interface AuditEntry {
   orgId: string;
