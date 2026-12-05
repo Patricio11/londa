@@ -94,7 +94,9 @@ const ask = (path: string, key: string | null, init: RequestInit = {}) =>
 async function beat(now: string) {
   const { inOrg } = await import("@/db/context");
   const { rhythmFor } = await import("@/lib/rhythm/tick");
-  return inOrg(opId, () => rhythmFor(opId, new Date(now)));
+  // Billing's part of the same pass (Phase 15) has its own test: here the rhythm's three are read.
+  const { anchors, packs, emails } = await inOrg(opId, () => rhythmFor(opId, new Date(now)));
+  return { anchors, packs, emails };
 }
 
 test("an operator with its team and its data", async ({ browser }) => {

@@ -7,7 +7,8 @@ import { CheckRetentionButton, PruneButton } from "@/components/settings/Retenti
 import { formatCount, formatDateTime, weekLabel } from "@/lib/format";
 import { latestJob } from "@/lib/jobs/store";
 import { getPeriod, lastPruned, openReport, RAW } from "@/lib/retention/retention";
-import { can, ROLE_LABEL, TWO_FACTOR_ROLES } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { holds, ROLE_LABEL, TWO_FACTOR_ROLES } from "@/lib/guard/roles";
 import { getOrg, STATUS_WORDS } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
@@ -43,7 +44,7 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
 export default async function SettingsPage() {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "team_and_settings.manage")) {
+  if (!holds(session.member.roles, "team_and_settings.manage")) {
     return (
       <BlockedState title="Settings are not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
         {signedInWords(session)} in a role that does not manage the settings. {askForRole(session)}
@@ -58,7 +59,7 @@ export default async function SettingsPage() {
   const apiBase = originOf() ?? "https://your-londa-address";
   const asked = new Map(await Promise.all(PROMO_PRODUCTS.filter(needsGrant).map(async (p) => [p, await latestRequestFor(session.org.id, "promote_product", p)] as const)));
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <p className="max-w-[720px] text-ink-2">
         The operator as Londa holds it. The licence details are what the platform owner checked before {org.name} could use Londa,
         so only the platform owner changes them, and checks them again when they do. The assistant is switched on or off under
@@ -337,6 +338,6 @@ export default async function SettingsPage() {
           </ul>
         )}
       </section>
-    </>
+    </Hold>
   );
 }

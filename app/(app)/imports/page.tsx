@@ -4,7 +4,7 @@ import { listImports } from "@/db/queries/imports";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime, formatDayRange } from "@/lib/format";
-import { importerOrNull } from "@/lib/import/guard";
+import { importReaderOrNull } from "@/lib/import/guard";
 import { isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { askForRole } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
@@ -19,7 +19,7 @@ const STATUS_WORD: Record<string, string> = {
 };
 
 export default async function ImportsPage() {
-  const who = await importerOrNull();
+  const who = await importReaderOrNull();
   if (!who) {
     return (
       <BlockedState title="Imports is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
@@ -36,9 +36,11 @@ export default async function ImportsPage() {
         <p className="max-w-[640px] text-ink-2">
           Every file {who.orgName} has uploaded: what it held, the dates it covers, who imported it, and any rows set aside.
         </p>
-        <LinkButton href="/imports/new" variant="primary">
-          Import files
-        </LinkButton>
+        {who.readOnly ? null : (
+          <LinkButton href="/imports/new" variant="primary">
+            Import files
+          </LinkButton>
+        )}
       </div>
 
       {rows.length === 0 ? (

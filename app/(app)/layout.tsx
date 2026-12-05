@@ -5,15 +5,17 @@ import { getNewestImport } from "@/db/queries/imports";
 import { FreshnessLine } from "@/components/shell/FreshnessLine";
 import { Rail } from "@/components/shell/Rail";
 import { SupportBanner } from "@/components/shell/SupportBanner";
+import { PilotBanner, ReadOnlyBanner } from "@/components/shell/StandingBanner";
+import { daysLeft, daysWords, lastDayOf } from "@/lib/billing/words";
 import { SkipLink } from "@/components/shell/SkipLink";
 import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
 import type { MenuMember } from "@/components/shell/AccountMenu";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { getClock } from "@/lib/clock";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatDayWithYear } from "@/lib/format";
 import { freshnessOf } from "@/lib/freshness";
-import { can, ROLE_LABEL } from "@/lib/guard/roles";
+import { can, holds, ROLE_LABEL } from "@/lib/guard/roles";
 import { navFor } from "@/lib/nav";
 import { GateScreen } from "@/components/auth/GateScreen";
 import { getGate, RAIL_COOKIE } from "@/lib/session";
@@ -43,6 +45,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const nav = navFor(session.member.roles, session.org.kind);
   // The platform owner looks after the platform, not an operator's weeks: no week and no import line.
   const operatorWork = can(session.member.roles, "desk.see");
+  const pilotLeft = session.pilotEndsAt ? daysLeft(session.pilotEndsAt, now) : null;
 
   return (
     <TooltipProvider>
@@ -53,6 +56,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </Suspense>
         <div className="flex min-w-0 flex-1 flex-col">
           {session.support ? <SupportBanner orgName={session.org.name} by={session.support.by} reason={session.support.reason} expiresAt={session.support.expiresAt} /> : null}
+          {session.readOnly ? <ReadOnlyBanner reason={session.readOnly.reason} admin={holds(session.member.roles, "billing.read")} /> : null}
+          {pilotLeft !== null && pilotLeft <= 14 && holds(session.member.roles, "billing.read") ? (
+            <PilotBanner words={`The pilot ends on ${formatDayWithYear(lastDayOf(session.pilotEndsAt!))}, in ${daysWords(pilotLeft)}. After that Londa is read-only until terms are agreed.`} />
+          ) : null}
           <Suspense>
             <TopBar
               currentWeekId={operatorWork ? weekAt(now).id : null}

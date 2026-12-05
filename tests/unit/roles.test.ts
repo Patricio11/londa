@@ -43,7 +43,10 @@ describe("who can do what (Appendix F)", () => {
     expect(ids(["viewer"])).toEqual(["desk", "sent", "evidence", "audit"]);
     expect(ids(["retention_lead"])).toEqual(["desk", "keep", "protect", "lists", "players", "consent"]);
     expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "sent", "evidence", "audit", "rules", "requests"]);
-    expect(ids(["operator_admin"])).toHaveLength(16);
+    expect(ids(["operator_admin"])).toHaveLength(17);
+    expect(ids(["operator_admin"])).toContain("billing");
+    // Read-only: the same rail, so everything can still be read. What may be done is held back by `can`.
+    expect(ids(["operator_admin", "read_only"])).toEqual(ids(["operator_admin"]));
     expect(ids(["operator_admin"])).toContain("connectors");
     expect(ids(["retention_lead"])).not.toContain("connectors");
     expect(ids(["platform_admin"])).toEqual(["platform"]);

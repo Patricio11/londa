@@ -57,6 +57,9 @@ export async function connectorsTick(now: Date = getClock().now()): Promise<Tick
   const out: Ticked = { looks: 0, missing: 0 };
   for (const org of orgs) {
     await inOrg(org.id, async () => {
+      // A read-only operator takes nothing new in: its connectors are not looked at, and no file is called missing.
+      const [held] = await sql<Array<{ on: boolean }>>`select londa_is_read_only(${org.id}::uuid) as on`;
+      if (held?.on) return;
       for (const c of await listConnectors(org.id)) {
         if (!c.on || !isReady(c)) continue;
         if ((!c.nextLookAt || c.nextLookAt <= now) && (await claimLook(org.id, c.id, now, nextLook(c.kind, c.schedule, now)))) {

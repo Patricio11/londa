@@ -7,7 +7,7 @@ import { emailLog } from "@/db/schema";
 import { getClock } from "@/lib/clock";
 import { emailConfig, type EmailConfig } from "@/lib/integrations/store";
 
-export type EmailPurpose = "invite" | "reset" | "verify" | "test" | "connector" | "weekly" | "pack";
+export type EmailPurpose = "invite" | "reset" | "verify" | "test" | "connector" | "weekly" | "pack" | "billing";
 
 export interface Email {
   to: string;

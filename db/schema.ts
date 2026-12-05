@@ -1264,3 +1264,130 @@ export const apiKeys = pgTable(
   },
   (t) => [index("api_keys_org_idx").on(t.orgId)],
 );
+
+/**
+ * Londa's own details (Phase 15): who invoices, where an EFT is paid, how long a pilot runs, and
+ * whether operators are shown the plans. One row, kept by the platform owner in the console.
+ * Nothing here is written in code: an invoice cannot be issued until the owner has filled it in.
+ */
+export const platformConfig = pgTable("platform_config", {
+  /** Always "londa". */
+  id: text("id").primaryKey(),
+  /** Company name, registration, VAT number, address, contact and bank details, as typed. */
+  details: jsonb("details").$type<Record<string, string>>().notNull().default({}),
+  /** How many days a pilot runs when the owner starts one. */
+  pilotDays: integer("pilot_days").notNull().default(60),
+  /** Days an operator has to pay an invoice. Null until the owner sets it. */
+  termsDays: integer("terms_days"),
+  /** VAT in hundredths of a percent (1500 is 15%). Charged only when a VAT number is filled in. */
+  vatBp: integer("vat_bp").notNull().default(1500),
+  /** Whether operators see the plans and their prices. Off through the pilot. */
+  plansShown: boolean("plans_shown").notNull().default(false),
+  updatedAt: at("updated_at").notNull(),
+  updatedByLabel: text("updated_by_label").notNull(),
+});
+
+/** The plans, kept by the platform owner. A draft is never shown to an operator or put on an invoice. */
+export const plans = pgTable("plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** Active players this plan starts at, and ends at (null: no upper end). */
+  minPlayers: integer("min_players").notNull(),
+  maxPlayers: integer("max_players"),
+  /** A month, before VAT. */
+  monthlyCents: bigint("monthly_cents", { mode: "number" }).notNull(),
+  /** "draft", "live" or "retired". */
+  status: text("status").notNull().default("draft"),
+  updatedAt: at("updated_at").notNull(),
+  updatedByLabel: text("updated_by_label").notNull(),
+});
+
+/**
+ * Where one operator stands with Londa (Phase 15): on a pilot, paying, or read-only. No row: no
+ * terms have been set, and the operator works in full. Only the platform owner writes here. The
+ * operator reads its own row. The one thing done without the owner, a pilot that ends becoming
+ * read-only, is done by a function of the database that can do nothing else.
+ */
+export const billing = pgTable("billing", {
+  orgId: uuid("org_id").primaryKey().references(() => orgs.id),
+  /** "pilot", "paying" or "read_only". */
+  stage: text("stage").notNull(),
+  pilotStartedAt: at("pilot_started_at"),
+  /** The pilot's last moment. After it the operator is read-only. */
+  pilotEndsAt: at("pilot_ends_at"),
+  /** The fewest days-to-go a reminder has been written for (14, 7, 1), so each is written once. */
+  pilotReminded: integer("pilot_reminded"),
+  planId: uuid("plan_id").references(() => plans.id),
+  /** The agreed month, before VAT and before any discount. */
+  monthlyCents: bigint("monthly_cents", { mode: "number" }),
+  discountPercent: integer("discount_percent"),
+  /** The last month ("2027-11") the discount applies to. */
+  discountUntil: text("discount_until"),
+  setupFeeCents: bigint("setup_fee_cents", { mode: "number" }),
+  payingSince: at("paying_since"),
+  readOnlyAt: at("read_only_at"),
+  /** Why it is read-only. The operator reads this. */
+  readOnlyReason: text("read_only_reason"),
+  /** The stage it was at before it became read-only, to go back to. */
+  stageBefore: text("stage_before"),
+  /** Who Londa invoices: legal name, VAT number, address, where invoices are sent. */
+  buyer: jsonb("buyer").$type<Record<string, string>>().notNull().default({}),
+  changedAt: at("changed_at").notNull(),
+  changedByLabel: text("changed_by_label").notNull(),
+});
+
+/**
+ * Active players, month by month (Phase 15): how many of the operator's players placed a bet in
+ * the 30 days to the month's end. A count only, worked out in the operator's own scope from its
+ * own files. The platform owner reads the count and never a player.
+ */
+export const usageMonths = pgTable(
+  "usage_months",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** "2026-11". */
+    month: text("month").notNull(),
+    activePlayers: integer("active_players").notNull(),
+    countedAt: at("counted_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.month] })],
+);
+
+/**
+ * An invoice from Londa to an operator, paid by EFT. A draft can be changed. Once issued it has a
+ * number and carries Londa's details and the operator's as they were that day, and the database
+ * lets nothing about it change but whether it is paid or void.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** Given when it is issued, from one sequence, never reused. */
+    number: text("number").unique(),
+    /** "draft", "issued", "paid" or "void". */
+    status: text("status").notNull().default("draft"),
+    /** The month it is for ("2026-12"), when it is a month's fee. */
+    period: text("period"),
+    lines: jsonb("lines").$type<Array<{ text: string; cents: number }>>().notNull(),
+    subtotalCents: bigint("subtotal_cents", { mode: "number" }).notNull(),
+    vatBp: integer("vat_bp").notNull(),
+    vatCents: bigint("vat_cents", { mode: "number" }).notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    /** Londa's details and the operator's, as they were when it was issued. */
+    seller: jsonb("seller").$type<Record<string, string>>(),
+    buyer: jsonb("buyer").$type<Record<string, string>>(),
+    createdAt: at("created_at").notNull(),
+    createdByLabel: text("created_by_label").notNull(),
+    issuedAt: at("issued_at"),
+    issuedByLabel: text("issued_by_label"),
+    dueDay: day("due_day"),
+    paidDay: day("paid_day"),
+    /** What the bank statement showed. */
+    paidNote: text("paid_note"),
+    paidByLabel: text("paid_by_label"),
+    voidAt: at("void_at"),
+    voidReason: text("void_reason"),
+  },
+  (t) => [index("invoices_org_idx").on(t.orgId)],
+);

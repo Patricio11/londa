@@ -3,6 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExitButton, InviteAdminButton, LicenceCheckButton, ResetSignInButton, RetentionButton, SuspendButton } from "@/components/admin/PlatformControls";
 import { EditOperatorButton, SupportButton } from "@/components/admin/ConsoleControls";
+import { OperatorBilling } from "@/components/admin/OperatorBilling";
+import { getClock } from "@/lib/clock";
 import { CreateConnectorButton, RemoveConnectorButton, SetDropKeyButton } from "@/components/admin/ConnectorSetup";
 import { filesBox } from "@/lib/connectors/box";
 import { readPublicKey } from "@/lib/connectors/keys";
@@ -100,6 +102,8 @@ export default async function OperatorPage({ params, searchParams }: { params: P
           </Row>
         </dl>
       </section>
+
+      <OperatorBilling op={op} now={getClock().now()} />
 
       <section className={PANEL} aria-label="Promotion grants" data-testid="promo-grants">
         <div className={HEAD}>

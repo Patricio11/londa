@@ -768,10 +768,11 @@ while this week's lists have not been made.
 ---
 
 ## Phase 15: Plans and billing
-- [ ] Plans in a table the platform admin edits. Price comes from the Validation track and the
-      pilot, not from a guess in this document.
-- [ ] **The starting guess to test** (agreed with the owner, 2026-12-04). Not the price: the
-      operator calls and the pilot set that.
+- [x] Plans in a table the platform admin edits. Price comes from the Validation track and the
+      pilot, not from a guess in this document. (2026-12-05. Hidden from operators until the
+      owner switches them on.)
+- [x] **The starting guess to test** (agreed with the owner, 2026-12-04). Not the price: the
+      operator calls and the pilot set that. (2026-12-05: in the table as drafts.)
 
       | Tier | Active players | Monthly, excluding VAT |
       |---|---|---|
@@ -792,11 +793,20 @@ while this week's lists have not been made.
     Results tab at the end of the pilot, not against an assumed 1%.
   - **Comparison:** one source put Optimove at $10,000 or more a month. Check it before it goes
     in a pitch.
-- [ ] Billing by invoice and EFT first. Card billing only when there are enough operators to
-      justify it.
-- [ ] A trial that ends in read-only, never in deletion.
+- [x] Billing by invoice and EFT first. Card billing only when there are enough operators to
+      justify it. (2026-12-05)
+- [x] A trial that ends in read-only, never in deletion. (2026-12-05)
+- [x] Londa's own details (company, VAT, bank, days to pay, days a pilot runs) kept in the
+      console, not in code. (2026-12-05, asked for by the owner.)
+- [x] The 60-day pilot run from the operator's page: started, reminded, given more time, ended.
+      (2026-12-05, asked for by the owner.)
+- [x] Active players counted month by month from the operator's own files. (2026-12-05)
+- [ ] The owner confirms the ten choices in `docs/completed/PHASE_15_COMPLETE.md`.
+- [ ] The accountant reads a sample invoice before the first real one goes out.
+- [ ] The prices are set and the plans made live, after the operator calls and the pilot.
 
 **Done when:** a second operator can be onboarded, invoiced and paid without any code change.
+Built and proven on the production build 2026-12-05: see `docs/completed/PHASE_15_COMPLETE.md`.
 
 ---
 

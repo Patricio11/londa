@@ -499,7 +499,7 @@ test("an operator leaves: exported, deleted, certified, and nothing else is touc
   await expect(page.getByTestId("exit-status")).toHaveAttribute("data-status", "done");
 
   // Deleted: every table of the operator's, but for those that are kept and say so. The daily seals stay with the audit log they vouch for.
-  const KEPT = ["audit_log", "audit_anchors", "org_members", "exits"];
+  const KEPT = ["audit_log", "audit_anchors", "org_members", "exits", "invoices"];
   for (const t of tables.filter((x) => !KEPT.includes(x))) expect(await count(t), `${t} is emptied`).toBe(0);
   const [org] = await sql`select status, closed_by, name from orgs where id = ${leaving}`;
   expect({ ...org }).toMatchObject({ status: "closed", closed_by: "Pat Owner", name: NAME });

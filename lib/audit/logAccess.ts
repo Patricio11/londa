@@ -95,7 +95,27 @@ export type AuditAction =
   | "rhythm.checked_all"
   | "api_key.created"
   | "api_key.revoked"
-  | "lock.asked";
+  | "lock.asked"
+  | "billing.config_saved"
+  | "plan.saved"
+  | "plans.shown"
+  | "plans.hidden"
+  | "pilot.started"
+  | "pilot.extended"
+  | "pilot.reminded"
+  | "pilot.ended"
+  | "billing.terms_set"
+  | "billing.read_only"
+  | "billing.restored"
+  | "billing.buyer_saved"
+  | "invoice.drafted"
+  | "invoice.changed"
+  | "invoice.removed"
+  | "invoice.issued"
+  | "invoice.paid"
+  | "invoice.unpaid"
+  | "invoice.void"
+  | "invoice.opened";
 
 export interface AuditEntry {
   orgId: string;

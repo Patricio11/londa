@@ -14,7 +14,7 @@ import { Steps } from "@/components/ui/Steps";
 import { formatCount, formatDateTime, formatDayRange } from "@/lib/format";
 import type { CheckResult } from "@/lib/import/check";
 import { earlierImportOfSameFile } from "@/lib/import/flow";
-import { importerOrNull } from "@/lib/import/guard";
+import { importReaderOrNull } from "@/lib/import/guard";
 import { latestJobFor } from "@/lib/jobs/store";
 import { FIELDS, IMPORT_STEPS, isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { suggestMapping } from "@/lib/import/map";
@@ -52,7 +52,7 @@ export default async function ImportPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ kind?: string }>;
 }) {
-  const who = await importerOrNull();
+  const who = await importReaderOrNull();
   if (!who) {
     return (
       <BlockedState title="Imports is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
@@ -63,6 +63,14 @@ export default async function ImportPage({
 
   const record = await getImport(who.orgId, (await params).id);
   if (!record || record.status === "abandoned") notFound();
+  if (who.readOnly && record.status !== "committed") {
+    return (
+      <BlockedState title="This file was not finished" action={<LinkButton href="/imports">See all imports</LinkButton>}>
+        {record.fileName} was uploaded and never committed, so none of its rows are in Londa. Londa is read-only now, so it cannot be
+        finished. Nothing of it has been deleted.
+      </BlockedState>
+    );
+  }
 
   const fileLine = (
     <p className="text-ink-2">
@@ -238,9 +246,11 @@ export default async function ImportPage({
       </p>
       <Problems title="The first rows set aside, in full" problems={rejects} />
       <div className="flex flex-wrap gap-3">
-        <LinkButton href="/imports/new" variant="primary">
-          Import another file
-        </LinkButton>
+        {who.readOnly ? null : (
+          <LinkButton href="/imports/new" variant="primary">
+            Import another file
+          </LinkButton>
+        )}
         <LinkButton href="/imports">See all imports</LinkButton>
       </div>
     </>

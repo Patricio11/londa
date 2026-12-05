@@ -14,6 +14,7 @@ import {
   ListChecks,
   MailCheck,
   Plug,
+  Receipt,
   ScrollText,
   Send,
   Settings,
@@ -51,6 +52,8 @@ const ICONS: Record<string, LucideIcon> = {
   work: Activity,
   "platform-team": UsersRound,
   breaches: ShieldAlert,
+  billing: Receipt,
+  "platform-billing": Receipt,
 };
 
 /** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */

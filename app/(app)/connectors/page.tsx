@@ -11,7 +11,8 @@ import { readPublicKey } from "@/lib/connectors/keys";
 import { DAY_NAMES, dueWords, kindsWords, lookWords } from "@/lib/connectors/schedule";
 import { inTrouble, isReady, listConnectors, listFiles, stateWords, type Connector, type ConnectorFile } from "@/lib/connectors/store";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { can } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { holds } from "@/lib/guard/roles";
 import { FILE_KINDS, isFileKind, KIND_LABEL } from "@/lib/import/kinds";
 import { latestJobFor } from "@/lib/jobs/store";
 import { latestRequestFor } from "@/lib/platform/requests";
@@ -244,7 +245,7 @@ async function ConnectorPanel({ c, orgId, box }: { c: Connector; orgId: string; 
 export default async function ConnectorsPage() {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "team_and_settings.manage") || session.org.kind !== "operator") {
+  if (!holds(session.member.roles, "team_and_settings.manage") || session.org.kind !== "operator") {
     return (
       <BlockedState title="Connectors are not part of your role" action={<LinkButton href="/go">Back</LinkButton>}>
         {signedInWords(session)} in a role that does not run the connectors. {askForRole(session)}
@@ -264,7 +265,7 @@ export default async function ConnectorsPage() {
   const box = boxRow?.settings.host ? { host: boxRow.settings.host, port: boxRow.settings.port ?? "2222", on: boxRow.on } : null;
   const waiting = [askedDrop, askedPull].filter((r) => r?.status === "pending");
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <p className="max-w-[720px] text-ink-2">
         A connector brings {session.org.name}&apos;s files in without anyone uploading them. Each file goes through the same check as an upload, is
         audited the same way, and the weekly lists are scored again as soon as it lands. Londa sets a connector up. You switch it on, and say when
@@ -296,6 +297,6 @@ export default async function ConnectorsPage() {
           )}
         </>
       )}
-    </>
+    </Hold>
   );
 }

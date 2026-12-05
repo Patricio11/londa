@@ -11,7 +11,8 @@ import { SIGNAL_NAME } from "@/lib/engine/rules";
 import { KEEP_SIGNALS } from "@/lib/engine/types";
 import { AWAITING_REVIEW, HELPLINE, keepTemplate, LANGUAGES, saferTemplate } from "@/lib/messages/templates";
 import { formatDateTime } from "@/lib/format";
-import { can } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { can, holds } from "@/lib/guard/roles";
 import { getCurrentRules, listRuleSets } from "@/lib/rules/store";
 import type { RunStats } from "@/lib/run/run";
 import { parseWeekId } from "@/lib/week";
@@ -32,7 +33,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   const session = await getSession();
   if (!session) return null;
   const roles = session.member.roles;
-  if (!can(roles, "rules.change")) {
+  if (!holds(roles, "rules.change")) {
     return (
       <BlockedState title="Rules is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
         {signedInWords(session)} in a role that does not include Rules. {askForRole(session)}
@@ -145,7 +146,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   const week = run ? parseWeekId(run.week_id) : null;
 
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <div className="flex flex-col gap-3">
         <div>{tabs}</div>
         <p className="max-w-[720px] text-ink-2">
@@ -193,6 +194,6 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
           </table>
         )}
       </section>
-    </>
+    </Hold>
   );
 }

@@ -9,6 +9,8 @@ import { sql } from "@/db/client";
 import { logAccess } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
 import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
+import { getStanding } from "@/lib/billing/store";
+import { billingFor } from "@/lib/billing/tick";
 import { anchorYesterday } from "@/lib/rhythm/anchors";
 import { monthBefore } from "@/lib/pack/month";
 import { generateDuePack, LONDA, remindUnsigned } from "@/lib/rhythm/packs";
@@ -21,11 +23,13 @@ export interface Rhythmed {
   anchors: number;
   packs: number;
   emails: number;
+  /** Pilots reminded or ended, and months of active players counted (Phase 15). */
+  billing: number;
 }
 
 /** One operator's pass. Run inside that operator's scope. */
 export async function rhythmFor(orgId: string, now: Date): Promise<Rhythmed> {
-  const out: Rhythmed = { anchors: 0, packs: 0, emails: 0 };
+  const out: Rhythmed = { anchors: 0, packs: 0, emails: 0, billing: 0 };
   const week = weekAt(now);
   let rhythm = await getRhythm(orgId);
   if (rhythm.isNew) {
@@ -55,29 +59,38 @@ export async function rhythmFor(orgId: string, now: Date): Promise<Rhythmed> {
   if (now >= weeklyDue(week, rhythm.weeklyAt)) {
     if (isBefore(rhythm.packRemindedWeek, week.id) && (await claimPackReminder(orgId, week.id))) await remindUnsigned(orgId, rhythm.weeklyOn);
     if (rhythm.weeklyOn && isBefore(rhythm.weeklySentWeek, week.id) && (await claimWeekly(orgId, week.id))) {
-      const people = await sendWeekly(orgId, week, now);
+      // A read-only operator has no new week to be told about: the email is passed over, and says so in the log.
+      const readOnly = (await getStanding(orgId))?.stage === "read_only";
+      const people = readOnly ? 0 : await sendWeekly(orgId, week, now);
       out.emails += people;
       const w = weekLabel(week);
       await logAccess({
         orgId, actor: LONDA, action: "weekly.sent", subject: { type: "week", id: week.id },
-        reason: `The Monday email for ${w.week}, ${w.range}: ${people === 0 ? "nobody has a sign-in to write to" : `written to ${people} ${people === 1 ? "person" : "people"}`}. Counts only, no player named.`,
-        meta: { week: week.id, people },
+        reason: readOnly
+          ? `The Monday email for ${w.week}, ${w.range} was not written: the operator is read-only, and nothing new has come in.`
+          : `The Monday email for ${w.week}, ${w.range}: ${people === 0 ? "nobody has a sign-in to write to" : `written to ${people} ${people === 1 ? "person" : "people"}`}. Counts only, no player named.`,
+        meta: { week: week.id, people, readOnly },
       });
     }
   }
+
+  // 4. Billing: a month's active players counted, a pilot about to end, a pilot that has ended.
+  const billed = await billingFor(orgId, now);
+  out.billing += billed.counted + billed.reminded + billed.ended;
   return out;
 }
 
 /** One pass over every active operator. Safe to run from several workers at once, and as often as wanted. */
 export async function rhythmTick(now: Date = getClock().now()): Promise<Rhythmed> {
   const orgs = await atGate(() => sql<Array<{ id: string }>>`select id from orgs where kind = 'operator' and status = 'active'`);
-  const total: Rhythmed = { anchors: 0, packs: 0, emails: 0 };
+  const total: Rhythmed = { anchors: 0, packs: 0, emails: 0, billing: 0 };
   for (const org of orgs) {
     try {
       const one = await inOrg(org.id, () => rhythmFor(org.id, now));
       total.anchors += one.anchors;
       total.packs += one.packs;
       total.emails += one.emails;
+      total.billing += one.billing;
     } catch (error) {
       // One operator's trouble does not stop the others' Monday.
       console.error(`The weekly rhythm stopped for operator ${org.id}.`, error);

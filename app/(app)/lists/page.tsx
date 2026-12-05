@@ -4,7 +4,8 @@ import { LinkButton } from "@/components/ui/Button";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { LOCK_REASON_LABEL } from "@/lib/guard/promotable";
-import { can } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { can, holds } from "@/lib/guard/roles";
 import { heldLines } from "@/lib/lists/build";
 import { listSaved } from "@/lib/lists/saved";
 import { getSession } from "@/lib/session";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Promo lists" };
 export default async function ListsPage() {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "lists.build_and_export")) {
+  if (!holds(session.member.roles, "lists.build_and_export")) {
     return (
       <BlockedState title="Promo lists is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
         {signedInWords(session)} in a role that does not build promo lists. {askForRole(session)}
@@ -25,15 +26,17 @@ export default async function ListsPage() {
   const lists = await listSaved(session.org.id);
 
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[640px] text-ink-2">
           Lists of player codes for a promotion. Locked players and players with no marketing consent are never on one, and each
           list says how many were held back.
         </p>
-        <LinkButton href="/lists/new" variant="primary">
-          Build a list
-        </LinkButton>
+        {can(session.member.roles, "lists.build_and_export") ? (
+          <LinkButton href="/lists/new" variant="primary">
+            Build a list
+          </LinkButton>
+        ) : null}
       </div>
 
       {lists.length === 0 ? (
@@ -88,6 +91,6 @@ export default async function ListsPage() {
           </table>
         </section>
       )}
-    </>
+    </Hold>
   );
 }

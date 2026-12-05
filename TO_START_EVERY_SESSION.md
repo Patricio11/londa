@@ -194,6 +194,16 @@ releasing the lock on the record, with a reason.
   seals leave Londa in the Monday email and through `/api/v1/audit-seal`, and are held against the log on the Audit
   screen. See `docs/completed/PHASE_14B_COMPLETE.md`: its seven choices were confirmed by the owner on
   2026-12-05, the first being that nobody is cleared from outside while the week's lists have not been made.
+- **Built:** Phase 15, plans and billing (2026-12-05). **Londa's own details** (company, VAT number, bank, days to
+  pay, days a pilot runs) are typed in the console under Plans and billing, never in code. **Plans** are a table
+  there: the roadmap's three figures are drafts, and one switch decides whether operators see plans at all (off).
+  The **60-day pilot** is run from the operator's page: start, reminders at 14, 7 and 1 days, more time, terms.
+  When it ends the operator is **read-only, never deleted**: `can()` holds back eight permissions
+  (`STOPPED_WHEN_READ_ONLY` in `lib/guard/roles.ts`; a page shown with its controls off uses `holds()` and
+  `components/ui/Hold.tsx`), and triggers on eleven tables refuse at the database. **Invoices** are drawn up,
+  issued (numbered, both sides' details written on, never changed after), paid by EFT and recorded.
+  `lib/billing/` holds it; its clockwork runs inside the weekly rhythm's tick. See
+  `docs/completed/PHASE_15_COMPLETE.md`: ten choices wait for the owner to confirm.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
   (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.
@@ -217,7 +227,7 @@ releasing the lock on the record, with a reason.
   operator's audit log, on whether the daily summary falls under retention, and on the breach notices) and the
   Validation track. For Phase 12: the owner chooses the hosting (`docs/compliance/HOSTING_AND_BACKUP.md`) and
   commissions the outside security review, and now buys two boxes, the second for the files box. In Part B,
-  Phase 13 is next (Phase 14 is built).
+  Phase 13 is next (Phases 14 and 15 are built).
 
 ---
 

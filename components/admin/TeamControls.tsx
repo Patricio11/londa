@@ -13,6 +13,7 @@ const ROLE_HINT: Record<Role, string> = {
   operator_admin: "Imports the files, manages the team and the settings.",
   viewer: "Reads the Desk, the evidence and the audit log. Changes nothing.",
   platform_admin: "",
+  read_only: "",
 };
 
 function RoleChoices({ chosen = [] }: { chosen?: readonly Role[] }) {

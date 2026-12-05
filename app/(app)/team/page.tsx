@@ -3,7 +3,8 @@ import { ChangeRolesButton, InviteButton, RemoveButton, WithdrawInviteButton } f
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState } from "@/components/ui/State";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { can, needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { holds, needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
 import { openInvitations, staffOf } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
@@ -16,7 +17,7 @@ const HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
 export default async function TeamPage() {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "team_and_settings.manage")) {
+  if (!holds(session.member.roles, "team_and_settings.manage")) {
     return (
       <BlockedState title="Team is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
         {signedInWords(session)} in a role that does not manage the team. {askForRole(session)}
@@ -31,7 +32,7 @@ export default async function TeamPage() {
   const manage = !session.demo && !session.support;
 
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <p className="max-w-[720px] text-ink-2">
           Who works at {session.org.name} in Londa, and in which roles. Someone joins only by invitation. A protection officer and
@@ -137,6 +138,6 @@ export default async function TeamPage() {
           </table>
         )}
       </section>
-    </>
+    </Hold>
   );
 }

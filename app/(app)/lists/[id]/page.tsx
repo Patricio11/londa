@@ -7,7 +7,8 @@ import { BlockedState } from "@/components/ui/State";
 import { getClock } from "@/lib/clock";
 import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
 import { LOCK_REASON_LABEL } from "@/lib/guard/promotable";
-import { can } from "@/lib/guard/roles";
+import { Hold } from "@/components/ui/Hold";
+import { holds } from "@/lib/guard/roles";
 import { heldLines } from "@/lib/lists/build";
 import { exportList, getSaved } from "@/lib/lists/saved";
 import { getSession } from "@/lib/session";
@@ -23,7 +24,7 @@ const SHOWN = 240;
 export default async function ListPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return null;
-  if (!can(session.member.roles, "lists.build_and_export")) {
+  if (!holds(session.member.roles, "lists.build_and_export")) {
     return (
       <BlockedState title="Promo lists is not part of your role" action={<LinkButton href="/desk">Back to the Desk</LinkButton>}>
         {signedInWords(session)} in a role that does not build promo lists.
@@ -45,7 +46,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
   const held = heldLines(list.heldBack);
 
   return (
-    <>
+    <Hold on={Boolean(session.readOnly)}>
       <div className="flex flex-col gap-1">
         <h2 className="text-[18px] font-semibold" data-testid="list-name">{list.name}</h2>
         <p className="text-ink-2" data-testid="list-sentence">{list.sentence}</p>
@@ -142,6 +143,6 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
           Every saved list
         </Link>
       </p>
-    </>
+    </Hold>
   );
 }

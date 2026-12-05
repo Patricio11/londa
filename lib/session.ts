@@ -14,7 +14,9 @@ import { atGate, setRequestContext } from "@/db/context";
 import { getDemoOrg, listMembers, membershipsOf, type Member, type Membership, type Org } from "@/db/queries/orgs";
 import { auth } from "@/lib/auth/server";
 import { isSampleData } from "@/lib/env";
-import { needsTwoFactor } from "@/lib/guard/roles";
+import { sql } from "@/db/client";
+import { getClock } from "@/lib/clock";
+import { needsTwoFactor, READ_ONLY } from "@/lib/guard/roles";
 import { getOrgForSupport, getSupportMember } from "@/db/queries/orgs";
 import { openSupport, SUPPORT_COOKIE, type Support } from "@/lib/support/support";
 
@@ -45,7 +47,32 @@ export interface Session {
    * then the operator's "Londa support" member, and `home` is their own side to go back to.
    */
   support?: Support & { platformOrgId: string; by: string };
+  /**
+   * Set while the operator is read-only: a pilot that ended, or the platform owner's decision.
+   * The member's roles then carry READ_ONLY, so every check of what may be done answers no for
+   * anything that brings in, sends out, records or changes.
+   */
+  readOnly?: { since: Date | null; reason: string };
+  /** The pilot's last moment, while the operator is on one. */
+  pilotEndsAt?: Date;
 }
+
+/**
+ * Where the operator stands with Londa, read at the gate. A pilot whose last moment has passed is
+ * read-only from that moment, without waiting for the clockwork to write it down.
+ */
+async function standingAtGate(orgId: string): Promise<Pick<Session, "readOnly" | "pilotEndsAt">> {
+  const [row] = await sql<Array<{ stage: string; pilot_ends_at: string | null; read_only_at: string | null; read_only_reason: string | null }>>`
+    select stage, pilot_ends_at, read_only_at, read_only_reason from billing where org_id = ${orgId}`;
+  if (!row) return {};
+  const ends = row.pilot_ends_at ? new Date(row.pilot_ends_at) : null;
+  if (row.stage === "read_only") return { readOnly: { since: row.read_only_at ? new Date(row.read_only_at) : null, reason: row.read_only_reason ?? "" } };
+  if (row.stage === "pilot" && ends) return ends <= getClock().now() ? { readOnly: { since: ends, reason: "The pilot has ended. To carry on, speak to Londa." } } : { pilotEndsAt: ends };
+  return {};
+}
+
+/** A read-only operator's member: the same person, with what they may do held back. */
+const held = (member: Member, standing: Pick<Session, "readOnly">): Member => (standing.readOnly ? { ...member, roles: [...member.roles, READ_ONLY] } : member);
 
 export type Gate =
   | { kind: "ok"; session: Session }
@@ -100,7 +127,8 @@ async function resolveGate(): Promise<Gate> {
         const [org, member] = await Promise.all([getOrgForSupport(support.orgId), getSupportMember(support.memberId, support.orgId)]);
         if (org && member) {
           const members = await listMembers(org.id);
-          return { kind: "ok", session: { org, member, members, demo: false, user, memberships: [], support: { ...support, platformOrgId: own.org.id, by: member.displayName.match(/\((.*)\)$/)?.[1] ?? member.displayName } } };
+          const standing = await standingAtGate(org.id);
+          return { kind: "ok", session: { org, member: held(member, standing), ...standing, members, demo: false, user, memberships: [], support: { ...support, platformOrgId: own.org.id, by: member.displayName.match(/\((.*)\)$/)?.[1] ?? member.displayName } } };
         }
       }
     }
@@ -113,7 +141,8 @@ async function resolveGate(): Promise<Gate> {
     const members = await listMembers(org.id);
     const member = members.find((m) => m.id === here.memberId);
     if (!member) return { kind: "no_operator", user };
-    return { kind: "ok", session: { org, member, members, demo: false, user, memberships } };
+    const standing = org.kind === "operator" ? await standingAtGate(org.id) : {};
+    return { kind: "ok", session: { org, member: held(member, standing), ...standing, members, demo: false, user, memberships } };
   }
 
   if (!isSampleData()) return { kind: "signed_out" };

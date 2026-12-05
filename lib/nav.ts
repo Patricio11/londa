@@ -1,6 +1,6 @@
 // The rail (DESIGN.md 5.1). One list. Role scoping removes items, it never disables them.
 
-import { canHere, type Permission, type Role } from "@/lib/guard/roles";
+import { holdsHere, type Permission, type Role } from "@/lib/guard/roles";
 
 export type NavGroup = "Work" | "Records" | "Setup" | "Platform";
 
@@ -34,12 +34,14 @@ export const NAV: readonly NavItem[] = [
   { id: "team", label: "Team", href: "/team", group: "Setup", needs: ["team_and_settings.manage"], phase: 10 },
   { id: "settings", label: "Settings", href: "/settings", group: "Setup", needs: ["team_and_settings.manage"], phase: 10 },
   { id: "requests", label: "Requests", href: "/requests", group: "Setup", needs: ["requests.read"], phase: 9 },
+  { id: "billing", label: "Billing", href: "/billing", group: "Setup", needs: ["billing.read"], phase: 15 },
   { id: "overview", label: "Overview", href: "/platform/overview", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "platform", label: "Requests to decide", short: "Requests", href: "/requests", group: "Platform", needs: ["platform.requests"], phase: 9 },
   { id: "operators", label: "Operators", href: "/platform/operators", group: "Platform", needs: ["platform.operators"], phase: 10 },
   { id: "people", label: "People", href: "/platform/people", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "work", label: "Background work", short: "Work", href: "/platform/work", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "platform-team", label: "Londa's team", short: "Team", href: "/platform/team", group: "Platform", needs: ["platform.operators"], phase: 12 },
+  { id: "platform-billing", label: "Plans and billing", short: "Billing", href: "/platform/billing", group: "Platform", needs: ["platform.billing"], phase: 15 },
   { id: "integrations", label: "Integrations", href: "/platform/integrations", group: "Platform", needs: ["platform.integrations"], phase: 10 },
   { id: "breaches", label: "Breach register", short: "Breaches", href: "/platform/breaches", group: "Platform", needs: ["platform.breaches"], phase: 12 },
 ];
@@ -48,7 +50,8 @@ export const NAV_GROUPS: readonly NavGroup[] = ["Work", "Records", "Setup", "Pla
 
 /** The rail for these roles, where the person is working: an operator, or Londa's own side. */
 export function navFor(roles: readonly Role[], orgKind = "operator"): NavItem[] {
-  const items = NAV.filter((item) => item.needs.some((p) => canHere(roles, p, orgKind)));
+  // By the roles alone: a read-only operator still sees every screen its roles give, with the controls held back.
+  const items = NAV.filter((item) => item.needs.some((p) => holdsHere(roles, p, orgKind)));
   // On Londa's own side the platform comes first, so a phone's tab bar opens on the overview.
   return orgKind === "platform" ? [...items.filter((i) => i.group === "Platform"), ...items.filter((i) => i.group !== "Platform")] : items;
 }
