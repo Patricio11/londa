@@ -5,6 +5,7 @@
 
 import { sql } from "@/db/client";
 import type { RunRecord } from "@/db/queries/work";
+import { askPromotable } from "@/lib/api/promotable";
 import { buildList, LIST_LEVELS, LIST_PRODUCTS, LIST_SOURCES } from "@/lib/lists/build";
 import { exportList, listSaved } from "@/lib/lists/saved";
 import { keepDraftsFor } from "@/lib/messages/draft";
@@ -69,6 +70,18 @@ export const DOORS: readonly Door[] = [
         if (file.ok) for (const code of file.codes) out.add(code);
       }
       return [...out];
+    },
+  },
+  {
+    id: "api.promotable",
+    what: "The answer an operator's own system is given when it asks whether a player may be promoted to, asked about every player the operator has",
+    files: ["lib/api/promotable.ts", "app/api/v1/promotable/route.ts"],
+    codes: async (orgId, _week, _run, now) => {
+      const players = await sql<Array<{ code: string }>>`
+        select player_code as code from players where org_id = ${orgId}
+        union select player_code from run_players where org_id = ${orgId}`;
+      const asked = await askPromotable(orgId, [...players.map((p) => p.code), "NO-SUCH-PLAYER"], now);
+      return asked.answers.filter((a) => a.promotable).map((a) => a.player);
     },
   },
   {

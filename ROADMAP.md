@@ -713,17 +713,24 @@ numbers, and they have said yes or no to paying.
 - [x] A drop location per operator (SFTP) that is polled; new files import with the saved
       mapping. (2026-12-05, Phase 14A. An object-store bucket is in 14A's list, not built.)
 - [x] The weekly run starts automatically after the import lands. (2026-12-05, Phase 14A)
-- [ ] A Monday email to each role: counts and a link, never a player code in the email body.
+- [x] A Monday email to each role: counts and a link, never a player code in the email body.
+      (2026-12-05, Phase 14B. Written and kept until the email service is switched on.)
 - [x] An alert to the operator admin when an expected file has not arrived. (2026-12-05, Phase
       14A. The email is written and kept until the email service is switched on.)
-- [ ] **The monthly pack on a schedule.** Generated on the first of the month and waiting for
-      the protection officer's signature, with a reminder while it is unsigned.
-- [ ] **The lock, asked from outside.** A read-only address the operator's CRM and bonus engine
+- [x] **The monthly pack on a schedule.** Generated on the first of the month and waiting for
+      the protection officer's signature, with a reminder while it is unsigned. (2026-12-05, 14B)
+- [x] **The lock, asked from outside.** A read-only address the operator's CRM and bonus engine
       ask before a promotion goes out: may this player be promoted, yes or no and why. Every
-      question is audited. It needs the real accounts and keys of Phases 10 and 12.
-- [ ] **The audit seal, kept outside.** The newest seal is sent each day to a place Londa cannot
+      question is audited. (2026-12-05, 14B: `/api/v1/promotable`, with keys the operator's admin
+      makes on Settings.)
+- [x] **The audit seal, kept outside.** The newest seal is sent each day to a place Londa cannot
       write to afterwards (the Monday email, or the operator's own store), so a log sealed
-      again from end to end is caught without waiting for a signed pack.
+      again from end to end is caught without waiting for a signed pack. (2026-12-05, 14B: each
+      day's seal is written down, goes out in the Monday email, can be fetched by the operator's
+      own system, and can be held against the log on the Audit screen.)
+- [ ] One run that shows the whole sentence below: a real Sunday night, a dropped file, Monday's
+      lists and Monday's email. Each half is proven by itself (14A and 14B).
+- [ ] A Monday email really sent (waits on the owner's Resend keys and domain).
 
 **Done when:** a file dropped on Sunday night produces Monday's lists and email with no one
 touching anything, and a missing file produces the alert instead.
@@ -752,6 +759,11 @@ touching anything, and a missing file produces the alert instead.
       replace this).
 
 See `docs/completed/PHASE_14A_COMPLETE.md`.
+
+### Phase 14B: The weekly rhythm and the lock asked from outside (built 2026-12-05)
+The four boxes above marked 14B. See `docs/completed/PHASE_14B_COMPLETE.md`, whose seven
+choices the owner confirmed on 2026-12-05. The first matters most: nobody is cleared from outside
+while this week's lists have not been made.
 
 ---
 

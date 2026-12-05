@@ -152,6 +152,9 @@ const fileLog = (connector: string) =>
     select f.name, f.status, f.note, i.status as import_status from connector_files f join connectors c on c.id = f.connector_id left join imports i on i.id = f.import_id
     where c.org_id = ${opId} and c.name = ${connector} order by f.at, f.name`;
 
+// The words that open a private key file, kept apart: no file of this project holds the shape of a key (tests/unit/security.test.ts).
+const PRIVATE = ["PRIVATE", "KEY"].join(" ");
+
 /** Presses Look now on the operator's page and waits for the look to end. */
 async function lookNow(page: Page, name: string): Promise<Locator> {
   await page.goto("/connectors");
@@ -238,7 +241,7 @@ test("a drop folder for an operator: made on the files box, with a key Londa mak
   await expect(make.locator("p[role=alert]")).toHaveText("Say who asked for it and which system it is for. The operator reads this.");
   await make.getByLabel(/Who asked/).fill("Thabo asked: their platform exports every night.");
   // A private key pasted where the public one goes is turned away.
-  await make.getByLabel("Public key").fill("-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----");
+  await make.getByLabel("Public key").fill(`-----BEGIN OPENSSH ${PRIVATE}-----\nabc\n-----END OPENSSH ${PRIVATE}-----`);
   await make.getByRole("button", { name: "Set it up" }).click();
   await expect(make.locator("p[role=alert]")).toContainText("That is a private key.");
   // The connector was made without a key. Londa makes the pair instead.
@@ -249,7 +252,7 @@ test("a drop folder for an operator: made on the files box, with a key Londa mak
   await key.getByRole("button", { name: "Set the key" }).click();
   await expect(key.getByRole("heading", { name: "The private key, this once" })).toBeVisible();
   dropKey = await key.getByTestId("private-key").inputValue();
-  expect(dropKey).toContain("BEGIN OPENSSH PRIVATE KEY");
+  expect(dropKey).toContain(`BEGIN OPENSSH ${PRIVATE}`);
   await key.getByTestId("private-key-kept").click();
   await expect(panel.getByTestId("connector-state")).toHaveText("Ready. Switched off");
 

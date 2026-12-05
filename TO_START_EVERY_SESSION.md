@@ -185,6 +185,15 @@ releasing the lock on the record, with a reason.
   Imports. Files that are due and do not come, and a server that does not answer, are said once. `lib/connectors/`
   holds it; the worker's minute tick (`lib/connectors/tick.ts`) is switched off in tests by `LONDA_CONNECTORS=off`.
   The connector tests need Docker. See `docs/completed/PHASE_14A_COMPLETE.md`.
+- **Built:** Phase 14B, the weekly rhythm and the lock asked from outside (2026-12-05). This completes Phase 14.
+  `lib/rhythm/` is a clockwork the worker runs each minute (`LONDA_RHYTHM=off` in tests): each day's audit seal is
+  written down (`audit_anchors`), last month's evidence pack is generated on the first by "Londa" and waits for a
+  signature, and the **Monday email** goes to each role with counts and no player. An operator's own systems ask
+  `GET /api/v1/promotable?player=` with a key its admin makes on Settings (shown once, kept as a hash); the answer
+  is `promotable()`, it is a door in `lib/guard/doors.ts`, and every question is audited under "Key: name". Daily
+  seals leave Londa in the Monday email and through `/api/v1/audit-seal`, and are held against the log on the Audit
+  screen. See `docs/completed/PHASE_14B_COMPLETE.md`: its seven choices were confirmed by the owner on
+  2026-12-05, the first being that nobody is cleared from outside while the week's lists have not been made.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
   (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.
@@ -208,7 +217,7 @@ releasing the lock on the record, with a reason.
   operator's audit log, on whether the daily summary falls under retention, and on the breach notices) and the
   Validation track. For Phase 12: the owner chooses the hosting (`docs/compliance/HOSTING_AND_BACKUP.md`) and
   commissions the outside security review, and now buys two boxes, the second for the files box. In Part B,
-  Phase 13 is next; the rest of Phase 14 (the Monday email, the scheduled pack, the lock asked from outside) follows.
+  Phase 13 is next (Phase 14 is built).
 
 ---
 

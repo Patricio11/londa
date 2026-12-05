@@ -4,13 +4,20 @@ import { LinkButton } from "@/components/ui/Button";
 import { BlockedState } from "@/components/ui/State";
 import { JobProgress } from "@/components/jobs/JobProgress";
 import { CheckRetentionButton, PruneButton } from "@/components/settings/RetentionControls";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount, formatDateTime, weekLabel } from "@/lib/format";
 import { latestJob } from "@/lib/jobs/store";
 import { getPeriod, lastPruned, openReport, RAW } from "@/lib/retention/retention";
 import { can, ROLE_LABEL, TWO_FACTOR_ROLES } from "@/lib/guard/roles";
 import { getOrg, STATUS_WORDS } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
+import { MakeKeyButton, RevokeKeyButton, WeeklyForm } from "@/components/settings/RhythmControls";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { listKeys } from "@/lib/api/keys";
+import { PLAYERS_PER_ASK, PLAYERS_PER_MINUTE } from "@/lib/api/limit";
+import { getRhythm } from "@/lib/rhythm/store";
+import { originOf } from "@/lib/rhythm/weekly";
+import { parseWeekId } from "@/lib/week";
 import { supportHistory } from "@/lib/support/support";
 import { AskPromoteButton } from "@/components/requests/RequestButtons";
 import { PromoSwitch } from "@/components/settings/PromoSwitch";
@@ -47,6 +54,8 @@ export default async function SettingsPage() {
   const promo = await getPromo(session.org.id);
   const [period, report, pruned, pruneJob] = await Promise.all([getPeriod(session.org.id), openReport(session.org.id), lastPruned(session.org.id), latestJob(session.org.id, "retention.prune")]);
   const visits = await supportHistory(session.org.id, 20);
+  const [rhythm, keys] = await Promise.all([getRhythm(session.org.id), listKeys(session.org.id)]);
+  const apiBase = originOf() ?? "https://your-londa-address";
   const asked = new Map(await Promise.all(PROMO_PRODUCTS.filter(needsGrant).map(async (p) => [p, await latestRequestFor(session.org.id, "promote_product", p)] as const)));
   return (
     <>
@@ -196,6 +205,105 @@ export default async function SettingsPage() {
             ) : null}
           </dl>
         )}
+      </section>
+      <section className="rounded-panel border border-rule bg-sheet" aria-labelledby="weekly-title" data-testid="weekly-settings">
+        <div className="border-b border-rule px-5 pt-4 pb-3.5">
+          <h2 id="weekly-title" className="text-[15px] font-semibold">The Monday email</h2>
+          <p className="max-w-[640px] text-[13px] text-ink-2">
+            Each Monday Londa writes to everyone on the team who has a sign-in: the week&apos;s counts for what their role works on,
+            and a link. It never names a player. Admins, protection officers and viewers also get the audit log&apos;s seal for each
+            day of the week before, to keep.
+          </p>
+        </div>
+        <dl>
+          <Row label="Now" testId="weekly-state">
+            {rhythm.weeklyOn ? `Goes out on Mondays at ${rhythm.weeklyAt}, South African time.` : "Switched off. An unsigned evidence pack is still said each Monday, to those who sign."}
+            {rhythm.changedAt ? <span className="block text-[13px] text-ink-2">Set by {rhythm.changedBy}, {formatDateTime(rhythm.changedAt)}.</span> : null}
+          </Row>
+          <Row label="Last written" testId="weekly-last">
+            {rhythm.weeklySentWeek && parseWeekId(rhythm.weeklySentWeek) ? `For ${weekLabel(parseWeekId(rhythm.weeklySentWeek)!).week.toLowerCase()}, ${weekLabel(parseWeekId(rhythm.weeklySentWeek)!).range}.` : "Not yet."}
+          </Row>
+          <Row label="Change">
+            <WeeklyForm on={rhythm.weeklyOn} at={rhythm.weeklyAt} />
+          </Row>
+        </dl>
+      </section>
+      <section className="rounded-panel border border-rule bg-sheet" aria-labelledby="keys-title" data-testid="key-settings">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 pt-4 pb-3.5">
+          <div className="min-w-0">
+            <h2 id="keys-title" className="text-[15px] font-semibold">Keys for your own systems</h2>
+            <p className="max-w-[640px] text-[13px] text-ink-2">
+              Your CRM or bonus engine can ask Londa, before a promotion goes out, whether a player may be promoted to. It shows a
+              key. The answer is the same one every list in Londa gives, a system can only ask and never change anything, and
+              every question is in your audit log under the key&apos;s name.
+            </p>
+          </div>
+          <MakeKeyButton />
+        </div>
+        {keys.length === 0 ? (
+          <p className="px-5 py-3 text-ink-2" data-testid="no-keys">No key has been made. Nothing outside Londa can ask it anything.</p>
+        ) : (
+          <table className="ltable" data-testid="keys-table">
+            <thead>
+              <tr>
+                <th scope="col">System</th>
+                <th scope="col">Made</th>
+                <th scope="col">Last asked</th>
+                <th scope="col" className="num">Players asked about</th>
+                <th scope="col">State</th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys.map((k) => (
+                <tr key={k.id} data-testid="key-row" data-key={k.name} data-revoked={k.revokedAt ? "true" : "false"}>
+                  <td data-lead>
+                    <span className="font-medium">{k.name}</span>
+                    <span className="block font-mono text-[12px] text-ink-3">ends {k.hint}</span>
+                  </td>
+                  <td data-label="Made">{formatDateTime(k.createdAt)}<span className="block text-[13px] text-ink-2">{k.createdBy}</span></td>
+                  <td data-label="Last asked">{k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Never"}</td>
+                  <td data-label="Players asked about" className="num">{formatCount(k.asked)}</td>
+                  <td data-label="State">
+                    {k.revokedAt ? (
+                      <>Revoked<span className="block text-[13px] text-ink-2">{formatDateTime(k.revokedAt)}, {k.revokedBy}</span></>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-end gap-3 rail:justify-start"><span>Working</span><RevokeKeyButton id={k.id} name={k.name} /></div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="border-t border-rule px-5 py-2">
+          <Disclosure summary="How a system asks" testId="how-to-ask">
+            <div className="flex max-w-[720px] flex-col gap-3 pb-2">
+              <p>The key goes in the header <span className="font-mono text-ink">Authorization: Bearer</span> and then the key. Answers are JSON.</p>
+              <div>
+                <p className="font-medium text-ink">One player</p>
+                <pre className="overflow-x-auto rounded-tag border border-rule bg-sheet-2 px-3 py-2 font-mono text-[12px] text-ink">{`GET ${apiBase}/api/v1/promotable?player=PLAYER-CODE
+
+{"player": "PLAYER-CODE", "promotable": false,
+ "reasons": ["self_excluded"], "why": ["Self-excluded"],
+ "week": "2026-W49", "lists_current": true}`}</pre>
+              </div>
+              <div>
+                <p className="font-medium text-ink">Up to {PLAYERS_PER_ASK} players</p>
+                <pre className="overflow-x-auto rounded-tag border border-rule bg-sheet-2 px-3 py-2 font-mono text-[12px] text-ink">{`POST ${apiBase}/api/v1/promotable
+{"players": ["CODE-1", "CODE-2"]}`}</pre>
+              </div>
+              <p>
+                Promote only when <span className="font-mono text-ink">promotable</span> is true. A player Londa does not know is never
+                cleared, and nobody is cleared while this week&apos;s lists have not been made. A key may ask about {formatCount(PLAYERS_PER_MINUTE)} players
+                a minute.
+              </p>
+              <div>
+                <p className="font-medium text-ink">The audit log&apos;s daily seals, to keep in your own store</p>
+                <pre className="overflow-x-auto rounded-tag border border-rule bg-sheet-2 px-3 py-2 font-mono text-[12px] text-ink">{`GET ${apiBase}/api/v1/audit-seal`}</pre>
+              </div>
+            </div>
+          </Disclosure>
+        </div>
       </section>
       <section className="rounded-panel border border-rule bg-sheet" aria-label="Signing in">
         <h2 className="border-b border-rule px-5 pt-4 pb-3.5 text-[15px] font-semibold">Signing in</h2>

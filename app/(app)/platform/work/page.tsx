@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckConnectorsNowButton } from "@/components/admin/ConnectorSetup";
+import { CheckConnectorsNowButton, CheckRhythmNowButton } from "@/components/admin/ConnectorSetup";
 import { getClock } from "@/lib/clock";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { platformWork, WORK_KIND, WORK_STATUS } from "@/lib/platform/figures";
@@ -35,6 +35,10 @@ export default async function WorkPage() {
       <div className="flex flex-col gap-1">
         <CheckConnectorsNowButton />
         <p className="text-[13px] text-ink-2">Every minute Londa asks of each connector whether a look is due and whether files that were due are missing. This asks now.</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <CheckRhythmNowButton />
+        <p className="text-[13px] text-ink-2">Every minute Londa also asks, for each operator, whether a day&apos;s audit seal is to be written down, whether last month&apos;s evidence pack is to be generated, and whether Monday&apos;s email is due. This asks now.</p>
       </div>
       <section className="overflow-hidden rounded-panel border border-rule bg-sheet" aria-label="Background work">
         {ordered.length === 0 ? (

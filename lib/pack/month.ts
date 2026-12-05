@@ -46,3 +46,9 @@ export function weeksIn(month: Month): Week[] {
   }
   return out;
 }
+
+/** The month before the one a day falls in. */
+export function monthBefore(day: LocalDay): Month {
+  const m = monthOfDay(day);
+  return m.month === 1 ? monthOf(m.year - 1, 12) : monthOf(m.year, m.month - 1);
+}

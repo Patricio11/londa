@@ -85,6 +85,15 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "connector.recovered": "A connector can be read again",
   "connector.files_missing": "Files that were due did not come",
   "connector.checked_all": "Ran the connectors' check by hand",
+  "weekly.sent": "Wrote the Monday email",
+  "pack.reminded": "Reminded that an evidence pack is unsigned",
+  "audit.anchored": "Wrote down the day's audit seal",
+  "audit.seal_fetched": "Fetched the daily audit seals to keep outside",
+  "audit.seal_held": "Held a seal kept outside against the audit log",
+  "rhythm.checked_all": "Ran the weekly rhythm's check by hand",
+  "api_key.created": "Made a key for an outside system",
+  "api_key.revoked": "Revoked a key of an outside system",
+  "lock.asked": "Asked whether a player may be promoted to",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];

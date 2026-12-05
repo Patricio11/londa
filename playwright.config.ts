@@ -33,6 +33,7 @@ export default defineConfig({
       // test decides when a look happens. A file need hold still only briefly before it is taken.
       LONDA_CONNECTOR_PRIVATE: "allow",
       LONDA_CONNECTORS: "off",
+      LONDA_RHYTHM: "off",
       LONDA_CONNECTOR_SETTLE_MS: "300",
     },
   },

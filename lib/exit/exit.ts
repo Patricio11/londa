@@ -30,9 +30,10 @@ import { removeStaged } from "@/lib/import/store";
 import { JobRefused } from "@/lib/jobs/refused";
 
 /** Tables that outlive the operator. Everything else that carries org_id is emptied. */
-const KEPT = new Set(["audit_log", "org_members", "exits"]);
+// audit_anchors: each day's seal of the audit log, kept with the log it vouches for.
+const KEPT = new Set(["audit_log", "audit_anchors", "org_members", "exits"]);
 /** Never written to the export: a way in, not a record. */
-const NOT_EXPORTED: Record<string, string[]> = { invitations: ["token_hash"], packs: ["html"], pack_issues: ["html"], connectors: ["secret_cipher"] };
+const NOT_EXPORTED: Record<string, string[]> = { invitations: ["token_hash"], packs: ["html"], pack_issues: ["html"], connectors: ["secret_cipher"], api_keys: ["hash"] };
 /** Londa's own bookkeeping, of no use to the operator. Deleted, not exported. */
 const BOOKKEEPING = new Set(["jobs", "upload_attempts", "rollup_dirty", "exits"]);
 

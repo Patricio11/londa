@@ -115,7 +115,7 @@ that arrived.
   new tables.
 - Screenshots in `screenshots/phase-14a/`, light, dark and at 360 px.
 
-## 9. Choices made here, for the owner to confirm or change
+## 9. Choices made here (confirmed by the owner, 2026-12-05)
 
 1. **A drop folder is looked at every 5 minutes**; a fetch every 15 minutes, hour or day.
 2. **A failed look is retried every 15 minutes**, and said once, not at every retry.

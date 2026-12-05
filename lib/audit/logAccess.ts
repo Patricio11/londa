@@ -86,7 +86,16 @@ export type AuditAction =
   | "connector.look_failed"
   | "connector.recovered"
   | "connector.files_missing"
-  | "connector.checked_all";
+  | "connector.checked_all"
+  | "weekly.sent"
+  | "pack.reminded"
+  | "audit.anchored"
+  | "audit.seal_fetched"
+  | "audit.seal_held"
+  | "rhythm.checked_all"
+  | "api_key.created"
+  | "api_key.revoked"
+  | "lock.asked";
 
 export interface AuditEntry {
   orgId: string;

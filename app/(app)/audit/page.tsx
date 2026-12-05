@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { auditActors, auditHead, listAudit } from "@/db/queries/audit";
 import { SealPanel } from "@/components/audit/SealPanel";
+import { OutsideSeals } from "@/components/audit/OutsideSeals";
+import { listAnchors } from "@/lib/rhythm/anchors";
+import { dayFromIso } from "@/lib/week";
 import { DownloadMenu } from "@/components/ui/DownloadMenu";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { HiddenField } from "@/components/ui/HiddenField";
@@ -11,7 +14,7 @@ import { BlockedState, EmptyState } from "@/components/ui/State";
 import { FilterBar, type FilterSpec } from "@/components/work/FilterBar";
 import { AUDIT_ACTIONS, AUDIT_LABEL, subjectWords } from "@/lib/audit/words";
 import type { AuditAction } from "@/lib/audit/logAccess";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
 import { can, canHere } from "@/lib/guard/roles";
 import { getSession } from "@/lib/session";
 import { askForRole, signedInWords } from "@/lib/role-words";
@@ -38,7 +41,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actor = actors.find((a) => a === asked.actor);
   const q = (asked.q ?? "").trim().slice(0, 40);
   const page = Math.max(1, Math.floor(Number(asked.page)) || 1);
-  const [{ rows, total }, head] = await Promise.all([listAudit(orgId, { action, actor, q, withoutPeople: session.demo }, { page, pageSize: PAGE_SIZE }), auditHead(orgId)]);
+  const [{ rows, total }, head, anchors] = await Promise.all([listAudit(orgId, { action, actor, q, withoutPeople: session.demo }, { page, pageSize: PAGE_SIZE }), auditHead(orgId), listAnchors(orgId, 7)]);
 
   const query = (o: { page?: number } = {}) => {
     const p = new URLSearchParams();
@@ -76,6 +79,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       </div>
 
       <SealPanel entries={formatCount(head.entries)} seal={head.seal} />
+      <OutsideSeals days={anchors.map((x) => ({ day: formatDayWithYear(dayFromIso(x.day)), entries: formatCount(x.entries), seal: x.seal }))} />
 
       <div className="flex flex-col gap-3">
         <FilterBar filters={filters} />

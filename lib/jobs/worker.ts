@@ -6,6 +6,7 @@ import { getBoss, queueName, RETRY_LIMIT, type Ticket } from "@/lib/jobs/queue";
 import { giveUp, runJob } from "@/lib/jobs/work";
 import { connectorsTick } from "@/lib/connectors/tick";
 import { sweep } from "@/lib/retention/retention";
+import { rhythmTick } from "@/lib/rhythm/tick";
 
 const store = globalThis as unknown as { londaWorker?: Promise<string> };
 
@@ -25,6 +26,11 @@ export function startWorker(): Promise<string> {
     if (process.env.LONDA_CONNECTORS !== "off") {
       const tick = () => void connectorsTick().catch((error) => console.error("The connectors' check stopped.", error));
       setInterval(tick, 60_000).unref();
+    }
+    // The weekly rhythm: the day's audit seal, the month's pack, Monday's email. LONDA_RHYTHM=off leaves it to be run by hand.
+    if (process.env.LONDA_RHYTHM !== "off") {
+      const beat = () => void rhythmTick().catch((error) => console.error("The weekly rhythm's check stopped.", error));
+      setInterval(beat, 60_000).unref();
     }
     return boss.work<Ticket>(
       queueName(),

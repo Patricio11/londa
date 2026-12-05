@@ -32,7 +32,7 @@ const READS_ONLY = [
 
 describe("every door is on the list", () => {
   it("names exactly the doors that exist", () => {
-    expect(doorIds).toEqual(["keep.rows", "keep.mark_contacted", "lists.preview", "lists.export", "messages.draft"]);
+    expect(doorIds).toEqual(["keep.rows", "keep.mark_contacted", "lists.preview", "lists.export", "api.promotable", "messages.draft"]);
   });
 
   it("every file a door names exists", () => {

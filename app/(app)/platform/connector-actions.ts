@@ -18,6 +18,7 @@ import { connectorsTick } from "@/lib/connectors/tick";
 import { getOperator } from "@/lib/platform/operators";
 import { logBoth, platformOwner } from "@/lib/platform/owner";
 import { sealSecret, secretsKeySet } from "@/lib/secrets";
+import { rhythmTick } from "@/lib/rhythm/tick";
 
 export interface SetUpState {
   ok?: boolean;
@@ -196,6 +197,19 @@ export async function removeConnectorAction(_: SetUpState, form: FormData): Prom
   await logBoth(who.session, op.id, "connector.removed", `Removed the connector ${c.name}. ${note}`, { type: "connector", id: c.name }, { connector: c.id, kind: c.kind });
   revalidatePath(`/platform/operators/${op.id}`);
   return { ok: true };
+}
+
+/** Runs the weekly rhythm's clockwork now, for every operator: the day's audit seal, the month's pack, Monday's email. */
+export async function checkRhythmNowAction(): Promise<SetUpState> {
+  const who = await platformOwner("platform.operators");
+  if ("error" in who) return who;
+  const done = await rhythmTick();
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const words = `${n(done.anchors, "day's seal was", "days' seals were")} written down, ${n(done.packs, "pack was", "packs were")} generated, ${n(done.emails, "Monday email was", "Monday emails were")} written.`;
+  await logAccess({ orgId: who.session.org.id, actor: who.session.member, action: "rhythm.checked_all", subject: { type: "rhythm", id: "every operator" }, reason: `Ran the weekly rhythm's check by hand: ${words}`, meta: { ...done } });
+  revalidatePath("/platform/work");
+  revalidatePath("/platform/overview");
+  return { ok: true, done: words };
 }
 
 /** Runs the connectors' clockwork now, for every operator, without waiting for the minute. */

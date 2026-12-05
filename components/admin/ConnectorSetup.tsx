@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  checkConnectorsNowAction, createConnectorAction, makeBoxKeyAction, removeConnectorAction, saveBoxAction, setDropKeyAction, switchBoxAction, testBoxAction,
+  checkConnectorsNowAction, checkRhythmNowAction, createConnectorAction, makeBoxKeyAction, removeConnectorAction, saveBoxAction, setDropKeyAction, switchBoxAction, testBoxAction,
 } from "@/app/(app)/platform/connector-actions";
 import { ActionDialog, ActionForm } from "@/components/admin/ActionDialog";
 import { KeyDialog, KeyFields } from "@/components/connectors/ConnectorControls";
@@ -101,6 +101,10 @@ export function SwitchBoxButton({ on }: { on: boolean }) {
       <HiddenField name="on" value={on ? "off" : "on"} />
     </ActionForm>
   );
+}
+
+export function CheckRhythmNowButton() {
+  return <ActionForm action={checkRhythmNowAction} label="Run the weekly rhythm's check now" working="Checking" testId="check-rhythm" />;
 }
 
 export function CheckConnectorsNowButton() {

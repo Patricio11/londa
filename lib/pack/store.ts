@@ -66,7 +66,8 @@ export async function packHtml(orgId: string, month: Month, pack: PackRecord | n
   return renderPack(await buildPack(orgId, month, now), null);
 }
 
-export async function generatePack(orgId: string, month: Month, member: { id: string; displayName: string }, now: Date): Promise<{ ok: true } | { ok: false; error: string }> {
+/** @param member who generated it. A null id is Londa itself, on the first of the month. */
+export async function generatePack(orgId: string, month: Month, member: { id: string | null; displayName: string }, now: Date): Promise<{ ok: true } | { ok: false; error: string }> {
   // A month still running has nothing to account for yet.
   if (month.first > localDayOf(now)) return { ok: false, error: "This month has not begun." };
   const made = await sql`

@@ -872,7 +872,8 @@ export const packs = pgTable(
     orgId: uuid("org_id").notNull().references(() => orgs.id),
     /** The month, as "2026-11". */
     month: text("month").notNull(),
-    generatedByMemberId: uuid("generated_by_member_id").notNull().references(() => orgMembers.id),
+    /** Null when Londa generated it on the first of the month (Phase 14B). */
+    generatedByMemberId: uuid("generated_by_member_id").references(() => orgMembers.id),
     generatedByLabel: text("generated_by_label").notNull(),
     generatedAt: at("generated_at").notNull(),
     signedByMemberId: uuid("signed_by_member_id").references(() => orgMembers.id),
@@ -1199,4 +1200,67 @@ export const connectorFiles = pgTable(
     at: at("at").notNull(),
   },
   (t) => [index("connector_files_connector_idx").on(t.connectorId, t.at), index("connector_files_org_idx").on(t.orgId, t.at)],
+);
+
+/**
+ * The weekly rhythm of one operator (Phase 14B): whether the Monday email goes out and when, and
+ * what the clockwork has already done, so nothing is sent or made twice.
+ */
+export const rhythm = pgTable("rhythm", {
+  orgId: uuid("org_id").primaryKey().references(() => orgs.id),
+  weeklyOn: boolean("weekly_on").notNull().default(true),
+  /** "HH:MM", South African time, on Monday. */
+  weeklyAt: text("weekly_at").notNull().default("07:00"),
+  /** The week ("2026-W49") whose Monday email has been written. */
+  weeklySentWeek: text("weekly_sent_week"),
+  /** The month ("2026-11") the clockwork has already looked at for its pack. */
+  packCheckedMonth: text("pack_checked_month"),
+  /** The week in which protection officers were last reminded of an unsigned pack. */
+  packRemindedWeek: text("pack_reminded_week"),
+  changedAt: at("changed_at"),
+  changedByLabel: text("changed_by_label"),
+});
+
+/**
+ * The audit log's seal as it stood at the end of each day. A copy is sent outside (the Monday
+ * email, and the operator's own system through the API), so a log sealed again from end to end
+ * no longer matches what was sent. Written once and never changed: the database refuses.
+ */
+export const auditAnchors = pgTable(
+  "audit_anchors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** The South African day the seal closes. */
+    day: day("day").notNull(),
+    entries: integer("entries").notNull(),
+    seal: text("seal").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [unique("audit_anchors_org_day").on(t.orgId, t.day)],
+);
+
+/**
+ * A key an operator's own system (its CRM, its bonus engine) shows to ask Londa whether a player
+ * may be promoted to. Only its SHA-256 is kept: the key itself is shown once, when it is made.
+ */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** What the operator calls it: "CRM", "Bonus engine". */
+    name: text("name").notNull(),
+    /** The last four characters, to tell keys apart on screen. */
+    hint: text("hint").notNull(),
+    hash: text("hash").notNull().unique(),
+    createdAt: at("created_at").notNull(),
+    createdByLabel: text("created_by_label").notNull(),
+    lastUsedAt: at("last_used_at"),
+    /** How many questions it has asked. */
+    asked: bigint("asked", { mode: "number" }).notNull().default(0),
+    revokedAt: at("revoked_at"),
+    revokedByLabel: text("revoked_by_label"),
+  },
+  (t) => [index("api_keys_org_idx").on(t.orgId)],
 );
