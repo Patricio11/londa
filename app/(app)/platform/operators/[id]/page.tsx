@@ -3,6 +3,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExitButton, InviteAdminButton, LicenceCheckButton, ResetSignInButton, RetentionButton, SuspendButton } from "@/components/admin/PlatformControls";
 import { EditOperatorButton, SupportButton } from "@/components/admin/ConsoleControls";
+import { CreateConnectorButton, RemoveConnectorButton, SetDropKeyButton } from "@/components/admin/ConnectorSetup";
+import { filesBox } from "@/lib/connectors/box";
+import { readPublicKey } from "@/lib/connectors/keys";
+import { kindsWords } from "@/lib/connectors/schedule";
+import { inTrouble, isReady, listConnectors, stateWords } from "@/lib/connectors/store";
 import { noteOperatorOpened } from "@/lib/platform/opened";
 import { PROVINCES } from "@/lib/platform/operators";
 import { SUPPORT_MINUTES, supportHistory } from "@/lib/support/support";
@@ -45,7 +50,7 @@ export default async function OperatorPage({ params, searchParams }: { params: P
     );
   }
   const inviteError = (await searchParams).invite;
-  const [staff, invites, promo, exit, waiting, support] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id), exitOf(op.id), openReportFor(op.id), supportHistory(op.id, 10)]);
+  const [staff, invites, promo, exit, waiting, support, connectors, box] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id), exitOf(op.id), openReportFor(op.id), supportHistory(op.id, 10), listConnectors(op.id), filesBox()]);
   // Looking is on the record too: the operator sees who at Londa opened its record, once a day for each person.
   await noteOperatorOpened(page.session, op);
   const closed = op.status === "closed";
@@ -187,6 +192,59 @@ export default async function OperatorPage({ params, searchParams }: { params: P
                 <span className="block text-[13px] text-ink-2">{s.reason}</span>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className={PANEL} aria-label="Connectors" data-testid="connectors-panel">
+        <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
+          <div>
+            <h3 className="text-[15px] font-semibold">Connectors</h3>
+            <p className="max-w-[640px] text-[13px] text-ink-2">
+              A standing way for {op.name}&apos;s files to arrive with nobody uploading them. You set one up. Its own admin switches it on and says when
+              files are due. {box ? "" : "Londa's files box is not set up or is switched off, so a drop folder cannot be made yet: see Integrations."}
+            </p>
+          </div>
+          {closed || op.isSample ? null : <CreateConnectorButton id={op.id} name={op.name} boxReady={Boolean(box)} />}
+        </div>
+        {op.isSample ? (
+          <p className="px-5 py-3 text-ink-2">The sample operator has no connectors: its files are generated, not sent.</p>
+        ) : connectors.length === 0 ? (
+          <p className="px-5 py-3 text-ink-2">None.</p>
+        ) : (
+          <ul data-testid="operator-connectors">
+            {connectors.map((c) => {
+              const key = c.publicKey ? readPublicKey(c.publicKey) : null;
+              return (
+                <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 py-3 last:border-b-0" data-connector={c.name}>
+                  <div className="min-w-0">
+                    <span className="font-medium">{c.name}</span>
+                    <span className="ml-2 text-[13px] text-ink-2">{c.kind === "drop" ? "Drop folder" : "Fetch from the operator's server"}</span>
+                    <span className={`block ${inTrouble(c) ? "font-semibold" : ""}`} data-testid="connector-state">
+                      {c.kind === "drop" && !c.provisionedAt ? "Needs a key before the operator can use it" : c.kind === "pull" && !isReady(c) ? "Waiting for the operator's admin to enter and test the server's details" : stateWords(c)}
+                    </span>
+                    {c.kind === "drop" ? (
+                      <span className="block text-[13px] text-ink-2">
+                        Account <span className="font-mono">{c.dropAccount}</span>
+                        {key && !("error" in key) ? <>, key <span className="font-mono break-all">{key.fingerprint}</span></> : null}
+                      </span>
+                    ) : c.host ? (
+                      <span className="block text-[13px] text-ink-2">Server <span className="font-mono">{c.host}</span></span>
+                    ) : null}
+                    <span className="block text-[13px] text-ink-2">
+                      {c.lastLookAt ? `Last look, ${formatDateTime(c.lastLookAt)}: ${c.lastLookOk ? "worked" : c.lastLookMessage}` : "Not looked yet."}
+                      {c.on && c.missing.length > 0 ? ` Missing: ${kindsWords(c.missing)}.` : ""}
+                    </span>
+                  </div>
+                  {closed ? null : (
+                    <span className="flex flex-wrap gap-2">
+                      {c.kind === "drop" ? <SetDropKeyButton id={op.id} connector={c.id} name={c.name} has={Boolean(c.provisionedAt)} /> : null}
+                      <RemoveConnectorButton id={op.id} connector={c.id} name={c.name} drop={c.kind === "drop"} />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

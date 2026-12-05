@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { desc } from "drizzle-orm";
 import type { ReactNode } from "react";
 import { SaveAiForm, SaveEmailForm, SwitchButton, TestButton } from "@/components/admin/IntegrationCards";
+import { MakeBoxKeyButton, SaveBoxForm, SwitchBoxButton, TestBoxButton } from "@/components/admin/ConnectorSetup";
 import { Disclosure } from "@/components/ui/Disclosure";
+import { getBoxRow } from "@/lib/connectors/box";
 import { db } from "@/db/client";
 import { emailLog } from "@/db/schema";
 import { DEFAULT_MODEL, envAiConfig } from "@/lib/ai/config";
@@ -53,9 +55,10 @@ export default async function IntegrationsPage() {
   const page = await platformPage("platform.integrations", "Integrations");
   if (!page) return null;
   if ("blocked" in page) return page.blocked;
-  const [ai, email, kept] = await Promise.all([
+  const [ai, email, files, kept] = await Promise.all([
     getIntegration("ai"),
     getIntegration("email"),
+    getBoxRow(),
     db.select().from(emailLog).orderBy(desc(emailLog.id)).limit(20),
   ]);
   const env = envAiConfig();
@@ -117,6 +120,51 @@ export default async function IntegrationsPage() {
             <TestButton id="email" label={`Send a test to ${owner}`} />
             <SwitchButton id="email" on={email.on} />
           </div>
+        ) : null}
+      </Card>
+
+      <Card
+        title="Files box: where operators drop their files"
+        testId="card-files"
+        state={!files?.secretCipher ? "Not set up. No operator can be given a drop folder." : !files.settings.host ? "Londa's key is made. Start the box with it, then save where the box is." : files.on ? `On. Londa collects from ${files.settings.host}, port ${files.settings.port}.` : "Off. No drop folder is looked in, and none can be made."}
+      >
+        <p className="max-w-[640px] text-[13px] text-ink-2">
+          A machine of Londa&apos;s own that runs nothing but SFTP (infra/files). Each operator&apos;s system signs in with its own key and sees one folder.
+          Londa signs in with the key below to collect what was dropped and to make or remove an operator&apos;s folder. There is no password on it.
+        </p>
+        {files?.settings.publicKey ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-[12px] font-medium tracking-[0.04em] text-ink-3 uppercase">Londa&apos;s public key, for the box&apos;s LONDA_PUBLIC_KEY</p>
+            <p className="rounded-tag border border-rule bg-sheet-2 px-3 py-2 font-mono text-[13px] break-all" data-testid="box-public-key">{files.settings.publicKey}</p>
+            <p className="text-[13px] text-ink-2">Public: it opens nothing by itself. The private half is kept encrypted here and never shown.</p>
+          </div>
+        ) : (
+          <MakeBoxKeyButton />
+        )}
+        {files?.secretCipher ? (
+          <>
+            {files.settings.host ? (
+              <ul className="flex flex-col gap-0.5 text-[13px] text-ink-2">
+                <li>Saved by {files.updatedByLabel}, {formatDateTime(files.updatedAt)}.</li>
+                <li data-testid="box-last-test">
+                  {files.lastTestAt ? (
+                    <>
+                      Last test, {formatDateTime(files.lastTestAt)}: <span className={files.lastTestOk ? "text-ink" : "font-medium text-clay"}>{files.lastTestOk ? "worked" : "failed"}</span>. {files.lastTestMessage}
+                    </>
+                  ) : (
+                    "Not tested yet."
+                  )}
+                </li>
+              </ul>
+            ) : null}
+            <SaveBoxForm host={files.settings.host ?? ""} port={files.settings.port ?? "2222"} hostKey={files.settings.hostKey ?? ""} />
+            {files.settings.host ? (
+              <div className="flex flex-wrap items-start gap-3">
+                <TestBoxButton />
+                <SwitchBoxButton on={files.on} />
+              </div>
+            ) : null}
+          </>
         ) : null}
       </Card>
 

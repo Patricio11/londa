@@ -1,0 +1,22 @@
+# The files box, on a VPS of its own. One container, one volume.
+#   docker compose -p londafiles up -d --build
+name: londafiles
+
+services:
+  files:
+    build: .
+    restart: unless-stopped
+    environment:
+      # The public key from Londa's Integrations page, Files box. Public: it opens nothing by itself.
+      LONDA_PUBLIC_KEY: ${LONDA_PUBLIC_KEY:?Set LONDA_PUBLIC_KEY in .env}
+    ports:
+      - "${FILES_PORT:-2222}:2222"
+    volumes:
+      - filesdata:/data
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, SYS_CHROOT, KILL, AUDIT_WRITE]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  filesdata:

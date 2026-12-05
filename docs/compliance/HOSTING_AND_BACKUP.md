@@ -36,6 +36,24 @@ box below is still to be checked on the real one, and written down here when it 
       schedule the owner sets.
 - [ ] **The demo on its own installation**, apart from real operators.
 
+### The files box (added 2026-12-05, Phase 14A)
+
+Operators' systems send their exports to a **second VPS**, the files box, and Londa collects from
+it (`infra/files/README.md`). It is apart from the main box so that the only machine the outside
+world may write files to holds no database and no secret. It needs:
+
+- [ ] **A South African region**, like the main box. A file waiting there is an operator's data.
+- [ ] **An encrypted disk.** Files are there for minutes, between being sent and being collected.
+- [ ] **A firewall open on the files port (2222) and the box's own ssh, and nothing else.**
+- [ ] **Its fingerprint recorded in Londa** (Platform, Integrations, Files box), and the test there
+      run and passed before it is switched on.
+- [ ] **No backup of the dropped files**: they are in transit, and a copy would be one more place
+      an operator's data sits. The box's own key and accounts are on its volume.
+
+A connector that fetches from an operator's own server makes an outgoing connection from the main
+box. `LONDA_CONNECTOR_PRIVATE` must stay unset there, so no operator can point Londa at its own
+private network.
+
 ## 2. Backups as built
 
 `npm run backup` dumps the whole database (`pg_dump`, custom format) and seals it as it is

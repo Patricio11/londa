@@ -1,1 +1,3 @@
 infra/prod/* text eol=lf
+
+infra/files/* text eol=lf

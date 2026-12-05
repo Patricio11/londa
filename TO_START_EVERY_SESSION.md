@@ -177,9 +177,18 @@ releasing the lock on the record, with a reason.
   A new action an operator admin can take must ask itself whether support may take it too. Also: People (lift a
   hold, sign out everywhere), Londa's team, Background work, corrections to an operator's details, and opening an
   operator's record is audited once a day. See `docs/completed/PHASE_12A_COMPLETE.md`.
+- **Built:** Phase 14A, connectors (2026-12-05). An operator's files arrive by themselves, two ways: a **drop
+  folder** on Londa's files box (`infra/files/`, a second machine holding only SFTP, keys only, one shut-in account
+  for each operator) or a **fetch** from the operator's own SFTP server. The platform owner sets a connector up (or
+  grants the operator's request for one); the operator's admin switches it on and sets the schedule on
+  `/connectors`. A file goes in by itself only when nothing about it is new, otherwise it is held for a person on
+  Imports. Files that are due and do not come, and a server that does not answer, are said once. `lib/connectors/`
+  holds it; the worker's minute tick (`lib/connectors/tick.ts`) is switched off in tests by `LONDA_CONNECTORS=off`.
+  The connector tests need Docker. See `docs/completed/PHASE_14A_COMPLETE.md`.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
   (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.
+  Since Phase 14A the hosting is **two boxes**: the main one and the files box (`infra/files/README.md`).
   Proved in Docker on this machine only: no box exists yet. `/api/health` is what a deploy asks.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
@@ -198,7 +207,8 @@ releasing the lock on the record, with a reason.
   (question 5 decides whether casino play may ever be promoted; Phase 12 added questions on keeping a departed
   operator's audit log, on whether the daily summary falls under retention, and on the breach notices) and the
   Validation track. For Phase 12: the owner chooses the hosting (`docs/compliance/HOSTING_AND_BACKUP.md`) and
-  commissions the outside security review. In Part B, Phase 13 is next.
+  commissions the outside security review, and now buys two boxes, the second for the files box. In Part B,
+  Phase 13 is next; the rest of Phase 14 (the Monday email, the scheduled pack, the lock asked from outside) follows.
 
 ---
 

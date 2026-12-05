@@ -1123,3 +1123,80 @@ export const supportSessions = pgTable(
   },
   (t) => [index("support_sessions_org_idx").on(t.orgId, t.startedAt), index("support_sessions_user_idx").on(t.userId, t.expiresAt)],
 );
+
+/**
+ * A connector (Phase 14A): a standing way for an operator's files to arrive without anyone
+ * uploading them. "drop": the operator's system puts files in its own folder on Londa's files
+ * box. "pull": Londa fetches them from the operator's own server. The platform owner sets one up;
+ * the operator's admin switches it on and says when files are due.
+ */
+export const connectors = pgTable(
+  "connectors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** "drop" or "pull". */
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    /** drop: the operator's account on the files box, and the public key it signs in with. */
+    dropAccount: text("drop_account").unique(),
+    publicKey: text("public_key"),
+    /** drop: when the account was last made or changed on the files box. Null: not there yet. */
+    provisionedAt: at("provisioned_at"),
+    /** pull: the operator's server. */
+    host: text("host"),
+    port: integer("port"),
+    username: text("username"),
+    folder: text("folder"),
+    /** pull: "password" or "key". The secret itself is kept only encrypted (lib/secrets.ts). */
+    auth: text("auth"),
+    secretCipher: text("secret_cipher"),
+    secretHint: text("secret_hint"),
+    /** pull: the server's key as first seen and confirmed. Another key is refused. */
+    hostKey: text("host_key"),
+    /** pull: a look with these details has worked. Cleared when any of them changes. */
+    testedAt: at("tested_at"),
+    on: boolean("on").notNull().default(false),
+    switchedAt: at("switched_at"),
+    switchedByLabel: text("switched_by_label"),
+    /** How often Londa looks, when files are due, and what happens to rows it cannot read. */
+    schedule: jsonb("schedule").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    nextLookAt: at("next_look_at"),
+    lastLookAt: at("last_look_at"),
+    lastLookOk: boolean("last_look_ok"),
+    lastLookMessage: text("last_look_message"),
+    /** Since when every look has failed. One audit entry and one email for the whole stretch. */
+    failingSince: at("failing_since"),
+    /** The newest due time that has been judged, and the kinds of file that had not come by then. */
+    dueChecked: at("due_checked"),
+    missing: text("missing").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: at("created_at").notNull(),
+    createdByLabel: text("created_by_label").notNull(),
+    removedAt: at("removed_at"),
+    removedByLabel: text("removed_by_label"),
+  },
+  (t) => [index("connectors_org_idx").on(t.orgId)],
+);
+
+/** Every file a connector saw, and what became of it. The file itself is never kept here. */
+export const connectorFiles = pgTable(
+  "connector_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    connectorId: uuid("connector_id").notNull().references(() => connectors.id),
+    name: text("name").notNull(),
+    size: bigint("size", { mode: "number" }).notNull(),
+    modifiedAt: at("modified_at").notNull(),
+    fileHash: text("file_hash"),
+    importId: uuid("import_id").references(() => imports.id),
+    /**
+     * "fetching" (being read), "ready" (waiting for its check), "held" (a person must look),
+     * "written" (rows in, weeks not yet scored), "imported", "refused", "duplicate" or "failed".
+     */
+    status: text("status").notNull(),
+    note: text("note"),
+    at: at("at").notNull(),
+  },
+  (t) => [index("connector_files_connector_idx").on(t.connectorId, t.at), index("connector_files_org_idx").on(t.orgId, t.at)],
+);

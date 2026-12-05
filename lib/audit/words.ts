@@ -70,6 +70,21 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "support.ended": "Ended support access",
   "auth.hold_lifted": "Lifted a hold on a sign-in",
   "auth.signed_out_everywhere": "Signed someone out everywhere",
+  "connector.created": "Set up a connector",
+  "connector.removed": "Removed a connector",
+  "connector.key_changed": "Changed a connector's key",
+  "connector.details_saved": "Saved a connector's server details",
+  "connector.key_read": "Read a server's key for a connector",
+  "connector.tested": "Tested a connector",
+  "connector.switched": "Switched a connector on or off",
+  "connector.schedule_changed": "Changed a connector's schedule",
+  "connector.look_asked": "Asked a connector to look now",
+  "connector.file_fetched": "A connector read a file",
+  "connector.file_held": "A connector held a file for a person",
+  "connector.look_failed": "A connector could not be read",
+  "connector.recovered": "A connector can be read again",
+  "connector.files_missing": "Files that were due did not come",
+  "connector.checked_all": "Ran the connectors' check by hand",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];

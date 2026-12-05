@@ -8,8 +8,8 @@ import type { Reading } from "@/lib/import/read";
 import { enqueue } from "@/lib/jobs/queue";
 import { createJob, openJobFor, type JobKind } from "@/lib/jobs/store";
 
-async function request(who: Who, kind: JobKind, subject: string | null, step: string): Promise<string> {
-  const id = await createJob({ orgId: who.orgId, kind, subject, by: who.member, step });
+async function request(who: Who, kind: JobKind, subject: string | null, step: string, payload?: Record<string, unknown>): Promise<string> {
+  const id = await createJob({ orgId: who.orgId, kind, subject, by: who.member, step, payload });
   await enqueue({ orgId: who.orgId, jobId: id });
   return id;
 }
@@ -60,4 +60,9 @@ export async function requestPrune(who: Who, reportId: string): Promise<string> 
 /** An operator's exit. The work is recorded on Londa's own side: the operator's own records are what it removes. */
 export async function requestExit(platform: Who, exitId: string): Promise<string> {
   return (await alreadyUnderWay(platform, exitId)) ?? request(platform, "org.exit", exitId, "Waiting to export the records");
+}
+
+/** A connector's look. `asked`: a person pressed Look now, so they are shown how it ended. */
+export async function requestLook(who: Who, connectorId: string, asked: boolean): Promise<string> {
+  return (await alreadyUnderWay(who, connectorId)) ?? request(who, "connector.look", connectorId, "Waiting to look", { asked });
 }

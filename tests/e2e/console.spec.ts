@@ -190,7 +190,7 @@ test("support access: a reason, a banner on every screen, the operator's own aud
   await expect(banner).toContainText(`Pat Owner, you are working inside ${SAMPLE} as its admin.`);
   await expect(banner).toContainText("Why: Lerato asked by phone: the bets file will not map.");
   // The operator's screens, as its admin sees them, and none of the platform's.
-  expect(await railLabels(page)).toEqual(["Desk", "Keep", "Protect", "Promo lists", "Players", "Consent", "Exclusions", "Messages sent", "Evidence", "Audit", "Imports", "Rules", "Team", "Settings", "Requests"]);
+  expect(await railLabels(page)).toEqual(["Desk", "Keep", "Protect", "Promo lists", "Players", "Consent", "Exclusions", "Messages sent", "Evidence", "Audit", "Imports", "Connectors", "Rules", "Team", "Settings", "Requests"]);
   await page.goto("/platform/overview");
   await expect(page.getByText("This is Londa's own console.")).toBeVisible();
   await expect(banner).toBeVisible();

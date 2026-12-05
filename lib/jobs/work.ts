@@ -8,6 +8,7 @@ import { getClock } from "@/lib/clock";
 import { bringUpToDate, checkStaged, ImportError, logScored, runCommit, type Progress, type Who } from "@/lib/import/flow";
 import { finishJob, getJob, reportProgress, startJob, type Job } from "@/lib/jobs/store";
 import { isReopened } from "@/lib/platform/requests";
+import { look } from "@/lib/connectors/look";
 import { runExit } from "@/lib/exit/exit";
 import { JobRefused } from "@/lib/jobs/refused";
 import { prune } from "@/lib/retention/retention";
@@ -71,6 +72,9 @@ async function perform(job: Job, who: Who, progress: Progress): Promise<void> {
     case "retention.prune":
       await prune(job.orgId, job.subject ?? "", who.member, progress);
       return;
+    case "connector.look":
+      await look(job.orgId, job.subject ?? "", progress, job.payload.asked === true);
+      return;
     case "org.exit":
       await runExit(job.subject ?? "", progress);
       return;
@@ -86,7 +90,7 @@ export async function runJob(ticket: { orgId: string; jobId: string }, lastTry: 
     const job = await startJob(ticket.orgId, ticket.jobId);
     // Finished already, or never recorded: there is nothing to do.
     if (!job) return;
-    const who: Who = { orgId: job.orgId, member: { id: job.by.id ?? "", displayName: job.by.displayName } };
+    const who: Who = { orgId: job.orgId, member: { id: job.by.id, displayName: job.by.displayName } };
     const { report, settle } = progressFor(job);
     try {
       await perform(job, who, report);

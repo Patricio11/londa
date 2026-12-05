@@ -71,7 +71,22 @@ export type AuditAction =
   | "support.started"
   | "support.ended"
   | "auth.hold_lifted"
-  | "auth.signed_out_everywhere";
+  | "auth.signed_out_everywhere"
+  | "connector.created"
+  | "connector.removed"
+  | "connector.key_changed"
+  | "connector.details_saved"
+  | "connector.key_read"
+  | "connector.tested"
+  | "connector.switched"
+  | "connector.schedule_changed"
+  | "connector.look_asked"
+  | "connector.file_fetched"
+  | "connector.file_held"
+  | "connector.look_failed"
+  | "connector.recovered"
+  | "connector.files_missing"
+  | "connector.checked_all";
 
 export interface AuditEntry {
   orgId: string;

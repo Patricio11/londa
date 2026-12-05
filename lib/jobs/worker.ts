@@ -4,6 +4,7 @@
 
 import { getBoss, queueName, RETRY_LIMIT, type Ticket } from "@/lib/jobs/queue";
 import { giveUp, runJob } from "@/lib/jobs/work";
+import { connectorsTick } from "@/lib/connectors/tick";
 import { sweep } from "@/lib/retention/retention";
 
 const store = globalThis as unknown as { londaWorker?: Promise<string> };
@@ -20,6 +21,11 @@ export function startWorker(): Promise<string> {
     const look = () => void sweep().catch((error) => console.error("The retention check stopped.", error));
     look();
     setInterval(look, 6 * 3600_000).unref();
+    // Connectors: is a look due, has a due time passed with files missing. LONDA_CONNECTORS=off leaves it to be run by hand.
+    if (process.env.LONDA_CONNECTORS !== "off") {
+      const tick = () => void connectorsTick().catch((error) => console.error("The connectors' check stopped.", error));
+      setInterval(tick, 60_000).unref();
+    }
     return boss.work<Ticket>(
       queueName(),
       // Several operators' work at once. The queue itself lets only one job run for each operator.

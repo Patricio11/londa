@@ -20,6 +20,8 @@ import { sql } from "@/db/client";
 import { asPlatform } from "@/db/context";
 import { logAccess } from "@/lib/audit/logAccess";
 import { getClock } from "@/lib/clock";
+import { boxOf, getBoxRow, removeAccount } from "@/lib/connectors/box";
+import { ConnectError } from "@/lib/connectors/sftp";
 import { renderCertificate } from "@/lib/exit/certificate";
 import { getExit, type Exit, type ExportFile, type Kept } from "@/lib/exit/store";
 import { csvCell } from "@/lib/export/model";
@@ -30,7 +32,7 @@ import { JobRefused } from "@/lib/jobs/refused";
 /** Tables that outlive the operator. Everything else that carries org_id is emptied. */
 const KEPT = new Set(["audit_log", "org_members", "exits"]);
 /** Never written to the export: a way in, not a record. */
-const NOT_EXPORTED: Record<string, string[]> = { invitations: ["token_hash"], packs: ["html"], pack_issues: ["html"] };
+const NOT_EXPORTED: Record<string, string[]> = { invitations: ["token_hash"], packs: ["html"], pack_issues: ["html"], connectors: ["secret_cipher"] };
 /** Londa's own bookkeeping, of no use to the operator. Deleted, not exported. */
 const BOOKKEEPING = new Set(["jobs", "upload_attempts", "rollup_dirty", "exits"]);
 
@@ -169,6 +171,19 @@ async function deleteData(exit: Exit, progress: Progress): Promise<{ signIns: nu
   // Uploaded files still waiting on disk go before the rows that name them.
   const staged = await sql<Array<{ p: string }>>`select staged_path as p from imports where org_id = ${orgId} and staged_path is not null`;
   for (const s of staged) await removeStaged(s.p);
+
+  // Its drop folders go from the files box, with anything still waiting in them, before the rows that name them.
+  const drops = await sql<Array<{ account: string }>>`select drop_account as account from connectors where org_id = ${orgId} and drop_account is not null and provisioned_at is not null`;
+  if (drops.length > 0) {
+    const box = boxOf(await getBoxRow());
+    if (!box) throw new JobRefused("This operator has a drop folder on the files box, and the files box is not set up, so the folder cannot be removed. Nothing was deleted. Set the files box up under Integrations, then run the exit again.");
+    try {
+      for (const d of drops) await removeAccount(box, d.account);
+    } catch (error) {
+      if (error instanceof ConnectError) throw new JobRefused(`The operator's drop folder could not be removed from the files box, so nothing was deleted. ${error.message} Run the exit again when the files box answers.`);
+      throw error;
+    }
+  }
 
   // The addresses invitations and resets were written to, so the emails kept about them go too.
   const invited = (await sql<Array<{ email: string }>>`select distinct lower(email) as email from invitations where org_id = ${orgId}`).map((r) => r.email);

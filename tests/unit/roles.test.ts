@@ -43,7 +43,9 @@ describe("who can do what (Appendix F)", () => {
     expect(ids(["viewer"])).toEqual(["desk", "sent", "evidence", "audit"]);
     expect(ids(["retention_lead"])).toEqual(["desk", "keep", "protect", "lists", "players", "consent"]);
     expect(ids(["protection_officer"])).toEqual(["desk", "keep", "protect", "players", "consent", "exclusions", "sent", "evidence", "audit", "rules", "requests"]);
-    expect(ids(["operator_admin"])).toHaveLength(15);
+    expect(ids(["operator_admin"])).toHaveLength(16);
+    expect(ids(["operator_admin"])).toContain("connectors");
+    expect(ids(["retention_lead"])).not.toContain("connectors");
     expect(ids(["platform_admin"])).toEqual(["platform"]);
   });
 });

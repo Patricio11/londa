@@ -28,6 +28,12 @@ export default defineConfig({
       BETTER_AUTH_SECRET: "tests-only-secret-not-for-any-real-environment-0001",
       LONDA_SECRETS_KEY: "dGVzdHMtb25seS1rZXktMzItYnl0ZXMtbG9uZy0wMDE=",
       LONDA_AUTH_RATE_LIMIT: "off",
+      // Connectors (Phase 14A). The tests stand their SFTP servers up on this machine, so a private
+      // address is allowed here and nowhere else. The minute-by-minute check is run by hand, so a
+      // test decides when a look happens. A file need hold still only briefly before it is taken.
+      LONDA_CONNECTOR_PRIVATE: "allow",
+      LONDA_CONNECTORS: "off",
+      LONDA_CONNECTOR_SETTLE_MS: "300",
     },
   },
 });

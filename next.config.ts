@@ -28,7 +28,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   // The PDF printer (lib/export/pdf.ts) drives a real browser: it is loaded at run time, not bundled.
-  serverExternalPackages: ["playwright-core", "pg-boss"],
+  // So is ssh2 (lib/connectors/sftp.ts), which looks for an optional native part as it starts.
+  serverExternalPackages: ["playwright-core", "pg-boss", "ssh2"],
   async headers() {
     return [
       { source: "/:path*", headers: [...EVERYWHERE, HTTPS_ONLY] },

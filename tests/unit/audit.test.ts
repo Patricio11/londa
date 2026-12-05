@@ -31,6 +31,7 @@ const RECORDED_ELSEWHERE: Record<string, string> = {
   switchOrgAction: "changes only which of their own operators the person is looking at; nothing is changed or opened",
   startSupportAction: "startSupport in lib/support/support.ts writes support.started on both sides; a refusal is recorded by platformOwner()",
   endSupportAction: "endSupport in lib/support/support.ts writes support.ended on both sides",
+  setDropKeyAction: "giveKey in app/(app)/platform/connector-actions.ts writes connector.key_changed on both sides; a refusal is recorded by platformOwner()",
   invitePlatformOwnerAction: "invite in lib/auth/invitations.ts writes member.invited; a refusal is recorded by platformOwner()",
 };
 
@@ -50,8 +51,8 @@ describe("every action is recorded", () => {
         // The body runs to the next top-level declaration.
         const body = part.split(/^(?:async function|function|const|export) /m)[0]!;
         if (name in RECORDED_ELSEWHERE) continue;
-        // Helpers that write the entry: auditFor* (a person's sign-in events), both() and logBoth() (Londa's side and the operator's), writeForPerson() (every operator the person is staff at).
-        if (!/\b(log(Access|Refused|Scored)|auditFor(User|Email)|both|logBoth|writeForPerson)\(/.test(body)) silent.push(`${file}: ${name}`);
+        // Helpers that write the entry: auditFor* (a person's sign-in events), both() and logBoth() (Londa's side and the operator's), writeForPerson() (every operator the person is staff at), record() (a connector's own entries, app/(app)/connectors/actions.ts).
+        if (!/\b(log(Access|Refused|Scored)|auditFor(User|Email)|both|logBoth|writeForPerson|record)\(/.test(body)) silent.push(`${file}: ${name}`);
       }
     }
     expect(silent, "these server actions change something and write no audit entry").toEqual([]);

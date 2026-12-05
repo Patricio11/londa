@@ -3,19 +3,21 @@
 // on. Asking, granting, declining and withdrawing are each written to the audit log by the
 // server actions that call these.
 
+import { randomBytes } from "node:crypto";
 import { sql } from "@/db/client";
 import { isProduct } from "@/lib/engine/products";
 import { needsGrant, readPromo } from "@/lib/guard/promoted";
 import { fromJson } from "@/lib/guard/promo-store";
 import { weekAt } from "@/lib/week";
 
-export type RequestKind = "reopen_week" | "reissue_pack" | "promote_product";
+export type RequestKind = "reopen_week" | "reissue_pack" | "promote_product" | "connector";
 export type RequestStatus = "pending" | "granted" | "declined" | "withdrawn";
 
 export const REQUEST_KIND_LABEL: Record<RequestKind, string> = {
   reopen_week: "Reopen a frozen week",
   reissue_pack: "Re-issue a signed pack",
   promote_product: "Promote a product that needs a grant",
+  connector: "Set up a connector",
 };
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
@@ -127,6 +129,15 @@ export async function decideRequest(o: { id: string; grant: boolean; note: strin
       const now = readPromo(fromJson(org?.promo_products));
       const next = readPromo({ ...now, granted: [...now.granted, row.subject] });
       await tx`update orgs set promo_products = ${JSON.stringify(next)}::jsonb where id = ${row.org_id}`;
+    }
+    if (o.grant && row.kind === "connector") {
+      // Granting makes the connector. Its folder and key (a drop) or its server's details (a pull) are set afterwards.
+      if (row.subject !== "drop" && row.subject !== "pull") return { ok: false as const, error: "That is not a kind of connector." };
+      await tx`
+        insert into connectors (org_id, kind, name, drop_account, folder, port, created_at, created_by_label)
+        values (${row.org_id}, ${row.subject}, ${row.subject === "drop" ? "Drop folder" : "Our server"},
+                ${row.subject === "drop" ? `d-${randomBytes(8).toString("hex").slice(0, 12)}` : null}, ${row.subject === "pull" ? "/" : null}, ${row.subject === "pull" ? 22 : null},
+                ${o.now.toISOString()}::timestamptz, ${o.member.displayName})`;
     }
     const [decided] = await tx<Row[]>`
       update platform_requests set status = ${o.grant ? "granted" : "declined"}, decided_by_member_id = ${o.member.id}, decided_by_label = ${o.member.displayName},

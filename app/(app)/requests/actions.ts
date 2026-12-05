@@ -28,7 +28,9 @@ const FAILED = "That could not be done. Reload and try again.";
 const subjectOf = (kind: RequestKind, subject: string) =>
   kind === "promote_product"
     ? { type: "promotion", id: isProduct(subject) ? PRODUCT_LABEL[subject] : subject }
-    : { type: kind === "reopen_week" ? "week" : "pack", id: subject };
+    : kind === "connector"
+      ? { type: "connector", id: subject === "drop" ? "A drop folder" : "Londa fetching from the operator's server" }
+      : { type: kind === "reopen_week" ? "week" : "pack", id: subject };
 
 function refresh() {
   revalidatePath("/", "layout");

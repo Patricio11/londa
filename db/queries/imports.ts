@@ -1,5 +1,5 @@
 import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, sql } from "@/db/client";
 import { importMappings, imports, orgMembers, orgs } from "@/db/schema";
 import type { NewestImport } from "@/lib/freshness";
 import type { Mapping } from "@/lib/import/kinds";
@@ -48,7 +48,12 @@ export async function listImports(orgId: string, limit = 200): Promise<ImportLis
     .where(and(eq(imports.orgId, orgId), ne(imports.status, "abandoned")))
     .orderBy(desc(imports.createdAt))
     .limit(limit);
-  return rows.map((r) => ({ ...r.record, importedByName: r.importedByName }));
+  // A file no member of staff uploaded was brought in by a connector: it is named for that.
+  const unnamed = rows.filter((r) => !r.importedByName).map((r) => r.record.id);
+  const via = unnamed.length === 0 ? [] : await sql<Array<{ import_id: string; name: string }>>`
+    select f.import_id, c.name from connector_files f join connectors c on c.id = f.connector_id where f.org_id = ${orgId} and f.import_id = any(${unnamed})`;
+  const connector = new Map(via.map((v) => [v.import_id, `Connector: ${v.name}`]));
+  return rows.map((r) => ({ ...r.record, importedByName: r.importedByName ?? connector.get(r.record.id) ?? null }));
 }
 
 /** An earlier committed import of the very same bytes, if there is one. */

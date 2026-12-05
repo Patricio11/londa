@@ -24,7 +24,8 @@ import { removeStaged, saveUpload, UploadNotText, UploadTooLarge } from "@/lib/i
 
 export interface Who {
   orgId: string;
-  member: { id: string; displayName: string };
+  /** A null id is not a member of staff: a connector, or Londa itself. */
+  member: { id: string | null; displayName: string };
 }
 
 export class ImportError extends Error {}

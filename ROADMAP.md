@@ -710,11 +710,12 @@ numbers, and they have said yes or no to paying.
 ---
 
 ## Phase 14: Scheduled imports and the weekly rhythm
-- [ ] A drop location per operator (SFTP or an object-store bucket) that is polled; new files
-      import with the saved mapping.
-- [ ] The weekly run starts automatically after the import lands.
+- [x] A drop location per operator (SFTP) that is polled; new files import with the saved
+      mapping. (2026-12-05, Phase 14A. An object-store bucket is in 14A's list, not built.)
+- [x] The weekly run starts automatically after the import lands. (2026-12-05, Phase 14A)
 - [ ] A Monday email to each role: counts and a link, never a player code in the email body.
-- [ ] An alert to the operator admin when an expected file has not arrived.
+- [x] An alert to the operator admin when an expected file has not arrived. (2026-12-05, Phase
+      14A. The email is written and kept until the email service is switched on.)
 - [ ] **The monthly pack on a schedule.** Generated on the first of the month and waiting for
       the protection officer's signature, with a reminder while it is unsigned.
 - [ ] **The lock, asked from outside.** A read-only address the operator's CRM and bonus engine
@@ -726,6 +727,31 @@ numbers, and they have said yes or no to paying.
 
 **Done when:** a file dropped on Sunday night produces Monday's lists and email with no one
 touching anything, and a missing file produces the alert instead.
+
+### Phase 14A: Connectors (built 2026-12-05; the owner chose "both: SFTP drop on a files-only VPS and Londa pulls")
+- [x] **The files box** (`infra/files/`): a second machine holding only SFTP. Keys only, one
+      account for each operator shut into its own folder, Londa's one key, the box's fingerprint
+      pinned. Set up, tested and switched on from Integrations.
+- [x] **A drop folder:** the operator's system sends files; Londa looks every five minutes and
+      clears what it has read.
+- [x] **A fetch:** Londa signs in to the operator's own SFTP server on a schedule and reads what
+      is new. Private addresses refused; the server's key confirmed by a person.
+- [x] **Set up by the platform owner, switched on by the operator's admin**, who can ask for one
+      on Requests. The database refuses an operator making or moving a connector.
+- [x] **In by itself only when nothing is new** (columns matched before, no unknown word);
+      otherwise held for a person on Imports. The same refusals as an upload.
+- [x] **Files that are due and do not come:** said once to the operator's admins and counted on
+      the platform owner's Overview; unsaid when they arrive.
+- [x] **A connector that cannot be read:** said once, retried every 15 minutes, recovery recorded.
+- [x] Every step in the audit log under the connector's name.
+- [ ] The files box on real hosting, and Londa reaching it across the internet (waits on the
+      owner buying the second VPS).
+- [ ] A test of a fetch that signs in with a key, and of an operator's exit with a drop folder.
+- [ ] An object-store bucket as a drop location.
+- [ ] Fetching from a betting platform's own API, where one offers it (Part C's live feeds may
+      replace this).
+
+See `docs/completed/PHASE_14A_COMPLETE.md`.
 
 ---
 

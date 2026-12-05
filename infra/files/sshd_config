@@ -1,0 +1,36 @@
+# The files box's only door. Keys only, file transfer only.
+Port 2222
+HostKey /data/host/ssh_host_ed25519_key
+
+# Keys are kept by root, one file for each account. An account cannot add a key for itself.
+AuthorizedKeysFile /data/keys/%u
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+UsePAM no
+
+# Root signs in only to run the one command that keeps the accounts, and only with Londa's key.
+PermitRootLogin forced-commands-only
+
+AllowTcpForwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+PermitUserEnvironment no
+PermitTTY no
+MaxAuthTries 3
+LoginGraceTime 20
+MaxStartups 20:50:60
+ClientAliveInterval 60
+ClientAliveCountMax 3
+LogLevel VERBOSE
+
+Subsystem sftp internal-sftp
+
+# A drop account: shut into its own folder, file transfer only. Two keys open it: the operator's,
+# to send files, and Londa's, to collect them. No account on the box sees another's folder.
+Match Group dropbox
+  ChrootDirectory /data/drop/%u
+  ForceCommand internal-sftp

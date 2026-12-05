@@ -148,6 +148,13 @@
       "when": 1796459953908,
       "tag": "0020_platform_console",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796475919592,
+      "tag": "0021_connectors",
+      "breakpoints": true
     }
   ]
 }

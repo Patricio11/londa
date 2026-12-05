@@ -43,7 +43,7 @@ export default async function PlatformOverview() {
   if ("blocked" in page) return page.blocked;
   const f = await platformFigures(getClock().now());
   const w = f.waiting;
-  const nothingWaiting = w.licenceChecks + w.requests + w.retentionReports + w.breachesOpen + w.jobsFailed + w.emailsKept + w.emailsFailed + f.support.length === 0;
+  const nothingWaiting = w.licenceChecks + w.requests + w.retentionReports + w.breachesOpen + w.jobsFailed + w.emailsKept + w.emailsFailed + w.connectors + f.support.length === 0;
   const live = f.operators.filter((o) => o.op.status !== "closed");
   const nameOf = new Map(f.operators.map((o) => [o.op.id, o.op.name]));
   return (
@@ -65,6 +65,11 @@ export default async function PlatformOverview() {
             <WaitingRow n={w.requests} href="/requests" testId="wait-requests">{w.requests === 1 ? "request" : "requests"} to grant or decline.</WaitingRow>
             <WaitingRow n={w.breachesOpen} href="/platform/breaches" testId="wait-breaches">{w.breachesOpen === 1 ? "breach is" : "breaches are"} not closed.</WaitingRow>
             <WaitingRow n={w.jobsFailed} href="/platform/work" testId="wait-work">{w.jobsFailed === 1 ? "piece" : "pieces"} of background work failed in the last {LATELY_DAYS} days.</WaitingRow>
+            {f.operators.filter((o) => o.connectorsInTrouble > 0).map((o) => (
+              <WaitingRow key={o.op.id} n={o.connectorsInTrouble} href={`/platform/operators/${o.op.id}`} testId="wait-connectors">
+                {o.connectorsInTrouble === 1 ? "connector" : "connectors"} of {o.op.name} cannot be read, or {o.connectorsInTrouble === 1 ? "has" : "have"} files missing that were due.
+              </WaitingRow>
+            ))}
             <WaitingRow n={w.emailsFailed} href="/platform/integrations" testId="wait-email-failed">{w.emailsFailed === 1 ? "email" : "emails"} failed to send in the last {LATELY_DAYS} days.</WaitingRow>
             <WaitingRow n={w.emailsKept} href="/platform/integrations" testId="wait-email-kept">{w.emailsKept === 1 ? "email was" : "emails were"} kept, not sent, because the email service is off. Pass the links on yourself.</WaitingRow>
             <WaitingRow n={w.retentionReports} href="/platform/operators" testId="wait-retention">{w.retentionReports === 1 ? "operator has" : "operators have"} rows past the agreed period, waiting for its own admin to delete them.</WaitingRow>
@@ -151,6 +156,7 @@ export default async function PlatformOverview() {
                 <th scope="col" className="num">Lists out</th>
                 <th scope="col" className="num">Packs signed</th>
                 <th scope="col" className="num">Work failed</th>
+                <th scope="col" className="num">Connectors on</th>
               </tr>
             </thead>
             <tbody>
@@ -165,6 +171,7 @@ export default async function PlatformOverview() {
                   <td data-label="Lists exported" className="num">{formatCount(o.listsExported)}</td>
                   <td data-label="Packs signed, ever" className="num">{formatCount(o.packsSigned)}</td>
                   <td data-label="Work failed" className={o.jobsFailed ? "num font-medium" : "num"}>{formatCount(o.jobsFailed)}</td>
+                  <td data-label="Connectors on" className="num">{formatCount(o.connectorsOn)}</td>
                 </tr>
               ))}
             </tbody>

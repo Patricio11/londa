@@ -27,7 +27,7 @@ const app = postgres(appUrl(), { max: 1, onnotice: () => {} });
 /** Tables that belong to no operator: people and their sign-ins, and Londa's own settings. Nothing else may lack org_id. */
 const PLATFORM_LEVEL = ["users", "auth_sessions", "auth_accounts", "auth_verifications", "two_factors", "sign_in_attempts", "integrations", "email_log"];
 /** Tables Londa's own side reaches, with a platform owner's membership. Every other table is the operator's alone. */
-const PLATFORM_REACH = ["orgs", "org_members", "invitations", "platform_requests", "runs", "packs", "pack_issues", "audit_log", "retention_reports", "exits", "support_sessions"];
+const PLATFORM_REACH = ["orgs", "org_members", "invitations", "platform_requests", "runs", "packs", "pack_issues", "audit_log", "retention_reports", "exits", "support_sessions", "connectors"];
 /** Londa's own records, of no one operator, that only the platform owner reaches: the database checks (Phase 12). */
 const PLATFORM_ONLY = ["breaches", "breach_steps", "email_log"];
 const GATE_READS = ["orgs", "org_members", "invitations", "support_sessions"];

@@ -29,6 +29,9 @@ function about(r: PlatformRequest, ownOrg: boolean): { words: string; href: stri
   if (r.kind === "promote_product") {
     return { words: `Promotion of ${isProduct(r.subject) ? PRODUCT_LABEL[r.subject] : r.subject}`, href: ownOrg ? "/settings" : null };
   }
+  if (r.kind === "connector") {
+    return { words: r.subject === "drop" ? "A drop folder on Londa's files box" : "Londa fetching from the operator's own server", href: ownOrg ? "/connectors" : `/platform/operators/${r.orgId}` };
+  }
   const month = parseMonth(r.subject);
   return { words: month ? `Evidence pack, ${month.label}` : r.subject, href: ownOrg && month ? `/evidence/${month.id}` : null };
 }

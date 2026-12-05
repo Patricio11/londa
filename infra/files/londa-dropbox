@@ -1,0 +1,108 @@
+#!/bin/bash
+# Keeps the operators' accounts on the files box. Run by root, and reached two ways: by the
+# box's own start-up, and by Londa over SSH as a forced command (sshd_config), in which case what
+# Londa asked for is in SSH_ORIGINAL_COMMAND and is read here as words, never run.
+#
+#   put <account> <key type> <key>   make the account if it is new, and set the operator's one key
+#   remove <account>                 remove the account, its key and everything in its folder
+#   list                             the accounts
+#   status                           that the box answers, and how many accounts it holds
+#   restore                          (start-up only) make every recorded account again
+set -euo pipefail
+
+STATE_DIR=/data/state
+STATE=$STATE_DIR/accounts
+# Each account's own public key, as the operator gave it.
+OWN=$STATE_DIR/own
+DROP=/data/drop
+KEYS=/data/keys
+
+say() { echo "$1"; exit "${2:-0}"; }
+refuse() { say "refused: $1" 2; }
+
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
+  read -r cmd account ktype key extra <<< "$SSH_ORIGINAL_COMMAND" || true
+  [ "${cmd:-}" != "restore" ] || refuse "that is for the box's own start-up"
+else
+  cmd="${1:-}"; account="${2:-}"; ktype="${3:-}"; key="${4:-}"; extra="${5:-}"
+fi
+[ -z "${extra:-}" ] || refuse "too many words"
+
+valid_account() { [[ "${1:-}" =~ ^d-[a-z0-9]{6,24}$ ]]; }
+valid_key() {
+  case "${1:-}" in ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521) ;; *) return 1 ;; esac
+  [[ "${2:-}" =~ ^[A-Za-z0-9+/]{40,2000}={0,2}$ ]]
+}
+
+uid_of() { awk -F: -v a="$1" '$1 == a { print $2 }' "$STATE"; }
+
+make_account() {
+  local name="$1" uid="$2"
+  id "$name" >/dev/null 2>&1 || useradd -u "$uid" -g dropbox -M -d / -s /usr/sbin/nologin "$name"
+  # An account made without a password is locked, and sshd turns a locked account away even with its key.
+  usermod -p '*' "$name"
+  # The folder an account is shut into must be root's. What it writes goes in "incoming".
+  mkdir -p "$DROP/$name/incoming"
+  chown root:root "$DROP/$name"
+  chmod 755 "$DROP/$name"
+  chown "$name":dropbox "$DROP/$name/incoming"
+  chmod 700 "$DROP/$name/incoming"
+}
+
+# The keys an account takes: the operator's own, and Londa's, which collects what was sent.
+write_keys() {
+  local name="$1"
+  { printf 'restrict %s\n' "$(cat "$OWN/$name")"; printf 'restrict %s\n' "$(cat "$STATE_DIR/londa.pub")"; } > "$KEYS/$name.new"
+  chown root:root "$KEYS/$name.new"
+  chmod 644 "$KEYS/$name.new"
+  mv "$KEYS/$name.new" "$KEYS/$name"
+}
+
+mkdir -p "$STATE_DIR" "$OWN" "$DROP" "$KEYS"
+touch "$STATE"
+
+case "${cmd:-}" in
+  put)
+    valid_account "$account" || refuse "not an account name"
+    valid_key "$ktype" "$key" || refuse "not a public key"
+    uid="$(uid_of "$account")"
+    if [ -z "$uid" ]; then
+      last="$(awk -F: 'BEGIN { m = 20000 } $2 > m { m = $2 } END { print m }' "$STATE")"
+      uid=$((last + 1))
+      echo "$account:$uid" >> "$STATE"
+    fi
+    make_account "$account" "$uid"
+    printf '%s %s\n' "$ktype" "$key" > "$OWN/$account"
+    write_keys "$account"
+    say "ok $account"
+    ;;
+  remove)
+    valid_account "$account" || refuse "not an account name"
+    [ -n "$(uid_of "$account")" ] || say "ok $account was not there"
+    rm -f "$KEYS/$account" "$OWN/$account"
+    pkill -KILL -u "$account" 2>/dev/null || true
+    userdel "$account" 2>/dev/null || true
+    rm -rf "${DROP:?}/$account"
+    grep -v "^$account:" "$STATE" > "$STATE.new" || true
+    mv "$STATE.new" "$STATE"
+    say "ok $account removed"
+    ;;
+  list)
+    cut -d: -f1 "$STATE"
+    ;;
+  status)
+    say "ok londa-files 1 accounts=$(wc -l < "$STATE" | tr -d ' ')"
+    ;;
+  restore)
+    while IFS=: read -r name uid; do
+      if [ -n "$name" ]; then
+        make_account "$name" "$uid"
+        # Londa's key is taken afresh from the box's settings at every start.
+        write_keys "$name"
+      fi
+    done < "$STATE"
+    ;;
+  *)
+    refuse "not a command"
+    ;;
+esac

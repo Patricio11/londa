@@ -330,6 +330,15 @@
   .ltable td[data-lead]::before {
     content: none;
   }
+  /* A cell that holds sentences: its label sits above it and the words run the full width. */
+  .ltable td[data-long] {
+    display: block;
+    text-align: left;
+  }
+  .ltable td[data-long]::before {
+    display: block;
+    margin-bottom: 2px;
+  }
   /* A cell with nothing in it does not get a label on its own line. */
   .ltable td:empty {
     display: none;

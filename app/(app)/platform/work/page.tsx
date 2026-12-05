@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CheckConnectorsNowButton } from "@/components/admin/ConnectorSetup";
 import { getClock } from "@/lib/clock";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { platformWork, WORK_KIND, WORK_STATUS } from "@/lib/platform/figures";
@@ -31,6 +32,10 @@ export default async function WorkPage() {
         <span className="font-mono text-ink">{formatCount(failed.length)}</span> failed,{" "}
         <span className="font-mono text-ink">{formatCount(rest.length)}</span> done.
       </p>
+      <div className="flex flex-col gap-1">
+        <CheckConnectorsNowButton />
+        <p className="text-[13px] text-ink-2">Every minute Londa asks of each connector whether a look is due and whether files that were due are missing. This asks now.</p>
+      </div>
       <section className="overflow-hidden rounded-panel border border-rule bg-sheet" aria-label="Background work">
         {ordered.length === 0 ? (
           <p className="px-5 py-3.5 text-ink-2">No background work in the last {DAYS} days.</p>

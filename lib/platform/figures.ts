@@ -35,6 +35,9 @@ export interface OperatorFigures {
   listsExported: number;
   requestsWaiting: number;
   retentionWaiting: number;
+  /** Connectors switched on, and how many of those cannot be read or have files missing that were due. */
+  connectorsOn: number;
+  connectorsInTrouble: number;
 }
 
 export interface Waiting {
@@ -45,6 +48,7 @@ export interface Waiting {
   jobsFailed: number;
   emailsKept: number;
   emailsFailed: number;
+  connectors: number;
 }
 
 export interface PlatformFigures {
@@ -67,7 +71,7 @@ const when = (v: Date | string | null): Date | null => (v ? new Date(v) : null);
 
 export async function platformFigures(now: Date): Promise<PlatformFigures> {
   const since = new Date(now.getTime() - LATELY_DAYS * 86_400_000).toISOString();
-  const [operators, counts, weeks, usage, requests, retention, breaches, emails, people, support] = await Promise.all([
+  const [operators, counts, weeks, usage, requests, retention, breaches, emails, people, support, connectors] = await Promise.all([
     listOperators(),
     sql<CountRow[]>`select * from londa_platform_figures(${since}::timestamptz)`,
     sql<Array<{ org_id: string; week_id: string; ran_at: Date }>>`
@@ -83,6 +87,9 @@ export async function platformFigures(now: Date): Promise<PlatformFigures> {
     sql<Array<{ n: string }>>`
       select count(distinct m.user_id) as n from org_members m where m.removed_at is null and m.user_id is not null`,
     openSupportEverywhere(),
+    sql<Array<{ org_id: string; n_on: string; n_trouble: string }>>`
+      select org_id, count(*) filter (where "on") as n_on, count(*) filter (where "on" and (failing_since is not null or cardinality(missing) > 0)) as n_trouble
+      from connectors where removed_at is null group by org_id`,
   ]);
   const countOf = new Map(counts.map((c) => [c.op_id, c]));
   const weekOf = new Map(weeks.map((w) => [w.org_id, w]));
@@ -103,6 +110,7 @@ export async function platformFigures(now: Date): Promise<PlatformFigures> {
       signIns: n(signedIn?.n), lastSignIn: when(signedIn?.last ?? null),
       playerPages: n(used(op.id, "player.opened")?.n), listsExported: n(used(op.id, "list.exported")?.n),
       requestsWaiting: waitingOf(requests, op.id), retentionWaiting: waitingOf(retention, op.id),
+      connectorsOn: n(connectors.find((c) => c.org_id === op.id)?.n_on), connectorsInTrouble: n(connectors.find((c) => c.org_id === op.id)?.n_trouble),
     };
   });
 
@@ -124,6 +132,7 @@ export async function platformFigures(now: Date): Promise<PlatformFigures> {
       jobsFailed: sum((r) => r.jobsFailed),
       emailsKept: emailOf("kept"),
       emailsFailed: emailOf("failed"),
+      connectors: sum((r) => r.connectorsInTrouble),
     },
     support,
   };
@@ -151,6 +160,7 @@ export const WORK_KIND: Record<string, string> = {
   "week.score": "Scoring a week",
   "retention.prune": "Deleting rows past the retention period",
   "org.exit": "An operator's exit",
+  "connector.look": "A connector's look",
 };
 export const WORK_STATUS: Record<string, string> = { queued: "Waiting", running: "Under way", done: "Done", failed: "Failed" };
 
