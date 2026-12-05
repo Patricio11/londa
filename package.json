@@ -24,7 +24,9 @@
     "platform:owner": "tsx --env-file=.env scripts/platform-owner.ts",
     "worker": "tsx --env-file=.env scripts/worker.ts",
     "backup": "tsx --env-file=.env scripts/backup.ts",
-    "restore:drill": "tsx --env-file=.env scripts/restore-drill.ts"
+    "restore:drill": "tsx --env-file=.env scripts/restore-drill.ts",
+    "release": "bash infra/prod/deploy.sh",
+    "backup:pull": "bash infra/prod/pull-backups.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

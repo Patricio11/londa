@@ -6,8 +6,10 @@ work today.
 
 ## 1. What the hosting must provide (not done: needs the owner)
 
-Choosing the provider is the owner's decision. Whatever is chosen must meet all of these, and each
-is to be checked and written down in this file when it is:
+**Decided by the owner, 2026-12-05:** a VPS in South Africa, run the way the owner's other project
+is: one box, Docker Compose, Caddy in front. The files and the runbook are in `infra/prod/`
+(`infra/prod/README.md`), proved on the development machine in Docker. No box exists yet, so every
+box below is still to be checked on the real one, and written down here when it is:
 
 - [ ] **A South African region** for the server, the database, the disk uploads wait on, and the
       backups. No copy of an operator's data leaves the country, backups included.

@@ -639,7 +639,9 @@ imports and scores within a time written down in the phase document. Both shown 
 
 ## Phase 12: Security and data handling (built 2026-12-05; two boxes wait on the owner)
 - [ ] Hosting in a South African region. Encrypted disks and backups. A restore drill, timed.
-      *(Not hosted: choosing a provider is the owner's decision. Built and done on the development
+      *(Not hosted yet. Decided by the owner on 2026-12-05: a VPS in South Africa, one box, Docker
+      Compose, Caddy in front. The files and runbook are in `infra/prod/`, proved in Docker on the
+      development machine. Still owed: the box itself, and encrypted disks. Built and done on the development
       machine: sealed backups, and the restore drill, timed at 5.8 s for 746 088 rows. The twelve
       things the hosting must meet are in `docs/compliance/HOSTING_AND_BACKUP.md`.)*
 - [x] Security headers, rate limits on sign-in and import, upload size and type limits.

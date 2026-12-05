@@ -24,6 +24,11 @@ export async function seed(): Promise<void> {
   try {
     const existing = await db.select({ id: schema.orgs.id }).from(schema.orgs).limit(1);
     if (existing.length > 0) return; // Re-running changes nothing.
+    // A box for real operators (LONDA_SEED=platform) gets Londa's own side and nothing generated.
+    if (process.env.LONDA_SEED === "platform") {
+      await db.insert(schema.orgs).values({ name: "Londa", kind: "platform", status: "active", createdAt: now });
+      return;
+    }
     await db.transaction(async (tx) => {
       const [org] = await tx
         .insert(schema.orgs)
@@ -54,5 +59,5 @@ export async function seed(): Promise<void> {
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("db/seed.ts")) {
   await seed();
-  console.log("Sample operator seeded.");
+  console.log(process.env.LONDA_SEED === "platform" ? "Londa's own side is in place." : "Sample operator seeded.");
 }

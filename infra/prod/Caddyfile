@@ -1,0 +1,17 @@
+# The one door of the box (infra/prod/README.md). Caddy takes and renews its own certificates, sends
+# http to https, and hands every request to the screens with the caller's address written by itself
+# (what a caller writes in X-Forwarded-For is thrown away, so the sign-in hold counts the real one).
+# The security headers are Londa's own (next.config.ts, proxy.ts): none is set twice here.
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+	# An upload is at most 500 MB (lib/import/store.ts). Nothing larger is read at all.
+	request_body {
+		max_size 520MB
+	}
+	reverse_proxy web:3000
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

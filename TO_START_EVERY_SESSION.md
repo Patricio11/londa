@@ -170,6 +170,10 @@ releasing the lock on the record, with a reason.
   is kept. The breach register is under Platform. An operator can no longer change its own registration at the
   database. New platform-only tables use `londa_protect_platform_only`. See `docs/completed/PHASE_12_COMPLETE.md`
   and `docs/compliance/`.
+- **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
+  owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
+  (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.
+  Proved in Docker on this machine only: no box exists yet. `/api/health` is what a deploy asks.
 - **Sample data:** `npm run sample:generate`, then `npm run sample:import` (it also rebuilds the model and scores the weeks) (or upload the files
   in `sample-data/` at `/imports/new`).
 - **Screenshots:** the browser tests write them to `screenshots/`, which is not in git.

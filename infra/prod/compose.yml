@@ -1,0 +1,122 @@
+# Londa on one box (infra/prod/README.md). It lives at /opt/londa with its .env beside it
+# (chmod 600, never in git). Only Caddy is reached from outside: the database, the screens and the
+# worker are on the compose network alone.
+name: londa
+
+# What the product itself is given. It connects as londa_app, the role that cannot step around
+# Row-Level Security, and is never handed the owner's password.
+x-product: &product
+  image: ${LONDA_IMAGE}
+  restart: unless-stopped
+  environment: &product-env
+    DATABASE_APP_URL: postgres://londa_app:${APP_DB_PASSWORD}@postgres:5432/londa
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+    BETTER_AUTH_URL: https://${DOMAIN}
+    LONDA_SECRETS_KEY: ${LONDA_SECRETS_KEY}
+    # Caddy is the one proxy in front, and writes the caller's address itself.
+    LONDA_PROXY_HOPS: "1"
+    LONDA_STAGING_DIR: /app/data/staging
+    LONDA_EXPORT_DIR: /app/data/exports
+    SAMPLE_DATA: ${SAMPLE_DATA:-}
+    LONDA_FIXED_NOW: ${LONDA_FIXED_NOW:-}
+    LONDA_CONTACT_EMAIL: ${LONDA_CONTACT_EMAIL:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-}
+  volumes:
+    - data:/app/data
+  depends_on:
+    postgres: { condition: service_healthy }
+
+# What only the tools are given: the owner's address, for migrations, backups and the restore drill.
+x-owner-env: &owner-env
+  DATABASE_URL: postgres://londa:${POSTGRES_PASSWORD}@postgres:5432/londa
+  DATABASE_APP_URL: postgres://londa_app:${APP_DB_PASSWORD}@postgres:5432/londa
+  BETTER_AUTH_URL: https://${DOMAIN}
+  SAMPLE_DATA: ${SAMPLE_DATA:-}
+  LONDA_SEED: ${LONDA_SEED:-}
+  LONDA_FIXED_NOW: ${LONDA_FIXED_NOW:-}
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      # A folder, not the file: a file replaced by a deploy would not be seen through a mount of the old one.
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: londa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: londa
+      TZ: Africa/Johannesburg
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U londa -d londa"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  # The screens. Background work is the worker's, so a long import never slows a page.
+  web:
+    <<: *product
+    environment:
+      <<: *product-env
+      LONDA_WORKER: "off"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  worker:
+    <<: *product
+    command: ["node_modules/.bin/tsx", "scripts/worker.ts"]
+    stop_grace_period: 30s
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  # Run by the deploy before the servers change: the migrations, then the rows a new database needs
+  # (both safe to run again).
+  migrate:
+    image: ${LONDA_IMAGE}
+    profiles: [tools]
+    command: ["sh", "-c", "node_modules/.bin/tsx db/migrate.ts && node_modules/.bin/tsx db/seed.ts"]
+    environment: *owner-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # `docker compose run --rm tools <command>`: the backup, the restore drill, the first platform
+  # owner. It writes backups as the box's own user, so they can be read and pulled without root.
+  tools:
+    image: ${LONDA_IMAGE}
+    profiles: [tools]
+    user: "${BOX_UID}:${BOX_GID}"
+    environment:
+      <<: *owner-env
+      LONDA_BACKUP_KEY: ${LONDA_BACKUP_KEY}
+      LONDA_BACKUP_DIR: /app/backups
+      LONDA_SECRETS_KEY: ${LONDA_SECRETS_KEY}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      HOME: /tmp
+    volumes:
+      - ./backups:/app/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata: {}
+  data: {}
+  caddy_data: {}
+  caddy_config: {}

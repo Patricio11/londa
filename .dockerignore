@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.*
+.git
+.londa
+backups
+screenshots
+sample-data
+sample-data-operator
+test-results
+playwright-report
