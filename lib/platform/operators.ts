@@ -19,7 +19,7 @@ export async function listOperators(): Promise<OperatorRow[]> {
   const staff = db
     .select({ orgId: orgMembers.orgId, n: count().as("n") })
     .from(orgMembers)
-    .where(isNull(orgMembers.removedAt))
+    .where(and(isNull(orgMembers.removedAt), isNull(orgMembers.supportFor)))
     .groupBy(orgMembers.orgId)
     .as("staff");
   const rows = await db
@@ -59,7 +59,7 @@ export async function staffOf(orgId: string): Promise<StaffRow[]> {
     .select({ m: orgMembers, email: users.email, twoFactor: users.twoFactorEnabled })
     .from(orgMembers)
     .leftJoin(users, eq(users.id, orgMembers.userId))
-    .where(and(eq(orgMembers.orgId, orgId), isNull(orgMembers.removedAt)))
+    .where(and(eq(orgMembers.orgId, orgId), isNull(orgMembers.removedAt), isNull(orgMembers.supportFor)))
     .orderBy(asc(orgMembers.displayName));
   return rows.map((r) => ({
     id: r.m.id,

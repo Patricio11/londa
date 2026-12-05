@@ -16,6 +16,7 @@ import { can } from "@/lib/guard/roles";
 import { askPlatform, REQUEST_KIND_LABEL } from "@/lib/platform/requests";
 import { requestPrune } from "@/lib/jobs/request";
 import { decideToPrune, getReport, lookForPast } from "@/lib/retention/retention";
+import { refusedInSupport } from "@/lib/support/refuse";
 import { getSession } from "@/lib/session";
 
 const FAILED = "That could not be done. Reload and try again.";
@@ -60,6 +61,8 @@ export async function askPromoteAction(_: WorkState, form: FormData): Promise<Wo
     await logRefused(session, "Only an operator admin asks to promote a product.");
     return { error: "Only an operator admin asks to promote a product." };
   }
+  const support = await refusedInSupport(session, "ask the platform owner for anything");
+  if (support) return { error: support };
   const input = AskInput.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: input.error.issues[0]?.message ?? FAILED };
   const product = input.data.product as Product;
@@ -125,6 +128,8 @@ export async function pruneAction(_: WorkState, form: FormData): Promise<WorkSta
     await logRefused(session, "Only an operator admin deletes rows past the retention period.");
     return { error: "Only an operator admin deletes rows past the retention period." };
   }
+  const support = await refusedInSupport(session, "decide that rows are deleted");
+  if (support) return { error: support };
   if (session.demo) {
     await logRefused(session, "The demo deletes nothing.");
     return { error: "The demo deletes nothing. Sign in with an account to delete rows past the period." };

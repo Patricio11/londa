@@ -8,7 +8,7 @@
 // The code from the authenticator app has its own hold, in Better Auth's two-factor plugin: five
 // wrong codes hold the account for fifteen minutes (lib/auth/server.ts).
 
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, isNull, lt } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db/client";
 import { signInAttempts } from "@/db/schema";
@@ -34,7 +34,8 @@ async function triesSince(kind: AttemptKind, by: "email" | "ip", value: string, 
   return db
     .select({ at: signInAttempts.at, ok: signInAttempts.ok })
     .from(signInAttempts)
-    .where(and(eq(signInAttempts.kind, kind), eq(column, value), gte(signInAttempts.at, since)));
+    // A try the platform owner lifted stays on record and is not counted.
+    .where(and(eq(signInAttempts.kind, kind), eq(column, value), gte(signInAttempts.at, since), isNull(signInAttempts.clearedAt)));
 }
 
 export interface Hold {

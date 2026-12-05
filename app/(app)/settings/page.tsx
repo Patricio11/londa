@@ -11,6 +11,7 @@ import { can, ROLE_LABEL, TWO_FACTOR_ROLES } from "@/lib/guard/roles";
 import { getOrg, STATUS_WORDS } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
+import { supportHistory } from "@/lib/support/support";
 import { AskPromoteButton } from "@/components/requests/RequestButtons";
 import { PromoSwitch } from "@/components/settings/PromoSwitch";
 import { GROUP_LABEL, GROUP_OF, PRODUCT_LABEL } from "@/lib/engine/products";
@@ -45,6 +46,7 @@ export default async function SettingsPage() {
   const org = (await getOrg(session.org.id))!;
   const promo = await getPromo(session.org.id);
   const [period, report, pruned, pruneJob] = await Promise.all([getPeriod(session.org.id), openReport(session.org.id), lastPruned(session.org.id), latestJob(session.org.id, "retention.prune")]);
+  const visits = await supportHistory(session.org.id, 20);
   const asked = new Map(await Promise.all(PROMO_PRODUCTS.filter(needsGrant).map(async (p) => [p, await latestRequestFor(session.org.id, "promote_product", p)] as const)));
   return (
     <>
@@ -110,6 +112,8 @@ export default async function SettingsPage() {
                   <PromoSwitch product={p} label={PRODUCT_LABEL[p]} on={on} />
                 ) : request?.status === "pending" ? (
                   <span className="text-[13px] text-ink-3">Asked</span>
+                ) : session.support ? (
+                  <span className="text-[13px] text-ink-3">Its own admin asks</span>
                 ) : (
                   <AskPromoteButton product={p} label={PRODUCT_LABEL[p]} />
                 )}
@@ -167,7 +171,7 @@ export default async function SettingsPage() {
                       </tbody>
                     </table>
                     <div className="flex flex-wrap items-start gap-3">
-                      <PruneButton report={report.id} total={formatCount(report.total)} cutoff={report.cutoff} />
+                      {session.support ? null : <PruneButton report={report.id} total={formatCount(report.total)} cutoff={report.cutoff} />}
                       <CheckRetentionButton />
                     </div>
                   </div>
@@ -202,6 +206,28 @@ export default async function SettingsPage() {
           </Row>
           <Row label="Password">At least 12 characters. A forgotten password is reset from an emailed link that works once, for one hour.</Row>
         </dl>
+      </section>
+      <section className="rounded-panel border border-rule bg-sheet" aria-label="Londa support access" data-testid="support-visits">
+        <div className="border-b border-rule px-5 pt-4 pb-3.5">
+          <h2 className="text-[15px] font-semibold">Londa support access</h2>
+          <p className="max-w-[640px] text-[13px] text-ink-2">
+            Nobody at Londa sees your players by default. When something here needs fixing or setting up, Londa&apos;s platform owner
+            can come in for one hour at a time, with a reason. They work as &quot;Londa support&quot;: every step is in your audit
+            log under that name. They cannot change your team, delete your rows, ask requests for you, or export your promo lists.
+          </p>
+        </div>
+        {visits.length === 0 ? (
+          <p className="px-5 py-3 text-ink-2">Nobody from Londa has worked inside {session.org.name}.</p>
+        ) : (
+          <ul>
+            {visits.map((v) => (
+              <li key={v.id} className="border-b border-rule px-5 py-3 last:border-b-0" data-testid="support-visit">
+                <span className="font-medium">{v.by}</span>, {formatDateTime(v.startedAt)} {v.endedAt ? `to ${formatDateTime(v.endedAt)}` : <span className="font-medium">and here now</span>}
+                <span className="block text-[13px] text-ink-2">{v.reason}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </>
   );

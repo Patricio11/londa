@@ -14,6 +14,7 @@ import { requestWeekScore } from "@/lib/jobs/request";
 import { getPack } from "@/lib/pack/store";
 import { askPlatform, decideRequest, isReopened, REQUEST_KIND_LABEL, type RequestKind, withdrawRequest } from "@/lib/platform/requests";
 import { isFrozen } from "@/lib/run/frozen";
+import { refusedInSupport } from "@/lib/support/refuse";
 import { getSession } from "@/lib/session";
 import { parseWeekId } from "@/lib/week";
 import { isProduct, PRODUCT_LABEL } from "@/lib/engine/products";
@@ -41,6 +42,8 @@ export async function askReopenWeek(_: WorkState, form: FormData): Promise<WorkS
     await logRefused(session, "Only an operator admin asks for a week to be reopened.");
     return { error: "Only an operator admin asks for a week to be reopened." };
   }
+  const support = await refusedInSupport(session, "ask the platform owner for anything");
+  if (support) return { error: support };
   const input = AskInput.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: input.error.issues[0]?.message ?? FAILED };
   const week = parseWeekId(input.data.subject);
@@ -114,6 +117,8 @@ export async function withdraw(_: WorkState, form: FormData): Promise<WorkState>
     await logRefused(session, "Your role does not ask the platform owner.");
     return { error: "Your role does not ask the platform owner." };
   }
+  const support = await refusedInSupport(session, "withdraw what the operator asked");
+  if (support) return { error: support };
   const input = IdInput.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: FAILED };
   const done = await withdrawRequest({ id: input.data.id, orgId: session.org.id, member: session.member, now: getClock().now() });

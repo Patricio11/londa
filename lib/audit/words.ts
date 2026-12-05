@@ -64,6 +64,12 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "org.export_removed": "Removed an exit's export file",
   "breach.recorded": "Recorded a breach",
   "breach.step": "Recorded a step on a breach",
+  "operator.opened": "Opened an operator's record",
+  "org.details_changed": "Corrected an operator's details",
+  "support.started": "Opened support access",
+  "support.ended": "Ended support access",
+  "auth.hold_lifted": "Lifted a hold on a sign-in",
+  "auth.signed_out_everywhere": "Signed someone out everywhere",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];

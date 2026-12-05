@@ -65,7 +65,13 @@ export type AuditAction =
   | "org.deleted"
   | "org.export_removed"
   | "breach.recorded"
-  | "breach.step";
+  | "breach.step"
+  | "operator.opened"
+  | "org.details_changed"
+  | "support.started"
+  | "support.ended"
+  | "auth.hold_lifted"
+  | "auth.signed_out_everywhere";
 
 export interface AuditEntry {
   orgId: string;

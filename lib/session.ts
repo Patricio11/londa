@@ -15,6 +15,8 @@ import { getDemoOrg, listMembers, membershipsOf, type Member, type Membership, t
 import { auth } from "@/lib/auth/server";
 import { isSampleData } from "@/lib/env";
 import { needsTwoFactor } from "@/lib/guard/roles";
+import { getOrgForSupport, getSupportMember } from "@/db/queries/orgs";
+import { openSupport, SUPPORT_COOKIE, type Support } from "@/lib/support/support";
 
 export const DEMO_MEMBER_COOKIE = "londa_demo_member";
 export const ORG_COOKIE = "londa_org";
@@ -38,6 +40,11 @@ export interface Session {
   user: SessionUser | null;
   /** Every operator the person may move to. Empty in the demo. */
   memberships: Membership[];
+  /**
+   * Set while a platform owner is working inside this operator on support access. The member is
+   * then the operator's "Londa support" member, and `home` is their own side to go back to.
+   */
+  support?: Support & { platformOrgId: string; by: string };
 }
 
 export type Gate =
@@ -83,6 +90,20 @@ async function resolveGate(): Promise<Gate> {
     const memberships = await membershipsOf(user.id);
     if (memberships.length === 0) return { kind: "no_operator", user };
     if (!user.twoFactorEnabled && memberships.some((m) => needsTwoFactor(m.roles))) return { kind: "needs_two_factor", user };
+    // Support access: a platform owner, inside one operator, for a short time. The cookie only
+    // names it. The record must be theirs, not ended and not run out, and they must still be a
+    // platform owner.
+    const own = memberships.find((m) => m.org.kind === "platform" && m.roles.includes("platform_admin"));
+    if (own) {
+      const support = await openSupport(jar.get(SUPPORT_COOKIE)?.value, user.id);
+      if (support && support.platformMemberId === own.memberId) {
+        const [org, member] = await Promise.all([getOrgForSupport(support.orgId), getSupportMember(support.memberId, support.orgId)]);
+        if (org && member) {
+          const members = await listMembers(org.id);
+          return { kind: "ok", session: { org, member, members, demo: false, user, memberships: [], support: { ...support, platformOrgId: own.org.id, by: member.displayName.match(/\((.*)\)$/)?.[1] ?? member.displayName } } };
+        }
+      }
+    }
     const chosen = jar.get(ORG_COOKIE)?.value;
     const here = memberships.find((m) => m.org.id === chosen) ?? memberships[0]!;
     const org: Org = { id: here.org.id, name: here.org.name, isSample: here.org.isSample, kind: here.org.kind };

@@ -42,7 +42,7 @@ async function dialog(page: Page, button: string) {
   return page.getByRole("dialog");
 }
 
-test("the platform owner joins by invitation, must set up the authenticator app first, and lands on Requests", async ({ browser }) => {
+test("the platform owner joins by invitation, must set up the authenticator app first, and lands on the overview", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`/invite/${await inviteToken(sql, "info@londaza.com")}`);
@@ -65,9 +65,9 @@ test("the platform owner joins by invitation, must set up the authenticator app 
   await page.goto("/requests");
   await expect(page).toHaveURL(/\/account\/security$/);
   const secret = await setUpApp(page);
-  await expect(page).toHaveURL(/\/requests$/);
+  await expect(page).toHaveURL(/\/platform\/overview$/);
   await expect(page.getByTestId("current-role")).toHaveText("Platform owner");
-  expect(await railLabels(page)).toEqual(["Audit", "Requests to decide", "Operators", "Integrations", "Breach register"]);
+  expect(await railLabels(page)).toEqual(["Audit", "Overview", "Requests to decide", "Operators", "People", "Background work", "Londa's team", "Integrations", "Breach register"]);
   people.owner = { page, context, email: "info@londaza.com", name: "Pat Owner", secret };
 
   // The link works once.
@@ -103,7 +103,7 @@ test("a wrong password and a wrong code are refused and written down; the right 
   await expect(page.getByTestId("code-form").locator("p[role=alert]")).toContainText("That code is wrong");
   await page.getByLabel("Code from your authenticator app").fill(await freshCode(people.owner!.secret!));
   await page.getByTestId("verify-code").click();
-  await expect(page).toHaveURL(/\/requests$/);
+  await expect(page).toHaveURL(/\/platform\/overview$/);
   await context.close();
 
   const refused = (await audits("auth.sign_in_refused", "Londa")).map((a) => a.reason);

@@ -665,6 +665,28 @@ The phase is not ticked as complete until the hosting and the outside review are
 
 ---
 
+## Phase 12A: The platform owner's console (built 2026-12-05, asked for by the owner)
+- [x] **Overview:** what is waiting on the platform owner, and every operator in counts and dates
+      (players, raw rows, last import, newest week, list sizes, sign-ins, use). No player's record
+      is read: the counts come from a database function that answers only to a platform owner.
+- [x] **Support access:** the platform owner works inside one operator for 60 minutes, with a
+      reason, as its "Londa support" member. A banner on every screen; every step in the
+      operator's audit log; the operator sees each visit on Settings. Team changes, retention
+      deletion, requests and promo list exports stay the operator's own.
+- [x] Opening an operator's record is audited, once a day for each person and operator.
+- [x] Correct an operator's details, with a reason, recorded on both sides.
+- [x] **People:** everyone with a sign-in across operators; lift a hold, sign out everywhere, reset
+      a platform owner's sign-in.
+- [x] **Londa's team:** invite and remove platform owners.
+- [x] **Background work** across operators, read only.
+- [ ] An operator's switch to allow support access only when it says so. *(Not built: the owner
+      to decide. The attorney to say whether the DPA must mention support access.)*
+- [ ] A notice from Londa to every operator. *(Not built.)*
+
+See `docs/completed/PHASE_12A_COMPLETE.md`.
+
+---
+
 ## Phase 13: The pilot
 *Goal: one real operator, real files, real lists, for 60 days.*
 

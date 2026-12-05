@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExitButton, InviteAdminButton, LicenceCheckButton, ResetSignInButton, RetentionButton, SuspendButton } from "@/components/admin/PlatformControls";
+import { EditOperatorButton, SupportButton } from "@/components/admin/ConsoleControls";
+import { noteOperatorOpened } from "@/lib/platform/opened";
+import { PROVINCES } from "@/lib/platform/operators";
+import { SUPPORT_MINUTES, supportHistory } from "@/lib/support/support";
 import { exitOf } from "@/lib/exit/store";
 import { LONGEST_MONTHS, openReportFor, SHORTEST_MONTHS } from "@/lib/retention/retention";
 import { BlockedState } from "@/components/ui/State";
@@ -41,7 +45,9 @@ export default async function OperatorPage({ params, searchParams }: { params: P
     );
   }
   const inviteError = (await searchParams).invite;
-  const [staff, invites, promo, exit, waiting] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id), exitOf(op.id), openReportFor(op.id)]);
+  const [staff, invites, promo, exit, waiting, support] = await Promise.all([staffOf(op.id), openInvitations(op.id), getPromo(op.id), exitOf(op.id), openReportFor(op.id), supportHistory(op.id, 10)]);
+  // Looking is on the record too: the operator sees who at Londa opened its record, once a day for each person.
+  await noteOperatorOpened(page.session, op);
   const closed = op.status === "closed";
   return (
     <>
@@ -66,7 +72,12 @@ export default async function OperatorPage({ params, searchParams }: { params: P
       <section className={PANEL} aria-label="Licence">
         <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
           <h3 className="text-[15px] font-semibold">Licence</h3>
-          {closed ? null : <LicenceCheckButton id={op.id} again={Boolean(op.licenceCheckedAt)} />}
+          {closed ? null : (
+            <span className="flex flex-wrap gap-2">
+              <EditOperatorButton op={{ id: op.id, name: op.name, province: op.province, licensingBoard: op.licensingBoard, licenceNumber: op.licenceNumber }} provinces={PROVINCES} />
+              <LicenceCheckButton id={op.id} again={Boolean(op.licenceCheckedAt)} />
+            </span>
+          )}
         </div>
         <dl>
           <Row label="Licence number"><span className="font-mono">{op.licenceNumber}</span></Row>
@@ -152,6 +163,31 @@ export default async function OperatorPage({ params, searchParams }: { params: P
               ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section className={PANEL} aria-label="Support access" data-testid="support-panel">
+        <div className={`${HEAD} flex flex-wrap items-center justify-between gap-3`}>
+          <div>
+            <h3 className="text-[15px] font-semibold">Support access</h3>
+            <p className="max-w-[640px] text-[13px] text-ink-2">
+              To fix or set something up inside {op.name}, go in for {SUPPORT_MINUTES} minutes with a reason. This is the only way anyone at Londa
+              sees an operator&apos;s players, and the operator sees every visit.
+            </p>
+          </div>
+          {closed ? null : <SupportButton id={op.id} name={op.name} minutes={SUPPORT_MINUTES} />}
+        </div>
+        {support.length === 0 ? (
+          <p className="px-5 py-3 text-ink-2">Nobody from Londa has worked inside {op.name}.</p>
+        ) : (
+          <ul data-testid="support-history">
+            {support.map((s) => (
+              <li key={s.id} className="border-b border-rule px-5 py-3 last:border-b-0">
+                <span className="font-medium">{s.by}</span>, {formatDateTime(s.startedAt)} {s.endedAt ? `to ${formatDateTime(s.endedAt)}` : <span className="font-medium">and still open</span>}
+                <span className="block text-[13px] text-ink-2">{s.reason}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

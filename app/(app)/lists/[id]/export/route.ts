@@ -12,6 +12,7 @@ import { fileResponse, PDF_UNAVAILABLE, writeExport } from "@/lib/export/respond
 import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
 import { can } from "@/lib/guard/roles";
 import { exportList, getSaved } from "@/lib/lists/saved";
+import { refusedInSupport } from "@/lib/support/refuse";
 import { getSession } from "@/lib/session";
 import { localDayOf } from "@/lib/week";
 
@@ -26,6 +27,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     await logRefused(session, "Your role does not export promo lists.");
     return plain("Your role does not export promo lists.", 403);
   }
+  const support = await refusedInSupport(session, "take a promo list out of Londa");
+  if (support) return plain(support, 403);
   const format = formatOf(request.url);
   if (!format) return plain("Londa writes a promo list as CSV, Excel or PDF.", 400);
   const list = await getSaved(session.org.id, (await params).id);

@@ -122,8 +122,11 @@ test("every screen in the menu is built, and an address that is not a screen say
     await expect(page.locator("main")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Not built yet" })).toHaveCount(0);
   }
-  // A menu item's name is not an address: the platform console lives under /platform.
-  for (const route of ["/platform", "/operators", "/integrations"]) {
+  // The platform console lives under /platform, which opens on its overview (Phase 12A).
+  await page.goto("/platform");
+  await expect(page).toHaveURL(/\/platform\/overview$/);
+  // A menu item's name is not an address.
+  for (const route of ["/operators", "/integrations"]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { name: "There is no page at this address" })).toBeVisible();
   }

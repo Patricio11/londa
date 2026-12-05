@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { getNewestImport } from "@/db/queries/imports";
 import { FreshnessLine } from "@/components/shell/FreshnessLine";
 import { Rail } from "@/components/shell/Rail";
+import { SupportBanner } from "@/components/shell/SupportBanner";
 import { SkipLink } from "@/components/shell/SkipLink";
 import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
@@ -51,6 +52,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <Rail orgName={session.org.name} items={nav} initiallyCollapsed={collapsed} />
         </Suspense>
         <div className="flex min-w-0 flex-1 flex-col">
+          {session.support ? <SupportBanner orgName={session.org.name} by={session.support.by} reason={session.support.reason} expiresAt={session.support.expiresAt} /> : null}
           <Suspense>
             <TopBar
               currentWeekId={operatorWork ? weekAt(now).id : null}

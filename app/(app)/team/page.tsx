@@ -27,7 +27,8 @@ export default async function TeamPage() {
   // The demo is open to anyone without signing in. It shows the sample staff, and never a real person's address.
   const staff = session.demo ? everyone.filter((m) => !m.userId) : everyone;
   const invites = session.demo ? [] : sent;
-  const manage = !session.demo;
+  // Who is on the team is the operator's own decision: Londa support reads this page and changes nothing on it.
+  const manage = !session.demo && !session.support;
 
   return (
     <>
@@ -38,6 +39,12 @@ export default async function TeamPage() {
         </p>
         {manage ? <InviteButton /> : null}
       </div>
+      {session.support ? (
+        <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="team-support-note">
+          You are here on support access. Who is on {session.org.name}&apos;s team is for its own admins to decide. To invite its first
+          admin or reset a lost sign-in, use the operator&apos;s record on Londa&apos;s side.
+        </p>
+      ) : null}
       {session.demo ? (
         <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="team-demo-note">
           This is the demo: the sample staff have no sign-in, and nobody can be invited from here. Sign in with an account to

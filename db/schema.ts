@@ -142,6 +142,8 @@ export const signInAttempts = pgTable(
     ip: text("ip"),
     ok: boolean("ok").notNull(),
     at: at("at").notNull(),
+    /** Set when the platform owner lifted a hold: the try stays on record and is no longer counted. */
+    clearedAt: at("cleared_at"),
   },
   (t) => [index("sign_in_attempts_email_idx").on(t.kind, t.email, t.at), index("sign_in_attempts_ip_idx").on(t.kind, t.ip, t.at)],
 );
@@ -162,6 +164,11 @@ export const orgMembers = pgTable(
     roles: text("roles").array().notNull(),
     createdAt: at("created_at").notNull(),
     removedAt: at("removed_at"),
+    /**
+     * Set on the one member a platform owner works as during support access: the platform owner's
+     * own membership on Londa's side. Such a member has no sign-in and is never listed as staff.
+     */
+    supportFor: uuid("support_for"),
   },
   (t) => [index("org_members_org_idx").on(t.orgId), uniqueIndex("org_members_org_user_idx").on(t.orgId, t.userId)],
 );
@@ -1088,4 +1095,31 @@ export const breachSteps = pgTable(
     recordedAt: at("recorded_at").notNull(),
   },
   (t) => [index("breach_steps_breach_idx").on(t.breachId, t.id)],
+);
+
+/**
+ * Support access (Phase 12A): a platform owner working inside one operator for a short time, with
+ * a reason. While it is open they are that operator's "Londa support" member, and everything they
+ * do is in the operator's audit log under that name. A row is only ever ended, never changed.
+ */
+export const supportSessions = pgTable(
+  "support_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The operator being worked in. */
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    /** The platform owner: their sign-in, and their membership on Londa's own side. */
+    userId: text("user_id").notNull().references(() => users.id),
+    platformMemberId: uuid("platform_member_id").notNull().references(() => orgMembers.id),
+    /** The operator's "Londa support" member they work as. */
+    memberId: uuid("member_id").notNull().references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    reason: text("reason").notNull(),
+    startedAt: at("started_at").notNull(),
+    expiresAt: at("expires_at").notNull(),
+    endedAt: at("ended_at"),
+    /** "ended" by the person, or "replaced" by a newer one. One that ran out has neither. */
+    endedHow: text("ended_how"),
+  },
+  (t) => [index("support_sessions_org_idx").on(t.orgId, t.startedAt), index("support_sessions_user_idx").on(t.userId, t.expiresAt)],
 );

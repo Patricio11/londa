@@ -170,6 +170,13 @@ releasing the lock on the record, with a reason.
   is kept. The breach register is under Platform. An operator can no longer change its own registration at the
   database. New platform-only tables use `londa_protect_platform_only`. See `docs/completed/PHASE_12_COMPLETE.md`
   and `docs/compliance/`.
+- **Built:** Phase 12A, the platform owner's console (2026-12-05). A platform owner lands on `/platform/overview`
+  (counts and dates for every operator, from `londa_platform_figures`, never a player's row). **Support access**
+  (`lib/support/`) is how anyone at Londa works inside an operator: a reason, 60 minutes, the member "Londa support
+  (name)", a banner, the operator's own audit log, and `refusedInSupport()` for what stays the operator's decision.
+  A new action an operator admin can take must ask itself whether support may take it too. Also: People (lift a
+  hold, sign out everywhere), Londa's team, Background work, corrections to an operator's details, and opening an
+  operator's record is audited once a day. See `docs/completed/PHASE_12A_COMPLETE.md`.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
   (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.

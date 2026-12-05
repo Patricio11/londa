@@ -1,5 +1,10 @@
 import {
+  Activity,
   Ban,
+  Contact,
+  LayoutDashboard,
+  ShieldAlert,
+  UsersRound,
   Building2,
   Inbox,
   KeyRound,
@@ -39,6 +44,11 @@ const ICONS: Record<string, LucideIcon> = {
   platform: KeyRound,
   operators: Building2,
   integrations: Plug,
+  overview: LayoutDashboard,
+  people: Contact,
+  work: Activity,
+  "platform-team": UsersRound,
+  breaches: ShieldAlert,
 };
 
 /** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */

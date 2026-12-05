@@ -39,6 +39,7 @@ Found while building this phase, and closed:
    guessing. Loosening it (holding the pair of address and network instead of the address) makes
    guessing from many networks easier. Staff with the authenticator app are protected from a guessed
    password either way. Recommended: keep as is for the pilot, and let the outside review weigh it.
+   Since Phase 12A the platform owner can lift such a hold from People, with a reason, on the record.
 2. **The demo can start PDF prints without limit** (2). Each starts a browser on the server. The
    demo is meant to run on its own installation, apart from real operators, where the cost is a
    slow demo. If the demo ever shares a server with real operators this must be limited first.

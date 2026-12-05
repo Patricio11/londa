@@ -13,6 +13,7 @@ import { getClock } from "@/lib/clock";
 import { can, isRole, OPERATOR_ROLES, type Role } from "@/lib/guard/roles";
 import { siteOrigin } from "@/lib/origin";
 import { getSession, type Session } from "@/lib/session";
+import { refusedInSupport } from "@/lib/support/refuse";
 import { isId } from "@/lib/ids";
 
 export interface TeamState {
@@ -31,6 +32,8 @@ async function admin(): Promise<{ session: Session } | { error: string }> {
     await logRefused(session, "Only an operator admin manages the team.");
     return { error: "Only an operator admin manages the team." };
   }
+  const support = await refusedInSupport(session, "change who is on the team");
+  if (support) return { error: support };
   if (session.demo) {
     await logRefused(session, "The demo cannot invite or change anyone. Sign in to manage a team.");
     return { error: "The demo cannot invite or change anyone. Sign in to manage a team." };
@@ -43,7 +46,7 @@ async function memberHere(session: Session, id: string) {
   const [m] = await db
     .select()
     .from(orgMembers)
-    .where(and(eq(orgMembers.id, id), eq(orgMembers.orgId, session.org.id), isNull(orgMembers.removedAt)))
+    .where(and(eq(orgMembers.id, id), eq(orgMembers.orgId, session.org.id), isNull(orgMembers.removedAt), isNull(orgMembers.supportFor)))
     .limit(1);
   return m ?? null;
 }
@@ -52,7 +55,7 @@ async function otherAdmins(session: Session, exceptId: string): Promise<number> 
   const rows = await db
     .select({ id: orgMembers.id, roles: orgMembers.roles })
     .from(orgMembers)
-    .where(and(eq(orgMembers.orgId, session.org.id), isNull(orgMembers.removedAt)));
+    .where(and(eq(orgMembers.orgId, session.org.id), isNull(orgMembers.removedAt), isNull(orgMembers.supportFor)));
   return rows.filter((r) => r.id !== exceptId && r.roles.includes("operator_admin")).length;
 }
 
