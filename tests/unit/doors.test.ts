@@ -58,6 +58,7 @@ describe("every door is on the list", () => {
       "app/(app)/audit/export/route.ts", // the audit log, for the operator's own board or regulator
       "app/(app)/evidence/[month]/download/route.ts", // the evidence pack: counts only, no player code
       "app/(app)/platform/operators/[id]/exit/export/route.ts", // an operator's own records, handed back when it leaves: the platform owner only
+      "app/(app)/platform/operators/[id]/pilot/report/route.ts", // the pilot report: counts and the operator's own answers, no player code, the platform owner only
     ];
     expect(senders.filter((file) => !doorFiles.includes(file) && !records.includes(file))).toEqual([]);
     expect(senders).toContain("app/(app)/lists/[id]/export/route.ts");

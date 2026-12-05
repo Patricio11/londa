@@ -25,7 +25,8 @@ import { can } from "@/lib/guard/roles";
 import { loadStandings, lockReasons, standingOf } from "@/lib/guard/standing";
 import { CopyDraft } from "@/components/messages/CopyDraft";
 import { keepDraftsFor } from "@/lib/messages/draft";
-import { saferGamblingMessage } from "@/lib/messages/templates";
+import { loadLanguages } from "@/lib/messages/store";
+import { saferTexts } from "@/lib/messages/templates";
 import { frozenWords } from "@/lib/run/frozen";
 import { newestRunnableWeek } from "@/lib/run/run";
 import { getSession } from "@/lib/session";
@@ -249,7 +250,9 @@ export default async function PlayerPage({
   // Drafts are for the newest week and for those who do the work. A Keep draft asks the lock rule itself:
   // a player who may not be contacted has none.
   const keepDrafts = current && onKeep && can(roles, "keep.work") ? await keepDraftsFor(orgId, week.id, code, session.org.name, now) : [];
-  const safer = mayRecord ? saferGamblingMessage(session.org.name, "en") : null;
+  const languages = mayRecord || keepDrafts.length > 0 ? await loadLanguages() : [];
+  const safer = mayRecord ? saferTexts(session.org.name, languages) : [];
+  const languagesWaiting = languages.filter((l) => !l.inUse).map((l) => ({ id: l.id, label: l.label }));
 
   return (
     <>
@@ -434,17 +437,17 @@ export default async function PlayerPage({
                 ) : null}
               </section>
             ) : null}
-            {keepDrafts.length > 0 || safer?.ok ? (
+            {keepDrafts.length > 0 || safer.length > 0 ? (
               <section className={PANEL} aria-label="Message drafts" data-testid="message-drafts">
                 <div className={PANEL_HEAD}>
                   <h2 className="text-[15px] font-semibold">Message drafts</h2>
                   <p className="text-[13px] text-ink-2">Copy the text into your own sending tool. Londa sends nothing.</p>
                 </div>
                 <div className="flex flex-col gap-5 px-5 py-4">
-                  {safer?.ok ? <CopyDraft title="Safer-gambling message. The wording is fixed." text={safer.text} testId="safer-draft" /> : null}
+                  {safer.length > 0 ? <CopyDraft title="Safer-gambling message. The wording is fixed." texts={safer} waiting={languagesWaiting} testId="safer-draft" /> : null}
                   {keepDrafts.map((d) =>
                     d.text ? (
-                      <CopyDraft key={d.signalId} title={`For the reason: ${d.reason}`} text={d.text} testId={`keep-draft-${d.signalId}`} />
+                      <CopyDraft key={d.signalId} title={`For the reason: ${d.reason}`} texts={d.texts} waiting={languagesWaiting} testId={`keep-draft-${d.signalId}`} />
                     ) : (
                       <p key={d.signalId} className="text-[13px] text-ink-2" data-testid={`keep-draft-${d.signalId}`}>
                         {d.reason}: {d.why}

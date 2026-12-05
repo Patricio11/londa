@@ -91,7 +91,7 @@ test("the platform owner lands on the overview: its figures are the database's o
   owner = await join(browser, sql, "info@londaza.com", "Pat Owner", { twoFactor: true });
   const page = owner.page;
   await expect(page).toHaveURL(/\/platform\/overview$/);
-  expect(await railLabels(page)).toEqual(["Audit", "Overview", "Requests to decide", "Operators", "People", "Background work", "Londa's team", "Plans and billing", "Integrations", "Breach register"]);
+  expect(await railLabels(page)).toEqual(["Audit", "Overview", "Requests to decide", "Operators", "Pilots", "People", "Background work", "Londa's team", "Plans and billing", "Integrations", "Breach register"]);
 
   const [counts] = await sql<Array<{ players: number; raw: number; keep: number; protect: number; locked: number }>>`
     select (select count(*)::int from players where org_id = ${sampleOrg}) as players,

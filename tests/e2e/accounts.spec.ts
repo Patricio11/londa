@@ -67,7 +67,7 @@ test("the platform owner joins by invitation, must set up the authenticator app 
   const secret = await setUpApp(page);
   await expect(page).toHaveURL(/\/platform\/overview$/);
   await expect(page.getByTestId("current-role")).toHaveText("Platform owner");
-  expect(await railLabels(page)).toEqual(["Audit", "Overview", "Requests to decide", "Operators", "People", "Background work", "Londa's team", "Plans and billing", "Integrations", "Breach register"]);
+  expect(await railLabels(page)).toEqual(["Audit", "Overview", "Requests to decide", "Operators", "Pilots", "People", "Background work", "Londa's team", "Plans and billing", "Integrations", "Breach register"]);
   people.owner = { page, context, email: "info@londaza.com", name: "Pat Owner", secret };
 
   // The link works once.

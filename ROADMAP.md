@@ -690,19 +690,35 @@ See `docs/completed/PHASE_12A_COMPLETE.md`.
 ## Phase 13: The pilot
 *Goal: one real operator, real files, real lists, for 60 days.*
 
+**The tools are built (2026-12-05, Phase 13A, `docs/completed/PHASE_13A_COMPLETE.md`), proven on
+sample data. The pilot itself waits for a real operator and the Legal gate, so every box below
+stays open; the tool for each is ticked under it.**
+
 - [ ] Onboard the pilot operator. Record the licence. Sign the DPA.
+  - [x] Tool: the agreement recorded on the operator's pilot page in the console. (2026-12-05, Phase 13A)
 - [ ] Build their column mapping from a real export. Write down which platform it came from and
       keep the mapping as a reusable template.
+  - [x] Tool: the admin names the platform on Imports; the platform owner keeps a mapping as a
+        template, and the next operator on that platform starts from it. (2026-12-05, Phase 13A)
 - [ ] Confirm with them, on a sample of their own file, that no personal contact detail is present.
+  - [x] Tool: the admin confirms it on Imports, saying what was checked. It cannot be withdrawn. (2026-12-05, Phase 13A)
 - [ ] First run on real data. Sit with their protection officer and go through the Protect list
       row by row: which flags are right, which are noise. Record every verdict.
+  - [x] Tool: Protect, "Judge the flags": right, noise or not sure on every flag, each kept. (2026-12-05, Phase 13A)
 - [ ] Tune thresholds from those verdicts. Version the rule set. Repeat for three weeks.
+  - [x] Tool: Rules, "Flags judged": the verdicts by signal, each with the rules version. (2026-12-05, Phase 13A)
 - [ ] Agree what "kept" means for them and run the comparison group for at least six weeks.
+  - [x] Tool: kept as 7, 14, 21 or 30 days, recorded by the platform owner, used by Results. (2026-12-05, Phase 13A)
 - [ ] Produce the first two monthly packs. Ask what their board would want that is missing.
+  - [x] Tool: their answer is written down on the pilot page and goes into the report. (2026-12-05, Phase 13A)
 - [ ] **Drafts in four more languages.** A first-language speaker reviews isiZulu, isiXhosa,
       Afrikaans and Sesotho wording, is named as the reviewer, and the slots become usable.
+  - [x] Tool: console, Message wording: typed in, checked, in use only when whole and a reviewer
+        is named. No translation is written yet. (2026-12-05, Phase 13A)
 - [ ] Write `docs/completed/PILOT_REPORT.md`: flag accuracy as judged by their officer, retention
       result with counts, hours it saved, what they would pay.
+  - [x] Tool: the pilot page's nine steps, counts, their answers, their yes or no, and the report
+        as one download. (2026-12-05, Phase 13A)
 
 **Done when:** the pilot operator has used the lists for 60 days, the report exists with real
 numbers, and they have said yes or no to paying.
@@ -801,7 +817,7 @@ while this week's lists have not been made.
 - [x] The 60-day pilot run from the operator's page: started, reminded, given more time, ended.
       (2026-12-05, asked for by the owner.)
 - [x] Active players counted month by month from the operator's own files. (2026-12-05)
-- [ ] The owner confirms the ten choices in `docs/completed/PHASE_15_COMPLETE.md`.
+- [x] The owner confirms the ten choices in `docs/completed/PHASE_15_COMPLETE.md`. (2026-12-05)
 - [ ] The accountant reads a sample invoice before the first real one goes out.
 - [ ] The prices are set and the plans made live, after the operator calls and the pilot.
 

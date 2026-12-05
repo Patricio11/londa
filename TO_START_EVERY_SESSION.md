@@ -203,7 +203,19 @@ releasing the lock on the record, with a reason.
   `components/ui/Hold.tsx`), and triggers on eleven tables refuse at the database. **Invoices** are drawn up,
   issued (numbered, both sides' details written on, never changed after), paid by EFT and recorded.
   `lib/billing/` holds it; its clockwork runs inside the weekly rhythm's tick. See
-  `docs/completed/PHASE_15_COMPLETE.md`: ten choices wait for the owner to confirm.
+  `docs/completed/PHASE_15_COMPLETE.md`: its ten choices were confirmed by the owner on 2026-12-05.
+- **Built:** Phase 13A, the pilot's tools (2026-12-05). **Phase 13 itself is open**: it needs a real operator and
+  the Legal gate. Built on sample data: the admin names the **platform its files come from** and confirms **no
+  personal contact detail** (Imports); the platform owner keeps a mapping as a **template** for that platform;
+  **verdicts** on every Protect flag (Protect, "Judge the flags": right, noise, not sure; never changed, a new entry
+  each time) and the tally by signal (Rules, "Flags judged"); what **kept** means, 7 to 30 days, agreed and recorded
+  by the platform owner (`orgs.kept_days`, read through `keptDaysOf`); **message wording** in isiZulu, isiXhosa,
+  Afrikaans and Sesotho typed in the console and in use only when whole and a first-language reviewer is named
+  (**none is written yet: do not write translations, they come from a translator**); and **Pilots** in the console:
+  nine steps, the agreement, counts taken in the operator's own scope (`pilot_figures`, the only way the platform
+  reads an operator's numbers), their answers, their yes or no, and the report as a download. `lib/pilot/` holds
+  it. See `docs/completed/PHASE_13A_COMPLETE.md`: eleven choices wait for the owner to confirm.
+- **Waiting on the owner (said 2026-12-05):** the domain first, then the VPS, then the Resend key.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook
   (`infra/prod/README.md`); `npm run release` deploys a commit, `npm run backup:pull` brings backups off the box.
@@ -227,7 +239,7 @@ releasing the lock on the record, with a reason.
   operator's audit log, on whether the daily summary falls under retention, and on the breach notices) and the
   Validation track. For Phase 12: the owner chooses the hosting (`docs/compliance/HOSTING_AND_BACKUP.md`) and
   commissions the outside security review, and now buys two boxes, the second for the files box. In Part B,
-  Phase 13 is next (Phases 14 and 15 are built).
+  Phases 14 and 15 are built and so are Phase 13's tools: the pilot waits for a real operator.
 
 ---
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AssistantSwitch } from "@/components/rules/AssistantSwitch";
+import { JudgedSignals } from "@/components/rules/JudgedSignals";
 import { RulesEditor } from "@/components/rules/RulesEditor";
 import { LinkButton } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
@@ -9,7 +10,8 @@ import { getAiFiltersOn } from "@/db/queries/orgs";
 import { aiConfig } from "@/lib/integrations/store";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import { KEEP_SIGNALS } from "@/lib/engine/types";
-import { AWAITING_REVIEW, HELPLINE, keepTemplate, LANGUAGES, saferTemplate } from "@/lib/messages/templates";
+import { loadLanguages } from "@/lib/messages/store";
+import { AWAITING_REVIEW, HELPLINE } from "@/lib/messages/templates";
 import { formatDateTime } from "@/lib/format";
 import { Hold } from "@/components/ui/Hold";
 import { can, holds } from "@/lib/guard/roles";
@@ -23,6 +25,7 @@ export const metadata: Metadata = { title: "Rules" };
 
 const TABS = [
   { id: "signals", label: "Signals", href: "/rules" },
+  { id: "judged", label: "Flags judged", href: "/rules?tab=judged" },
   { id: "messages", label: "Message drafts", href: "/rules?tab=messages" },
   { id: "assistant", label: "Assistant", href: "/rules?tab=assistant" },
 ] as const;
@@ -45,7 +48,18 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   const orgId = session.org.id;
   const tabs = <Segmented label="Rules views" testId="rules-tabs" segments={TABS.map((t) => ({ label: t.label, href: t.href, current: t.id === tab.id }))} />;
 
+  if (tab.id === "judged") {
+    return (
+      <>
+        <div>{tabs}</div>
+        <JudgedSignals orgId={orgId} version={(await getCurrentRules(orgId)).version} />
+      </>
+    );
+  }
+
   if (tab.id === "messages") {
+    const languages = await loadLanguages();
+    const inUse = languages.filter((l) => l.inUse);
     return (
       <>
         <div className="flex flex-col gap-3">
@@ -58,31 +72,39 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
         <section className={PANEL} aria-labelledby="languages">
           <h2 id="languages" className="px-4 py-3 text-[15px] font-semibold desk:px-5">Languages</h2>
           <ul className="border-t border-rule" data-testid="languages">
-            {LANGUAGES.map((l) => (
-              <li key={l.id} data-language={l.id} data-usable={l.reviewer ? "true" : "false"} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-rule px-4 py-3 first:border-t-0 desk:px-5">
+            {languages.map((l) => (
+              <li key={l.id} data-language={l.id} data-usable={l.inUse ? "true" : "false"} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-rule px-4 py-3 first:border-t-0 desk:px-5">
                 <span className="font-medium">{l.label}</span>
-                <span className={l.reviewer ? "text-ink-2" : "font-medium"}>{l.reviewer ? "In use. " + l.reviewer + "." : AWAITING_REVIEW + ". No wording, and it cannot be used."}</span>
+                <span className={l.inUse ? "text-ink-2" : "font-medium"}>
+                  {l.id === "en"
+                    ? "In use. " + l.reviewer + "."
+                    : l.inUse
+                      ? `In use. Reviewed by ${l.reviewer}${l.reviewedOn ? ` on ${l.reviewedOn}` : ""}.`
+                      : AWAITING_REVIEW + ". No wording, and it cannot be used."}
+                </span>
               </li>
             ))}
           </ul>
         </section>
-        <section className={PANEL} aria-labelledby="keep-drafts">
-          <header className="flex flex-col gap-1 px-4 py-3 desk:px-5">
-            <h2 id="keep-drafts" className="text-[15px] font-semibold">Keep drafts, English</h2>
-            <p className="text-[13px] text-ink-2">One for each Keep reason. Each ends with how to opt out, the age line and the helpline.</p>
-          </header>
-          <ul className="border-t border-rule" data-testid="keep-templates">
-            {KEEP_SIGNALS.map((id) => (
-              <li key={id} data-signal={id} className="flex flex-col gap-1 border-t border-rule px-4 py-3 first:border-t-0 desk:px-5">
-                <p className="flex items-baseline gap-2">
-                  <span className="font-semibold">{SIGNAL_NAME[id]}</span>
-                  <span className="font-mono text-[12px] text-ink-3">{id}</span>
-                </p>
-                <p className="max-w-[760px] text-ink-2">{keepTemplate(id, "en")}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {inUse.map((l) => (
+          <section key={l.id} className={PANEL} aria-labelledby={`keep-drafts-${l.id}`}>
+            <header className="flex flex-col gap-1 px-4 py-3 desk:px-5">
+              <h2 id={`keep-drafts-${l.id}`} className="text-[15px] font-semibold">Keep drafts, {l.label}</h2>
+              <p className="text-[13px] text-ink-2">One for each Keep reason. Each carries how to opt out, the age line and the helpline.</p>
+            </header>
+            <ul className="border-t border-rule" data-testid={l.id === "en" ? "keep-templates" : `keep-templates-${l.id}`} lang={l.id}>
+              {KEEP_SIGNALS.map((id) => (
+                <li key={id} data-signal={id} className="flex flex-col gap-1 border-t border-rule px-4 py-3 first:border-t-0 desk:px-5">
+                  <p className="flex items-baseline gap-2" lang="en">
+                    <span className="font-semibold">{SIGNAL_NAME[id]}</span>
+                    <span className="font-mono text-[12px] text-ink-3">{id}</span>
+                  </p>
+                  <p className="max-w-[760px] text-ink-2">{l.wording[id]}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         <section className={PANEL} aria-labelledby="safer-draft">
           <header className="flex flex-col gap-1 px-4 py-3 desk:px-5">
             <h2 id="safer-draft" className="text-[15px] font-semibold">Protect: the safer-gambling message</h2>
@@ -91,9 +113,12 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
               <span className="font-mono text-ink">{HELPLINE.number}</span>. There is no draft for any Protect reason.
             </p>
           </header>
-          <div className="border-t border-rule px-4 py-3 desk:px-5">
-            <p className="max-w-[760px]" data-testid="safer-template">{saferTemplate("en")}</p>
-          </div>
+          {inUse.map((l) => (
+            <div key={l.id} className="border-t border-rule px-4 py-3 desk:px-5">
+              {inUse.length > 1 ? <p className="text-[13px] font-medium">{l.label}</p> : null}
+              <p className="max-w-[760px]" data-testid={l.id === "en" ? "safer-template" : `safer-template-${l.id}`} lang={l.id}>{l.wording.safer}</p>
+            </div>
+          ))}
         </section>
       </>
     );

@@ -11,6 +11,7 @@ import { getClock } from "@/lib/clock";
 import { formatCount, formatDayWithYear, weekLabel } from "@/lib/format";
 import { getStanding } from "@/lib/billing/store";
 import { billingFor } from "@/lib/billing/tick";
+import { pilotFor } from "@/lib/pilot/figures";
 import { anchorYesterday } from "@/lib/rhythm/anchors";
 import { monthBefore } from "@/lib/pack/month";
 import { generateDuePack, LONDA, remindUnsigned } from "@/lib/rhythm/packs";
@@ -77,6 +78,9 @@ export async function rhythmFor(orgId: string, now: Date): Promise<Rhythmed> {
   // 4. Billing: a month's active players counted, a pilot about to end, a pilot that has ended.
   const billed = await billingFor(orgId, now);
   out.billing += billed.counted + billed.reminded + billed.ended;
+
+  // 5. The pilot's counts, taken again every few hours for an operator that has had a pilot, for the platform owner to read.
+  await pilotFor(orgId, now);
   return out;
 }
 

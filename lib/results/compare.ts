@@ -4,7 +4,7 @@
 
 import { formatCount } from "@/lib/format";
 
-/** A player counts as kept when they place a bet within this many days of the week's Monday. */
+/** A player counts as kept when they place a bet within this many days of the week's Monday, unless another number was agreed with the operator (Phase 13). */
 export const OUTCOME_DAYS = 14;
 /** Under this many players a group gets no percentage: "too few to say". */
 export const MIN_GROUP = 20;
@@ -79,11 +79,11 @@ const were = (count: number) => (count === 1 ? "was" : "were");
  * A result in words (DESIGN.md 5): the number, and what it rests on. Counts only. A percentage
  * is a separate thing, shown beside this when the group is big enough to carry one.
  */
-export function resultSentence(c: WeekCounts): string {
+export function resultSentence(c: WeekCounts, days: number = OUTCOME_DAYS): string {
   const open =
     c.open.players === 0
       ? "Nobody was open to contact."
-      : `${n(c.open.betAgain)} of ${n(c.open.players)} ${c.open.players === 1 ? "player" : "players"} open to contact bet again within ${OUTCOME_DAYS} days (${n(c.open.contacted)} ${were(c.open.contacted)} contacted).`;
+      : `${n(c.open.betAgain)} of ${n(c.open.players)} ${c.open.players === 1 ? "player" : "players"} open to contact bet again within ${days} days (${n(c.open.contacted)} ${were(c.open.contacted)} contacted).`;
   const comparison =
     c.comparison.players === 0
       ? "Nobody was in the comparison group."

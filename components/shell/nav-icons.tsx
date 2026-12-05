@@ -10,6 +10,7 @@ import {
   KeyRound,
   BookOpen,
   FileText,
+  Flag,
   FolderSync,
   ListChecks,
   MailCheck,
@@ -54,6 +55,7 @@ const ICONS: Record<string, LucideIcon> = {
   breaches: ShieldAlert,
   billing: Receipt,
   "platform-billing": Receipt,
+  pilots: Flag,
 };
 
 /** Lucide at 1.5 stroke, 18px in the rail. No icon sits in a tinted circle. */

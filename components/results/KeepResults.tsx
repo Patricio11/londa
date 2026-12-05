@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/ui/State";
 import { formatCount, formatDayWithYear, formatRands, weekLabel } from "@/lib/format";
 import { chanceWords, fisherExact, permutationTest } from "@/lib/results/chance";
 import { COMPARISON_SHARE_PCT } from "@/lib/guard/comparison";
-import { averageDeposit, DEFAULT_WINDOW, type GroupCount, MIN_GROUP, OUTCOME_DAYS, pool, rateOf, rateWords, resultSentence, WINDOWS, worthOf } from "@/lib/results/compare";
+import { averageDeposit, DEFAULT_WINDOW, type GroupCount, MIN_GROUP, pool, rateOf, rateWords, resultSentence, WINDOWS, worthOf } from "@/lib/results/compare";
 import { keepResults } from "@/lib/results/keep";
 
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
@@ -46,8 +46,8 @@ function Figure({ label, group, testId }: { label: string; group: GroupCount; te
  */
 export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; now: Date; windowAsked: string | undefined }) {
   const window = WINDOWS.find((w) => String(w) === windowAsked) ?? DEFAULT_WINDOW;
-  // Enough weeks for the longest window plus the two newest, whose 14 days cannot be over yet.
-  const { weeks, dataTo } = await keepResults(orgId, now, Math.max(...WINDOWS) + 4);
+  // Enough weeks for the longest window plus the two newest, whose days cannot be over yet.
+  const { weeks, dataTo, days } = await keepResults(orgId, now, Math.max(...WINDOWS) + 4);
   if (weeks.length === 0) {
     return (
       <section className={`${PANEL} px-5 py-4`} data-testid="results-empty">
@@ -85,7 +85,7 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
       <p className="max-w-[720px] text-ink-2">
         Each week, {COMPARISON_SHARE_PCT}% of the Keep players who may be contacted go into a comparison group, drawn by a fixed rule
         and not by anyone&apos;s choice. They are not contacted through Londa that week. A player counts as having bet again when the
-        files show a bet in the {OUTCOME_DAYS} days from that week&apos;s Monday.
+        files show a bet in the {days} days from that week&apos;s Monday.
       </p>
 
       <section className={PANEL} aria-label="Weeks pooled" data-testid="results-pooled">
@@ -99,7 +99,7 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
                 ? first === last
                   ? `${weekLabel(first.week).week}.`
                   : `${weekLabel(first.week).week} to ${weekLabel(last.week).week}. A player on Keep in two of these weeks is counted in each.`
-                : `A week is complete when the data reaches the last of its ${OUTCOME_DAYS} days.`}
+                : `A week is complete when the data reaches the last of its ${days} days.`}
               {pooled.length > 0 && pooled.length < window ? ` Only ${pooled.length} of the ${window} asked for are complete.` : ""}
             </p>
           </div>
@@ -112,12 +112,12 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
         {pooled.length === 0 ? (
           <p className="px-5 py-4 text-ink-2">
             The newest data is to {dataTo === null ? "no day at all" : formatDayWithYear(dataTo)}. The first result appears when a week&apos;s{" "}
-            {OUTCOME_DAYS} days are inside the data.
+            {days} days are inside the data.
           </p>
         ) : (
           <>
             <p className="px-5 pt-4 pb-3 text-[16px] leading-relaxed" data-testid="pooled-sentence">
-              {resultSentence(total)}
+              {resultSentence(total, days)}
             </p>
             <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] border-t border-rule">
               <Figure label="Open to contact" group={total.open} testId="pooled-open-rate" />
@@ -151,7 +151,7 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
           <div className={HEAD}>
             <h2 id="worth-title" className="text-[15px] font-semibold">What it is worth</h2>
             <p className="max-w-[720px] text-[13px] text-ink-2">
-              What each player deposited in the {OUTCOME_DAYS} days from the week&apos;s Monday, the same days as above, so both groups are
+              What each player deposited in the {days} days from the week&apos;s Monday, the same days as above, so both groups are
               measured over the same time whether or not anyone was contacted.
             </p>
           </div>
@@ -201,9 +201,9 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
           </div>
           <div className="grid grid-cols-1 gap-x-8 gap-y-6 px-5 py-4 @[880px]:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <h3 className="text-[13px] font-semibold">Bet again within {OUTCOME_DAYS} days</h3>
+              <h3 className="text-[13px] font-semibold">Bet again within {days} days</h3>
               <TrendChart
-                label="Share of each group that bet again within 14 days, each complete week"
+                label={`Share of each group that bet again within ${days} days, each complete week`}
                 kind="line"
                 unit="percent"
                 labels={charted.map((w) => `W${w.week.week}`)}
@@ -216,9 +216,9 @@ export async function KeepResults({ orgId, now, windowAsked }: { orgId: string; 
               />
             </div>
             <div className="flex flex-col gap-2">
-              <h3 className="text-[13px] font-semibold">Deposited a player in the {OUTCOME_DAYS} days</h3>
+              <h3 className="text-[13px] font-semibold">Deposited a player in the {days} days</h3>
               <TrendChart
-                label="Average deposited by a player in each group in the 14 days, each complete week"
+                label={`Average deposited by a player in each group in the ${days} days, each complete week`}
                 kind="line"
                 unit="rands"
                 labels={charted.map((w) => `W${w.week.week}`)}

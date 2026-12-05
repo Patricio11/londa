@@ -21,6 +21,7 @@ import type { Delimiter, Reading } from "@/lib/import/read";
 import { cleanReading, suggestReading, unmatchedWords } from "@/lib/import/reading";
 import { piiByHeader, refusalText } from "@/lib/import/pii-guard";
 import { removeStaged, saveUpload, UploadNotText, UploadTooLarge } from "@/lib/import/store";
+import { templateShapeFor } from "@/lib/import/templates";
 
 export interface Who {
   orgId: string;
@@ -100,8 +101,11 @@ export async function receiveUpload(
   }
 
   const shape = await getSavedShape(who.orgId, kind);
-  const mapping = suggestMapping(headers, kind, shape?.mapping, profile);
-  const reading = suggestReading({ kind, mapping, profile, saved: shape?.reading, zone, delimiter });
+  // A first file of this kind starts from the template kept for the platform the operator named, when there is one.
+  // It is a head start only: the admin still sees and confirms every column, as for any first file.
+  const start = shape ?? (await templateShapeFor(who.orgId, kind));
+  const mapping = suggestMapping(headers, kind, start?.mapping, profile);
+  const reading = suggestReading({ kind, mapping, profile, saved: start?.reading, zone, delimiter });
   await createImport({ ...base, ...stored, kind, status: "uploaded", mapping, reading: reading as Record<string, unknown> });
   await logAccess({ orgId: who.orgId, actor: who.member, action: "import.uploaded", subject: { type: "import", id }, reason: `${kind} file ${cleanName}`, meta: { fileName: cleanName, fileHash: saved.hash } });
 

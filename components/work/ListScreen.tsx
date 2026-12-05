@@ -5,6 +5,7 @@ import { Pager } from "@/components/ui/Pager";
 import { Segmented } from "@/components/ui/Segmented";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { FilterBar, type FilterSpec } from "@/components/work/FilterBar";
+import { JudgeFlags } from "@/components/work/JudgeFlags";
 import { WorkRows } from "@/components/work/WorkRows";
 import { getClock } from "@/lib/clock";
 import { GROUP_LABEL, groupOf, PRODUCT_GROUPS, PRODUCT_LABEL, PRODUCTS } from "@/lib/engine/products";
@@ -22,7 +23,7 @@ import { dayFromIso, resolveWeek } from "@/lib/week";
 import { askForRole, signedInWords } from "@/lib/role-words";
 
 const PAGE_SIZE = 50;
-export type ListQuery = { week?: string; level?: string; group?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string; tab?: string; window?: string };
+export type ListQuery = { week?: string; level?: string; group?: string; product?: string; reason?: string; owner?: string; contacted?: string; status?: string; page?: string; tab?: string; window?: string; only?: string };
 
 const COPY = {
   keep: {
@@ -55,12 +56,16 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
 
   const now = getClock().now();
   const onResults = query.tab === "results";
+  // Judging the flags (Phase 13) is for those who may read a Protect reason. Recording a verdict needs the list's work as well.
+  const onJudge = list === "protect" && query.tab === "judge" && can(roles, "protect.reasons");
+  const weekPart = query.week ? `week=${query.week}` : "";
   const tabs = (
     <Segmented
       label={`${copy.title} views`}
       testId="list-tabs"
       segments={[
-        { label: "The list", href: query.week ? `${copy.path}?week=${query.week}` : copy.path, current: !onResults },
+        { label: "The list", href: weekPart ? `${copy.path}?${weekPart}` : copy.path, current: !onResults && !onJudge },
+        ...(list === "protect" && can(roles, "protect.reasons") ? [{ label: "Judge the flags", href: `${copy.path}?tab=judge${weekPart ? `&${weekPart}` : ""}`, current: onJudge }] : []),
         { label: "Results", href: `${copy.path}?tab=results`, current: onResults },
       ]}
     />
@@ -86,6 +91,32 @@ export async function ListScreen({ list, query }: { list: WorkList; query: ListQ
           it, and no import reaches that far.
         </EmptyState>
       </section>
+      </>
+    );
+  }
+
+  if (onJudge) {
+    const judgeHref = (o: { only?: string; page?: number }) => {
+      const p = new URLSearchParams({ tab: "judge" });
+      if (query.week) p.set("week", query.week);
+      if (o.only) p.set("only", o.only);
+      if (o.page && o.page > 1) p.set("page", String(o.page));
+      return `${copy.path}?${p.toString()}`;
+    };
+    return (
+      <>
+        <div>{tabs}</div>
+        <JudgeFlags
+          orgId={session.org.id}
+          weekId={week.id}
+          weekWords={`${label.week}, ${label.range}`}
+          rows={view.protect}
+          mayJudge={can(roles, "protect.work")}
+          openPlayers={can(roles, "player.open")}
+          only={query.only}
+          page={Math.max(1, Math.floor(Number(query.page)) || 1)}
+          hrefFor={judgeHref}
+        />
       </>
     );
   }

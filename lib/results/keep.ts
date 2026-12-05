@@ -1,6 +1,7 @@
 // Keep results, read from stored records every time: who was on Keep in each scored week, which
 // of them were open to contact and which were in the comparison group, who was contacted, and
-// who placed a bet in the 14 days from the week's Monday. Nothing here is a stored figure.
+// who placed a bet in the days from the week's Monday that count as kept: 14 unless something
+// else was agreed with the operator (Phase 13). Nothing here is a stored figure.
 
 import { sql } from "@/db/client";
 import type { RunRecord } from "@/db/queries/work";
@@ -10,10 +11,18 @@ import { dayFromIso, isoOfDay, type LocalDay, parseWeekId, type Week } from "@/l
 
 export interface KeepWeekResult extends WeekCounts {
   week: Week;
-  /** The last of the 14 days. */
+  /** The days from the week's Monday in which a bet counts as kept, as agreed with the operator. */
+  days: number;
+  /** The last of those days. */
   endsOn: LocalDay;
-  /** True when the data reaches the last of the 14 days. Until then the outcome is not known. */
+  /** True when the data reaches the last of those days. Until then the outcome is not known. */
   complete: boolean;
+}
+
+/** What "kept" means for this operator: a bet within this many days. 14 unless the platform owner recorded another agreement. */
+export async function keptDaysOf(orgId: string): Promise<number> {
+  const [row] = await sql<Array<{ kept_days: number }>>`select kept_days from orgs where id = ${orgId}`;
+  return row?.kept_days ?? OUTCOME_DAYS;
 }
 
 /** Scored weeks, newest first. */
@@ -35,8 +44,9 @@ export async function newestDataDay(orgId: string): Promise<string | null> {
   return row?.newest ?? null;
 }
 
-export async function keepWeekResult(orgId: string, week: Week, run: RunRecord, dataTo: LocalDay | null, now: Date): Promise<KeepWeekResult> {
-  const endsOn = week.monday + OUTCOME_DAYS - 1;
+export async function keepWeekResult(orgId: string, week: Week, run: RunRecord, dataTo: LocalDay | null, now: Date, keptDays?: number): Promise<KeepWeekResult> {
+  const days = keptDays ?? (await keptDaysOf(orgId));
+  const endsOn = week.monday + days - 1;
   const [onKeep, contacted, betAgain, deposited, standings] = await Promise.all([
     sql<Array<{ player_code: string }>>`
       select player_code from run_players where org_id = ${orgId} and run_id = ${run.id} and keep_level <> 'none'`,
@@ -55,7 +65,7 @@ export async function keepWeekResult(orgId: string, week: Week, run: RunRecord, 
   const bet = new Set(betAgain.map((r) => r.player_code));
   const deposits = new Map(deposited.map((r) => [r.player_code, Number(r.cents)]));
   const result: KeepWeekResult = {
-    week, endsOn, complete: dataTo !== null && dataTo >= endsOn,
+    week, days, endsOn, complete: dataTo !== null && dataTo >= endsOn,
     open: { players: 0, betAgain: 0, contacted: 0, deposits: [] },
     comparison: { players: 0, betAgain: 0, deposits: [] },
   };
@@ -77,10 +87,10 @@ export async function keepWeekResult(orgId: string, week: Week, run: RunRecord, 
 }
 
 /** Every scored week's result, newest first. */
-export async function keepResults(orgId: string, now: Date, weeks: number): Promise<{ weeks: KeepWeekResult[]; dataTo: LocalDay | null }> {
-  const [scored, newest] = await Promise.all([scoredWeeks(orgId, weeks), newestDataDay(orgId)]);
+export async function keepResults(orgId: string, now: Date, weeks: number): Promise<{ weeks: KeepWeekResult[]; dataTo: LocalDay | null; days: number }> {
+  const [scored, newest, days] = await Promise.all([scoredWeeks(orgId, weeks), newestDataDay(orgId), keptDaysOf(orgId)]);
   const dataTo = newest ? dayFromIso(newest) : null;
   const out: KeepWeekResult[] = [];
-  for (const { week, run } of scored) out.push(await keepWeekResult(orgId, week, run, dataTo, now));
-  return { weeks: out, dataTo };
+  for (const { week, run } of scored) out.push(await keepWeekResult(orgId, week, run, dataTo, now, days));
+  return { weeks: out, dataTo, days };
 }

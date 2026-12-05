@@ -38,6 +38,7 @@ export const NAV: readonly NavItem[] = [
   { id: "overview", label: "Overview", href: "/platform/overview", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "platform", label: "Requests to decide", short: "Requests", href: "/requests", group: "Platform", needs: ["platform.requests"], phase: 9 },
   { id: "operators", label: "Operators", href: "/platform/operators", group: "Platform", needs: ["platform.operators"], phase: 10 },
+  { id: "pilots", label: "Pilots", href: "/platform/pilots", group: "Platform", needs: ["platform.operators"], phase: 13 },
   { id: "people", label: "People", href: "/platform/people", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "work", label: "Background work", short: "Work", href: "/platform/work", group: "Platform", needs: ["platform.operators"], phase: 12 },
   { id: "platform-team", label: "Londa's team", short: "Team", href: "/platform/team", group: "Platform", needs: ["platform.operators"], phase: 12 },

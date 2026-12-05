@@ -32,7 +32,7 @@ import { JobRefused } from "@/lib/jobs/refused";
 /** Tables that outlive the operator. Everything else that carries org_id is emptied. */
 // audit_anchors: each day's seal of the audit log, kept with the log it vouches for.
 // An invoice is Londa's own accounting record: it is kept, and the database would refuse to remove one that was issued.
-const KEPT = new Set(["audit_log", "audit_anchors", "org_members", "exits", "invoices"]);
+const KEPT = new Set(["audit_log", "audit_anchors", "org_members", "exits", "invoices", "pilot_records"]);
 /** Never written to the export: a way in, not a record. */
 const NOT_EXPORTED: Record<string, string[]> = { invitations: ["token_hash"], packs: ["html"], pack_issues: ["html"], connectors: ["secret_cipher"], api_keys: ["hash"] };
 /** Londa's own bookkeeping, of no use to the operator. Deleted, not exported. */
@@ -260,10 +260,12 @@ export async function runExit(exitId: string, progress: Progress): Promise<void>
     const [audit] = await sql<Array<{ n: number; seal: string | null }>>`
       select count(*)::int as n, (select hash from audit_log where org_id = ${exit.orgId} order by id desc limit 1) as seal from audit_log where org_id = ${exit.orgId}`;
     const [staff] = await sql<Array<{ n: number }>>`select count(*)::int as n from org_members where org_id = ${exit.orgId}`;
+    const [pilot] = await sql<Array<{ n: number }>>`select count(*)::int as n from pilot_records where org_id = ${exit.orgId}`;
     const kept: Kept[] = [
       { what: "Audit log", count: audit?.n ?? 0, why: "The record of who did what, sealed entry by entry. Nobody can change or remove it, Londa's platform owner included. It names players only by the operator's own codes." },
       { what: "Staff names", count: staff?.n ?? 0, why: "The audit log names who did each thing. The names stay as it wrote them. Their sign-ins are unlinked." },
       { what: "The operator's line in the registry", count: 1, why: "Its name and licence number, marked closed, so the audit log still says whose it is." },
+      ...((pilot?.n ?? 0) > 0 ? [{ what: "The pilot record", count: pilot!.n, why: "When the data processing agreement was signed and by whom, and what the operator answered at the end of its pilot. Londa's own record of the agreement. It names no player." }] : []),
     ];
     const removed = Object.entries(exit.removed).filter(([, rows]) => rows > 0).sort((a, b) => b[1] - a[1]).map(([table, rows]) => ({ what: words(table), rows }));
     const html = renderCertificate({

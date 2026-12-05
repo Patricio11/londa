@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listImports } from "@/db/queries/imports";
+import { FileStatements } from "@/components/imports/FileStatements";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime, formatDayRange } from "@/lib/format";
@@ -99,6 +100,8 @@ export default async function ImportsPage() {
           </table>
         </section>
       )}
+
+      <FileStatements orgId={who.orgId} readOnly={who.readOnly} />
     </>
   );
 }

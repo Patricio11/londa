@@ -361,7 +361,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         <p className="border-t border-rule pt-4 text-ink-2" data-testid="last-week">
           <span className="font-medium text-ink">{view.lastWeek.label}.</span>{" "}
           {view.lastWeek.result.complete ? (
-            resultSentence(view.lastWeek.result)
+            resultSentence(view.lastWeek.result, view.lastWeek.result.days)
           ) : (
             <>
               {formatCount(view.lastWeek.result.open.contacted)} of {formatCount(view.lastWeek.result.open.players)} players open to contact were

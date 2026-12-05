@@ -105,6 +105,18 @@ export default async function OperatorPage({ params, searchParams }: { params: P
 
       <OperatorBilling op={op} now={getClock().now()} />
 
+      <section className={`${PANEL} flex flex-wrap items-center justify-between gap-3 px-5 py-4`} aria-label="The pilot" data-testid="pilot-link">
+        <div>
+          <h3 className="text-[15px] font-semibold">The pilot&apos;s steps and report</h3>
+          <p className="max-w-[640px] text-[13px] text-ink-2">
+            The agreement signed, what &quot;kept&quot; means, how their officer judged the flags, the counts, and the report at the end.
+          </p>
+        </div>
+        <Link href={`/platform/operators/${op.id}/pilot`} className="text-blue underline underline-offset-2" data-testid="open-pilot">
+          Open the pilot
+        </Link>
+      </section>
+
       <section className={PANEL} aria-label="Promotion grants" data-testid="promo-grants">
         <div className={HEAD}>
           <h3 className="text-[15px] font-semibold">Promotion</h3>

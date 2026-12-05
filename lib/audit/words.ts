@@ -114,6 +114,20 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "invoice.unpaid": "Took back an invoice's payment",
   "invoice.void": "Made an invoice void",
   "invoice.opened": "Opened an invoice",
+  "flag.judged": "Judged a Protect flag",
+  "import.source_named": "Named the platform the files come from",
+  "import.no_contact_confirmed": "Confirmed the files hold no personal contact detail",
+  "template.kept": "Kept a mapping as a template",
+  "template.removed": "Removed a mapping template",
+  "wording.saved": "Saved message wording in a language",
+  "wording.in_use": "Brought a language into use",
+  "wording.withdrawn": "Took a language out of use",
+  "pilot.agreement_recorded": "Recorded the data processing agreement",
+  "pilot.kept_agreed": "Recorded what kept means",
+  "pilot.answers_saved": "Wrote down a pilot operator's answers",
+  "pilot.decision_recorded": "Recorded a pilot operator's yes or no",
+  "pilot.counted": "Counted a pilot's figures",
+  "pilot.report_downloaded": "Downloaded a pilot report",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_LABEL) as AuditAction[];

@@ -48,6 +48,22 @@ export const orgs = pgTable("orgs", {
   /** Set when the operator left and its data was deleted (status "closed"). */
   closedAt: at("closed_at"),
   closedBy: text("closed_by"),
+  /**
+   * What "kept" means for this operator (Phase 13): a Keep player counts as kept when they bet
+   * again within this many days of the week's Monday. Agreed with the operator, set by the platform owner.
+   */
+  keptDays: integer("kept_days").notNull().default(14),
+  keptAgreedAt: at("kept_agreed_at"),
+  keptAgreedBy: text("kept_agreed_by"),
+  keptNote: text("kept_note"),
+  /** The betting platform the operator's files are exported from, as its admin named it. A mapping template goes by this name. */
+  sourcePlatform: text("source_platform"),
+  sourceNamedAt: at("source_named_at"),
+  sourceNamedBy: text("source_named_by"),
+  /** The operator's admin confirmed, on its own columns, that its files hold no personal contact detail. */
+  noContactConfirmedAt: at("no_contact_confirmed_at"),
+  noContactConfirmedBy: text("no_contact_confirmed_by"),
+  noContactNote: text("no_contact_note"),
   createdAt: at("created_at").notNull(),
 });
 
@@ -1391,3 +1407,89 @@ export const invoices = pgTable(
   },
   (t) => [index("invoices_org_idx").on(t.orgId)],
 );
+
+// ---------------------------------------------------------------------------------------------
+// The pilot (Phase 13): what the protection officer judged, what was agreed and answered, the
+// counts the platform owner reads, mappings kept as templates, and wording in more languages.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A protection officer's verdict on one Protect flag: right, noise, or not sure. Entries are never
+ * edited: a changed mind is a new entry, and the newest one for a flag counts.
+ */
+export const verdicts = pgTable(
+  "verdicts",
+  {
+    /** A running number: of two entries about one flag, the higher is the newer, whatever the clock said. */
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekId: text("week_id").notNull(),
+    playerCode: text("player_code").notNull(),
+    signalId: text("signal_id").notNull(),
+    verdict: text("verdict").notNull(),
+    note: text("note"),
+    /** The rule set the flag was raised with, so verdicts can be read version by version. */
+    ruleSetVersion: integer("rule_set_version").notNull(),
+    byMemberId: uuid("by_member_id").notNull().references(() => orgMembers.id),
+    byLabel: text("by_label").notNull(),
+    at: at("at").notNull(),
+  },
+  (t) => [index("verdicts_flag_idx").on(t.orgId, t.weekId, t.playerCode, t.signalId, t.at)],
+);
+
+/** What was agreed with a pilot operator and what it answered at the end. Written by the platform owner; the operator reads its own. */
+export const pilotRecords = pgTable("pilot_records", {
+  orgId: uuid("org_id").primaryKey().references(() => orgs.id),
+  /** The data processing agreement: the day it was signed, who signed for each side, and where the signed copy is kept. */
+  dpaSignedOn: date("dpa_signed_on"),
+  dpaSignedBy: text("dpa_signed_by"),
+  dpaForLonda: text("dpa_for_londa"),
+  dpaKeptAt: text("dpa_kept_at"),
+  /** What their board would want in the monthly pack that is missing. */
+  boardAsks: text("board_asks"),
+  hoursSaved: text("hours_saved"),
+  wouldPay: text("would_pay"),
+  /** "yes" or "no" to paying, once they have said. */
+  decision: text("decision"),
+  decisionNote: text("decision_note"),
+  decisionOn: date("decision_on"),
+  updatedAt: at("updated_at").notNull(),
+  updatedByLabel: text("updated_by_label").notNull(),
+});
+
+/** The pilot's counts, worked out in the operator's own scope and kept as numbers for the platform owner. No player is in it. */
+export const pilotFigures = pgTable("pilot_figures", {
+  orgId: uuid("org_id").primaryKey().references(() => orgs.id),
+  figures: jsonb("figures").notNull(),
+  countedAt: at("counted_at").notNull(),
+});
+
+/** A column mapping kept from one operator's files, by the platform they came from, to start the next operator on that platform. Belongs to no operator. */
+export const mappingTemplates = pgTable(
+  "mapping_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    platformName: text("platform_name").notNull(),
+    /** The name brought to one spelling, so "BetTech " and "bettech" are one platform. */
+    platformKey: text("platform_key").notNull(),
+    kind: text("kind").notNull(),
+    mapping: jsonb("mapping").$type<Record<string, string | null>>().notNull(),
+    reading: jsonb("reading").$type<Record<string, unknown>>(),
+    note: text("note"),
+    keptAt: at("kept_at").notNull(),
+    keptByLabel: text("kept_by_label").notNull(),
+  },
+  (t) => [unique("mapping_templates_platform_kind").on(t.platformKey, t.kind)],
+);
+
+/** Message wording in a language other than English, typed in by the platform owner, usable once a first-language reviewer is named. Belongs to no operator. */
+export const messageWordings = pgTable("message_wordings", {
+  languageId: text("language_id").primaryKey(),
+  /** The Keep drafts by reason (K1 to K7) and the safer-gambling message ("safer"). */
+  wording: jsonb("wording").$type<Record<string, string>>().notNull(),
+  reviewer: text("reviewer"),
+  reviewedOn: date("reviewed_on"),
+  inUse: boolean("in_use").notNull().default(false),
+  updatedAt: at("updated_at").notNull(),
+  updatedByLabel: text("updated_by_label").notNull(),
+});

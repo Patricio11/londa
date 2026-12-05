@@ -115,7 +115,21 @@ export type AuditAction =
   | "invoice.paid"
   | "invoice.unpaid"
   | "invoice.void"
-  | "invoice.opened";
+  | "invoice.opened"
+  | "flag.judged"
+  | "import.source_named"
+  | "import.no_contact_confirmed"
+  | "template.kept"
+  | "template.removed"
+  | "wording.saved"
+  | "wording.in_use"
+  | "wording.withdrawn"
+  | "pilot.agreement_recorded"
+  | "pilot.kept_agreed"
+  | "pilot.answers_saved"
+  | "pilot.decision_recorded"
+  | "pilot.counted"
+  | "pilot.report_downloaded";
 
 export interface AuditEntry {
   orgId: string;
