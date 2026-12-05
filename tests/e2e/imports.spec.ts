@@ -267,3 +267,17 @@ test("a file dragged from the desktop and dropped on the area is uploaded", asyn
   await page.waitForURL(/\/imports\/[0-9a-f-]{36}$/);
   await expect(page.getByText("limits-dropped.csv").first()).toBeVisible();
 });
+
+test("a file chosen before the page has woken up is still uploaded", async ({ page }) => {
+  // On a slow line the button works before the page's own code has arrived: the browser opens its
+  // file window by itself. The file chosen then must not be lost. Here the code is held back.
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.goto("/imports/new", { waitUntil: "commit" });
+  const input = page.locator('input[type="file"]');
+  await input.waitFor({ state: "attached" });
+  await input.setInputFiles(files.limits.path);
+  await page.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+});

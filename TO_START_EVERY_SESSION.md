@@ -214,7 +214,7 @@ releasing the lock on the record, with a reason.
   (**none is written yet: do not write translations, they come from a translator**); and **Pilots** in the console:
   nine steps, the agreement, counts taken in the operator's own scope (`pilot_figures`, the only way the platform
   reads an operator's numbers), their answers, their yes or no, and the report as a download. `lib/pilot/` holds
-  it. See `docs/completed/PHASE_13A_COMPLETE.md`: eleven choices wait for the owner to confirm.
+  it. See `docs/completed/PHASE_13A_COMPLETE.md`: its eleven choices were confirmed by the owner on 2026-12-06.
 - **Waiting on the owner (said 2026-12-05):** the domain first, then the VPS, then the Resend key.
 - **Hosting (owner, 2026-12-05):** a VPS in South Africa, one box, Docker Compose, Caddy in front, like the
   owner's other project. `infra/prod/` holds the image, the compose file, the scripts and the runbook

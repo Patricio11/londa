@@ -76,6 +76,16 @@ export function FileDrop({
     if (input.current) input.current.value = "";
   };
 
+  // The button opens the browser's file window before this code has arrived, on a slow line. A
+  // file chosen then raised its event with nobody listening, so it is picked up here, once.
+  const waiting = useRef(give);
+  useEffect(() => {
+    waiting.current = give;
+  });
+  useEffect(() => {
+    if (input.current?.files?.length) waiting.current(input.current.files);
+  }, []);
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);

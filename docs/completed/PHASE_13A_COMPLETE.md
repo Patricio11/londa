@@ -129,9 +129,13 @@ under the name "Londa".
 - The whole browser suite on the production build: 188 passed, 2 failed and 9 did not run behind
   one of them. Both failures were an upload on Imports that never moved on to the next screen
   (`any-shape.spec.ts` and `imports.spec.ts`). The two files were run again by themselves: all 16
-  tests pass, the 9 included. **Why the upload stalled twice in the long run is not known.** It
-  has not been seen before this phase, and this phase touched the first-file path of the import.
-  It is written here as open, not as chance. The suite was not run a second time from end to end.
+  tests pass, the 9 included. **Looked into on 2026-12-06 and a real fault found:** the upload button opens the browser's
+  file window before the page's own code has arrived, and a file chosen in that moment was lost
+  with nothing said. A test now holds the code back by a second and a half and chooses a file: it
+  failed with the same stall, and passes since the upload control picks up a file that was chosen
+  before it woke. Both import files run again: 17 of 17. The fault is older than this phase; a
+  busy machine late in a long run made it show. That this is what happened in the long run is
+  the likeliest reading, not a proven one. The suite was not run a second time from end to end.
 - The test found four real faults while it was being written, all fixed:
   - Rules scrolled sideways on a phone once it had a fourth tab. The tab strip now scrolls inside
     itself.
@@ -140,7 +144,7 @@ under the name "Londa".
   - The report download was written to the audit log twice for one press. It is a plain link now.
   - A chooser and a line of text shared one name in the page, so a test could not tell them apart.
 
-## 10. Choices made here, for the owner to confirm
+## 10. Choices made here (confirmed by the owner, 2026-12-06)
 
 1. **The three verdicts are Right, Noise and Not sure.** Not sure is counted and left out of how
    right a signal is.
@@ -170,8 +174,6 @@ under the name "Londa".
 - **A template on a real platform's export.** The test changes one column name on the sample file.
 - **The six-hourly count by the worker's own tick.** The test calls the same function with a
   chosen time.
-- **The upload that stalled twice in the long run** (see Proof). To look into before a real file
-  is uploaded.
 - **Not built:** suggesting a threshold from the verdicts (the screen shows the tally and a
   person changes the number), verdicts on Keep reasons, more than one platform for an operator,
   and filling `docs/completed/PILOT_REPORT.md` by itself (the owner downloads it and saves it).
