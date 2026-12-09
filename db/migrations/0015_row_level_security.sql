@@ -34,13 +34,24 @@ $$;--> statement-breakpoint
 -- staff table as its owner, because the caller cannot see another operator's staff.
 -- Where the owner is not a superuser the policies bind it too. So the look-up reads as the gate
 -- does, and a call made from inside the look-up answers no instead of going round.
-CREATE FUNCTION londa_platform_lookup(who uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = public SET app.gate = 'on' SET app.platform_check = 'on' AS $$
+-- The two settings are put on for the look-up and put back after it, by hand. Writing them on the
+-- function itself (SET app.gate = 'on') needs a superuser, which a hosted database does not give.
+-- If the look-up fails, the database undoes the settings with everything else it was doing.
+CREATE FUNCTION londa_platform_lookup(who uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = public AS $$
+DECLARE
+  gate_was text := coalesce(current_setting('app.gate', true), '');
+  check_was text := coalesce(current_setting('app.platform_check', true), '');
+  found_one boolean;
+BEGIN
+  PERFORM set_config('app.gate', 'on', true), set_config('app.platform_check', 'on', true);
   select exists (
     select 1 from org_members m join orgs o on o.id = m.org_id
     where m.id = who and m.removed_at is null and o.kind = 'platform' and 'platform_admin' = any(m.roles)
-  )
-$$;--> statement-breakpoint
+  ) into found_one;
+  PERFORM set_config('app.gate', gate_was, true), set_config('app.platform_check', check_was, true);
+  RETURN found_one;
+END $$;--> statement-breakpoint
 CREATE FUNCTION londa_platform() RETURNS boolean LANGUAGE plpgsql STABLE SET search_path = public AS $$
 DECLARE who text := nullif(current_setting('app.platform', true), '');
 BEGIN

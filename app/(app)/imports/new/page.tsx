@@ -4,7 +4,8 @@ import { LinkButton } from "@/components/ui/Button";
 import { BlockedState } from "@/components/ui/State";
 import { Steps } from "@/components/ui/Steps";
 import { importerOrNull } from "@/lib/import/guard";
-import { FILE_KINDS, IMPORT_STEPS, KIND_LABEL, KIND_PURPOSE } from "@/lib/import/kinds";
+import { isHostedDemo } from "@/lib/env";
+import { FILE_KINDS, HOSTED_DEMO_NO_FILES, IMPORT_STEPS, KIND_LABEL, KIND_PURPOSE } from "@/lib/import/kinds";
 import { askForRole } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
 
@@ -22,7 +23,13 @@ export default async function NewImportPage() {
   return (
     <>
       <Steps steps={IMPORT_STEPS} current={0} />
-      <UploadStep />
+      {isHostedDemo() ? (
+        <p role="note" className="rounded-panel border border-rule bg-sheet px-5 py-4 text-ink-2" data-testid="hosted-demo-no-files">
+          {HOSTED_DEMO_NO_FILES}
+        </p>
+      ) : (
+        <UploadStep />
+      )}
       <section className="overflow-hidden rounded-panel border border-rule bg-sheet" aria-labelledby="files-title" data-testid="file-guide">
         <div className="border-b border-rule px-5 pt-4 pb-3.5">
           <h2 id="files-title" className="text-[15px] font-semibold">What each file switches on</h2>

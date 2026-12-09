@@ -10,6 +10,9 @@ export async function register(): Promise<void> {
   }
   // LONDA_WORKER=off leaves the work to a separate worker process (npm run worker).
   if (process.env.LONDA_WORKER === "off") return;
+  // The hosted demo has no process that stays up to take work (lib/jobs/request.ts runs it instead).
+  const { isHostedDemo } = await import("@/lib/env");
+  if (isHostedDemo()) return;
   const { startWorker } = await import("@/lib/jobs/worker");
   await startWorker();
 }

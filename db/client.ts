@@ -11,7 +11,12 @@ type Pool = ReturnType<typeof postgres>;
 type Tx = postgres.TransactionSql;
 const store = globalThis as unknown as { londaPool?: Pool };
 
-const pool = store.londaPool ?? postgres(appDatabaseUrl(), { max: 10, onnotice: () => {} });
+const pool = store.londaPool ?? postgres(appDatabaseUrl(), {
+  // LONDA_DB_POOL: fewer connections where many copies of the server run at once, each with its own pool.
+  max: Number(process.env.LONDA_DB_POOL) || 10,
+  idle_timeout: process.env.LONDA_DB_POOL ? 20 : undefined,
+  onnotice: () => {},
+});
 if (process.env.NODE_ENV !== "production") store.londaPool = pool;
 
 /** Tells the database whose work this transaction is. The settings end with the transaction. */

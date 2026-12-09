@@ -179,3 +179,7 @@ export type Mapping = Record<string, string | null>;
 export const NO_COLUMN = "__none__";
 
 export const IMPORT_STEPS = ["Upload", "Match columns", "Check", "Commit"] as const;
+
+/** Said where a file would be uploaded, in the sample-data demo on a host that keeps no files. */
+export const HOSTED_DEMO_NO_FILES =
+  "This online demo does not take files: the sample bookmaker's files are already imported, and Imports shows each one. Uploading is shown in a live demo.";

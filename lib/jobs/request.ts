@@ -5,11 +5,19 @@ import { getImport } from "@/db/queries/imports";
 import { ImportError, prepareCheck, type Who } from "@/lib/import/flow";
 import type { FileKind, Mapping } from "@/lib/import/kinds";
 import type { Reading } from "@/lib/import/read";
+import { isHostedDemo } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/queue";
 import { createJob, openJobFor, type JobKind } from "@/lib/jobs/store";
 
 async function request(who: Who, kind: JobKind, subject: string | null, step: string, payload?: Record<string, unknown>): Promise<string> {
   const id = await createJob({ orgId: who.orgId, kind, subject, by: who.member, step, payload });
+  if (isHostedDemo()) {
+    // No worker to hand it to: the work runs here, once the answer has been sent. One try, and a failure is recorded as one.
+    const { after } = await import("next/server");
+    const { runJob } = await import("@/lib/jobs/work");
+    after(() => runJob({ orgId: who.orgId, jobId: id }, true).catch((error) => console.error("Background work stopped in the hosted demo.", error)));
+    return id;
+  }
   await enqueue({ orgId: who.orgId, jobId: id });
   return id;
 }

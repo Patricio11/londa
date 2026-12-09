@@ -3,6 +3,15 @@ export function isSampleData(): boolean {
   return process.env.SAMPLE_DATA === "1";
 }
 
+/**
+ * True for the sample-data demo on a host with no long-lived process and no disk of its own
+ * (Vercel). There is no worker there: short background work runs straight after the answer is
+ * sent, and files are not imported. Never set for an operator's real data.
+ */
+export function isHostedDemo(): boolean {
+  return process.env.LONDA_HOSTED_DEMO === "1" && isSampleData();
+}
+
 export function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
