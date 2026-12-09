@@ -420,7 +420,9 @@ operator's data requires a reason and is visible in that operator's own audit lo
 
 ### Landing page (`/`)
 
-Left-aligned, in the product's own paper and ink. The headline says what it does in one line.
+Left-aligned, in the product's own paper and ink. Above the headline, a line naming the kind of
+product and who it is for. The headline says what it does in one line. Beneath it, three short
+facts and the way to ask for a pilot. Then how a week goes, in three steps, and Keep with a real screen.
 Beneath it, a real Desk on sample data with the ribbon showing. Then three short sections, each
 with one real screen: the reason line, the lock, the evidence pack. Then who it is for, how the
 file import works, and one way to get in touch. No pricing until pricing is decided. No customer

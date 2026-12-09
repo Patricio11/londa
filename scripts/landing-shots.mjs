@@ -58,6 +58,13 @@ for (const theme of ["light", "dark"]) {
   const last = await rows.nth(3).boundingBox();
   await page.screenshot({ path: `${OUT}/reasons-${theme}.png`, clip: { x: first.x, y: first.y, width: first.width, height: last.y + last.height - first.y }, fullPage: true });
 
+  // Keep: its first rows, each saying what changed in the player's own pattern.
+  await page.goto(`${BASE}/keep`, { waitUntil: "networkidle" });
+  const keepRows = page.getByTestId("player-row");
+  const k0 = await keepRows.nth(0).boundingBox();
+  const k3 = await keepRows.nth(3).boundingBox();
+  await page.screenshot({ path: `${OUT}/keep-${theme}.png`, clip: { x: k0.x, y: k0.y, width: k0.width, height: k3.y + k3.height - k0.y }, fullPage: true });
+
   // The lock: a saved list and who it held back.
   await page.goto(`${BASE}${listHref}`, { waitUntil: "networkidle" });
   const main = await page.locator("main").boundingBox();
