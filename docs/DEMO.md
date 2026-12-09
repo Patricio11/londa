@@ -21,8 +21,8 @@ Press **Open the demo**. You land on the **Desk** as **Lerato P, Operator admin*
 
 ## 2. The Desk (0:30 to 1:30)
 
-The Desk is Week 49 at a glance: **270** players to keep, **11** to protect, **55** locked,
-**0 of 111** open to contact contacted, **5** overdue.
+The Desk is Week 49 at a glance: **272** players to keep, **33** to protect, **56** locked,
+**0 of 94** open to contact contacted, **4** overdue.
 
 Read the two trays side by side:
 
@@ -69,7 +69,7 @@ puts them back. Name the list and press **Save**.
 Switch back to **Thandi M**. Open **Messages sent** (on a phone: **More**).
 
 Londa sends nothing. This screen reads the file of what the bookmaker's own sending tool sent:
-**2 272** messages, of which **7** reached a player who was held back when it went out. Each row
+**2 349** messages, of which **13** reached a player who was held back when it went out. Each row
 says why: locked for harm, asked to self-exclude, or no marketing opt-in on record. One was
 sent three minutes before the player opted in.
 
