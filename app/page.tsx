@@ -381,9 +381,9 @@ const FAQ: [string, string][] = [
 
 const NAV: SitePart[] = [
   { href: "#week", text: "How it works", hint: "Three steps, every Monday" },
-  { href: "#keep", text: "Keep", hint: "The players about to leave" },
-  { href: "#protect", text: "Protect", hint: "The players who may be coming to harm" },
-  { href: "#lock", text: "The lock", hint: "Anyone at risk, kept off every promotion" },
+  { href: "#keep", text: "Keep", hint: "The players about to leave", tone: "keep" },
+  { href: "#protect", text: "Protect", hint: "The players who may be coming to harm", tone: "protect" },
+  { href: "#lock", text: "The lock", hint: "Anyone at risk, kept off every promotion", tone: "lock" },
   { href: "#pack", text: "Evidence", hint: "The pack that shows what was done" },
   { href: "#data", text: "Your data", hint: "What Londa reads, and how it is kept" },
   { href: "#pilot", text: "The pilot", hint: "Sixty days, step by step" },

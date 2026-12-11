@@ -12,7 +12,10 @@ import { cx } from "@/lib/cx";
 // part is being read. On a wide screen the parts sit along it. On a phone they fold into a
 // contents page: the parts numbered down the ledger's margin, as a book lists its chapters.
 
-export type SitePart = { href: string; text: string; hint: string };
+export type SitePart = { href: string; text: string; hint: string; tone?: "keep" | "protect" | "lock" };
+
+// The margin mark of the list a part is about: ochre for Keep, clay for Protect, green for the lock.
+const TONE = { keep: "bg-ochre", protect: "bg-clay", lock: "bg-lock", plain: "bg-ink" } as const;
 
 /** The menu's sign: the ledger's margin, its dot, and three ruled lines. */
 function ContentsSign() {
@@ -109,7 +112,7 @@ export function SiteHeader({
           <span className="text-[18px] font-semibold">Londa</span>
         </a>
 
-        <nav aria-label="On this page" className="hidden items-stretch gap-x-1 self-stretch text-[14px] wide:flex">
+        <nav aria-label="On this page" className="hidden items-center gap-x-0.5 text-[14px] wide:flex">
           {parts.map((p) => {
             const here = current === p.href;
             return (
@@ -118,15 +121,20 @@ export function SiteHeader({
                 href={p.href}
                 aria-current={here ? "location" : undefined}
                 className={cx(
-                  "relative inline-flex items-center px-2.5 transition-colors duration-[120ms] hover:text-ink",
-                  here ? "font-medium text-ink" : "text-ink-2",
+                  "relative inline-flex h-9 items-center rounded-tag border pr-3 pl-[18px] transition-colors duration-[120ms]",
+                  here ? "border-rule-strong bg-sheet font-medium text-ink" : "border-transparent text-ink-2 hover:bg-sheet-2 hover:text-ink",
                 )}
               >
-                {p.text}
+                {/* The part being read is entered in the ledger: a sheet, with its mark in the margin. */}
                 <span
                   aria-hidden="true"
-                  className={cx("absolute inset-x-2.5 -bottom-px h-[2px] bg-ink transition-opacity duration-[120ms]", here ? "opacity-100" : "opacity-0")}
+                  className={cx(
+                    "absolute top-1/2 left-2 h-3.5 w-[3px] -translate-y-1/2 rounded-full transition-[opacity,scale] duration-[180ms]",
+                    TONE[p.tone ?? "plain"],
+                    here ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0",
+                  )}
                 />
+                {p.text}
               </a>
             );
           })}

@@ -284,7 +284,8 @@ first, because this is desk work, but every screen holds together at 360px (sect
 
 - **Marketing header.** Stays at the top of the marketing page as it scrolls, on `--paper`, and
   takes a rule beneath it once the page has moved. From 1101px the parts of the page sit along it
-  and the one being read is in ink with a 2px ink line under it. Below that they fold into one
+  and the one being read is entered like a row: a small sheet with its margin mark at the left
+  (ochre for Keep, clay for Protect, green for the lock, ink otherwise). No underline. Below that they fold into one
   button, **Contents**, whose sign is the ledger's margin, its dot and three ruled lines. It opens
   a contents page: the parts numbered 01 to 08 down a margin column on `--sheet-2`, each with a
   line saying what is there, the part being read marked "You are here", and the two ways forward
