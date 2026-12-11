@@ -4,9 +4,14 @@ import type { ReactNode } from "react";
 import { buttonClass, LinkButton } from "@/components/ui/Button";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Mark } from "@/components/ui/Mark";
+import { RowDialog } from "@/components/ui/RowDialog";
+import { isSerious, thresholdFor } from "@/lib/engine/reasons";
+import { DEFAULT_RULE_SET, SIGNAL_NAME } from "@/lib/engine/rules";
+import { SESSION_SIGNALS, type SignalId } from "@/lib/engine/types";
 import { cx } from "@/lib/cx";
 import { isSampleData } from "@/lib/env";
 import { homeFor } from "@/lib/home";
+import { formatThreshold, THRESHOLD, thresholdValue } from "@/lib/rules/spec";
 import { getSession, getSignedInUser } from "@/lib/session";
 import shots from "@/public/landing/shots.json";
 
@@ -97,26 +102,98 @@ function Split({ id, label, tone, title, children, shot }: { id?: string; label:
   );
 }
 
-/** What each signal notices, as lines in a ledger with the list's mark in the margin. */
-function Signals({ tone, title, note, rows }: { tone: "keep" | "protect"; title: string; note: string; rows: [string, string, string][] }) {
+/** One signal: what it notices in plain words, and a real line it wrote on the sample bookmaker. */
+type SignalRow = { id: SignalId; what: string; code: string; line: string };
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={LEDGER}>
+    <div className="flex flex-col gap-1 border-t border-rule pt-3">
+      <dt className="text-[12px] font-medium tracking-[0.04em] text-ink-3 uppercase">{label}</dt>
+      <dd className="text-[14px] leading-[1.5] text-ink-2">{children}</dd>
+    </div>
+  );
+}
+
+/** Everything about one signal, read from the rule set Londa ships with, for the dialog its line opens. */
+function SignalFacts({ tone, signal }: { tone: "keep" | "protect"; signal: SignalRow }) {
+  const rules = DEFAULT_RULE_SET;
+  const moves = THRESHOLD[signal.id];
+  const now = thresholdValue(rules, signal.id);
+  const serious = isSerious(signal.id, rules);
+  const needs =
+    SESSION_SIGNALS.includes(signal.id)
+      ? "The game sessions file. Without it this signal is skipped, and the week's run says so."
+      : signal.id === "P8"
+        ? "The limit changes file. Without it this signal is skipped, and the week's run says so."
+        : signal.id === "K5"
+          ? "The bonuses file."
+          : signal.id === "K6"
+            ? "Bets that name their league or draw. It reads sport, racing and lucky numbers."
+            : null;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="overflow-hidden rounded-panel border border-rule">
+        <p className="border-b border-rule bg-sheet-2 px-3 py-1.5 text-[12px] text-ink-3">How it reads on the list. Sample data.</p>
+        <div className="flex items-stretch">
+          <div className="flex w-7 shrink-0 justify-center gap-[3px] bg-sheet-2 pt-3.5" aria-hidden="true">
+            <span className={cx("h-3 w-[3px] rounded-full", TONE[tone])} />
+            {serious ? <span className={cx("h-3 w-[3px] rounded-full", TONE[tone])} /> : null}
+          </div>
+          <div className="flex flex-col gap-0.5 px-3 py-2.5">
+            <span className="font-mono text-[13px] font-medium">{signal.code}</span>
+            <span className="text-[14px] leading-[1.45]">{signal.line}</span>
+          </div>
+        </div>
+      </div>
+      <dl className="flex flex-col gap-3">
+        <Fact label="The rule, as it ships">{thresholdFor(signal.id, rules)}</Fact>
+        {moves && now !== null ? (
+          <Fact label="What you can move">
+            {moves.label}: {formatThreshold(moves, now)} now, anywhere from {formatThreshold(moves, moves.min)} to {formatThreshold(moves, moves.max)}. A change is
+            previewed on last week&rsquo;s lists before it is saved.
+            {tone === "protect" ? " Only a protection officer changes a Protect signal." : ""}
+          </Fact>
+        ) : null}
+        <Fact label="What it leads to">
+          {tone === "keep"
+            ? "On its own it puts the player on Keep at Likely. With a second Keep signal, Very likely."
+            : serious
+              ? "It is marked serious: on its own it puts the player at Concern, and Concern locks them out of every promotion."
+              : "On its own, Watch. With a second signal, Concern, and Concern locks the player out of every promotion."}
+        </Fact>
+        {needs ? <Fact label="What it needs">{needs}</Fact> : null}
+      </dl>
+    </div>
+  );
+}
+
+/** What each signal notices, as lines in a ledger with the list's mark in the margin. Each opens to its rule. */
+function Signals({ tone, title, note, rows }: { tone: "keep" | "protect"; title: string; note: string; rows: SignalRow[] }) {
+  return (
+    <div className={LEDGER} data-testid={`signals-${tone}`}>
       <div className={cx("border-t-2 px-5 py-4", tone === "keep" ? "border-t-ochre" : "border-t-clay")}>
         <h3 className="text-[15px] font-semibold">{title}</h3>
-        <p className="text-[13px] text-ink-2">{note}</p>
+        <p className="text-[13px] text-ink-2">{note} Open one to see its rule.</p>
       </div>
       <ul>
-        {rows.map(([id, name, what]) => (
-          <li key={id} className="flex items-stretch border-t border-rule">
-            <div className="flex w-7 shrink-0 justify-center bg-sheet-2 pt-3.5" aria-hidden="true">
-              <span className={cx("h-3 w-[3px] rounded-full", TONE[tone])} />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-2.5">
-              <p className="text-[14px] font-medium">
-                {name} <span className="ml-1 font-mono text-[12px] font-normal text-ink-3">{id}</span>
-              </p>
-              <p className="text-[14px] leading-[1.45] text-ink-2">{what}</p>
-            </div>
+        {rows.map((signal) => (
+          <li key={signal.id} className="border-t border-rule">
+            <RowDialog
+              testId={`signal-${signal.id}`}
+              title={SIGNAL_NAME[signal.id]}
+              description={`${tone === "keep" ? "Keep" : "Protect"} signal ${signal.id}. ${signal.what}`}
+              margin={<span className={cx("h-3 w-[3px] rounded-full", TONE[tone])} />}
+              row={
+                <>
+                  <span className="text-[14px] font-medium">
+                    {SIGNAL_NAME[signal.id]} <span className="ml-1 font-mono text-[12px] font-normal text-ink-3">{signal.id}</span>
+                  </span>
+                  <span className="text-[14px] leading-[1.45] text-ink-2">{signal.what}</span>
+                </>
+              }
+            >
+              <SignalFacts tone={tone} signal={signal} />
+            </RowDialog>
           </li>
         ))}
       </ul>
@@ -141,27 +218,32 @@ function Lines({ rows, wide }: { rows: [string, string][]; wide?: boolean }) {
   );
 }
 
-const KEEP_SIGNALS: [string, string, string][] = [
-  ["K1", "Rhythm break", "Silent for more than twice the player's own usual gap between bets."],
-  ["K2", "Deposits shrinking", "Paying in less than half of what they did over the six weeks before."],
-  ["K3", "Failed deposits", "Two or more deposits failed this week and none has gone through since."],
-  ["K4", "Win and gone", "Withdrew almost everything after a win and has not bet since."],
-  ["K5", "Bonus and gone", "Finished a bonus and has not deposited in the week after."],
-  ["K6", "Missed the usual", "Skipped the league round or draw they play most weeks, twice running."],
-  ["K7", "New and stalled", "Registered, made one deposit and never made a second."],
+// Each line is the one Londa wrote for that planted player on the sample bookmaker, word for word.
+const KEEP_SIGNALS: SignalRow[] = [
+  { id: "K1", what: "Silent for more than twice the player's own usual gap between bets.", code: "P-90019", line: "Has not bet for 16 days. Usually bets every 4 days." },
+  { id: "K2", what: "Paying in less than half of what they did over the six weeks before.", code: "P-90004", line: "Deposits averaged R 60 over the last 14 days, down from R 150 in the six weeks before." },
+  { id: "K3", what: "Two or more deposits failed this week and none has gone through since.", code: "P-90005", line: "Had 2 deposits fail, the last on Sat 28 Nov, with no successful deposit since." },
+  { id: "K4", what: "Withdrew almost everything after a win and has not bet since.", code: "P-90003", line: "Withdrew R 1 500 on Sun 22 Nov after a win, about 94% of the estimated balance, and has not bet for 8 days." },
+  { id: "K5", what: "Finished a bonus and has not deposited in the week after.", code: "P-90006", line: "Met the wagering on a bonus on Fri 20 Nov and has not deposited in the 9 days since." },
+  { id: "K6", what: "Skipped the league round or draw they play most weeks, twice running.", code: "P-90007", line: "Bet on PSL most Saturdays, and missed the last two: Sat 21 Nov and Sat 28 Nov." },
+  { id: "K7", what: "Registered, made one deposit and never made a second.", code: "P-90002", line: "Registered on Tue 10 Nov, deposited once, and has not deposited again in 19 days." },
 ];
 
-const PROTECT_SIGNALS: [string, string, string][] = [
-  ["P1", "Deposits climbing", "The weekly total up by half or more, three weeks running."],
-  ["P2", "Deposit burst", "Many deposits in one day, far above the player's own usual."],
-  ["P3", "Depositing after losses", "Paying in again within minutes of the balance running out, again and again."],
-  ["P4", "Withdrawal reversed", "Cancelled their own withdrawals to keep playing."],
-  ["P5", "Night play", "A large share of play between midnight and five in the morning."],
-  ["P7", "Stakes climbing", "Staking double their usual, each product measured against itself."],
-  ["P9", "Long sittings", "Sittings of four hours or more, several times in a week."],
-  ["P11", "Chasing losses", "After a losing sitting, back within the hour at double the stake."],
-  ["P13", "Drift to casino", "A betting or numbers player whose stake has moved to casino games."],
-  ["P14", "Losses beyond usual", "A week's loss far above anything in the player's own history."],
+const PROTECT_SIGNALS: SignalRow[] = [
+  { id: "P1", what: "The weekly total up by half or more, three weeks running.", code: "P-90009", line: "Deposits rose three weeks running: R 400, then R 650, R 1 100 and R 1 800." },
+  { id: "P2", what: "Many deposits in one day, far above the player's own usual.", code: "P-90010", line: "Made 6 deposits on Sat 28 Nov. The usual is 1 on a day with deposits." },
+  { id: "P3", what: "Paying in again within minutes of the balance running out, again and again.", code: "P-90010", line: "Deposited within 30 minutes of the estimated balance running out, 4 times in the last 7 days." },
+  { id: "P4", what: "Cancelled their own withdrawals to keep playing.", code: "P-90011", line: "Cancelled 2 withdrawals in the last 14 days, on Fri 20 Nov and Thu 26 Nov." },
+  { id: "P5", what: "A large share of play between midnight and five in the morning.", code: "P-90029", line: "Played 8 hours of 14 hours between midnight and 05:00 over the last 14 days." },
+  { id: "P6", what: "A card or EFT deposit declined, then a voucher bought within the hour.", code: "P-90012", line: "A card deposit was declined and a voucher deposit followed within the hour, twice in the last 14 days." },
+  { id: "P7", what: "Staking double their usual, each product measured against itself.", code: "P-90030", line: "Median stake on slots was R 3 a round over the last 14 days, up from R 1 in the six weeks before." },
+  { id: "P8", what: "Raised or removed their own deposit limit more than once in a month.", code: "P-90019", line: "Raised or removed a deposit limit twice in the last 30 days, on Wed 4 Nov and Mon 9 Nov." },
+  { id: "P9", what: "Sittings of four hours or more, several times in a week.", code: "P-90023", line: "Sat for 4 hours or more 3 times in the last 7 days, the longest 4 hours 40 minutes." },
+  { id: "P11", what: "After a losing sitting, back within the hour at double the stake.", code: "P-90024", line: "Started again within the hour at double the stake a round or more after a losing sitting, 3 times in the last 14 days. The biggest loss before one was R 600." },
+  { id: "P12", what: "Hours of play at a pace no person can weigh up.", code: "P-90025", line: "Played 3 hours 40 minutes in the last 7 days at 15 rounds a minute." },
+  { id: "P13", what: "A betting or numbers player whose stake has moved to casino games.", code: "P-90026", line: "Casino games took 79% of the stake over the last 14 days (R 3 000), up from 0% in the six weeks before." },
+  { id: "P14", what: "A week's loss far above anything in the player's own history.", code: "P-90027", line: "Lost R 2 500 over the last 7 days, more than in any of the six weeks before. The usual week lost R 400." },
+  { id: "P15", what: "Time played climbing week after week.", code: "P-90028", line: "Time played rose three weeks running: 5 hours, then 7 hours 40 minutes, 11 hours 40 minutes and 17 hours 44 minutes." },
 ];
 
 const QUESTIONS: [string, string][] = [
@@ -527,7 +609,7 @@ export default async function Landing() {
         <Signals
           tone="protect"
           title="What Protect notices"
-          note="Ten of the fourteen signals in use. One is Watch. Two, or one marked serious, is Concern, and Concern locks the player."
+          note="Fourteen signals. One is Watch. Two, or one marked serious, is Concern, and Concern locks the player."
           rows={PROTECT_SIGNALS}
         />
         <div className="flex flex-col gap-6">

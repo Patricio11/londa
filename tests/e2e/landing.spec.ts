@@ -67,6 +67,25 @@ test("the marketing page's own controls do what they say", async ({ page }) => {
   await page.getByRole("button", { name: "Does Londa contact our players?" }).click();
   await expect(answer).toBeHidden();
 
+  // Every signal's line is a button that opens its rule, written from the rule set Londa ships with.
+  await expect(page.getByTestId("signals-keep").getByRole("button")).toHaveCount(7);
+  await expect(page.getByTestId("signals-protect").getByRole("button")).toHaveCount(14);
+  await page.getByTestId("signal-P4").click();
+  const dialog = page.getByRole("dialog", { name: "Withdrawal reversed" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("2 or more withdrawals cancelled by the player in 14 days.");
+  await expect(dialog).toContainText("Cancelled 2 withdrawals in the last 14 days, on Fri 20 Nov and Thu 26 Nov.");
+  await expect(dialog).toContainText("anywhere from 1 to 4");
+  await expect(dialog).toContainText("It is marked serious");
+  const inDialog = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(inDialog.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("signal-P4")).toBeFocused();
+  await page.getByTestId("signal-K6").click();
+  await expect(page.getByRole("dialog", { name: "Missed the usual" })).toContainText("On its own it puts the player on Keep at Likely.");
+  await page.getByRole("button", { name: "Close" }).click();
+
   // Asking about a pilot writes to the contact address. The demo opens from every pair of buttons.
   await expect(page.getByTestId("ask-pilot")).toHaveAttribute("href", /^mailto:info@londaza\.com\?subject=/);
   await page.getByTestId("open-demo-end").click();
