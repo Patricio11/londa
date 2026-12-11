@@ -6,7 +6,7 @@
 //   node scripts/landing-shots.mjs http://localhost:3211
 // It saves one promo list and generates the November draft pack on the way, as Lerato P would.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const BASE = process.argv[2] ?? "http://localhost:3211";
@@ -15,8 +15,8 @@ mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 
-async function open(theme) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+async function open(theme, width = 1280) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
   await page.goto(`${BASE}/desk`);
   await page.evaluate((t) => localStorage.setItem("londa-theme", t), theme);
@@ -79,8 +79,105 @@ for (const theme of ["light", "dark"]) {
   await page.addStyleTag({ content: "header.sticky, [data-testid=\"sample-ribbon\"] { position: static !important; }" });
   await page.locator('[data-page="1"]').screenshot({ path: `${OUT}/pack-${theme}.png` });
 
+  // The rest are taken with the bars that stick to the top held still, so none lies over a picture.
+  const still = () => page.addStyleTag({ content: "header.sticky, [data-testid=\"sample-ribbon\"] { position: static !important; }" });
+  const frame = async (path, height) => {
+    const box = await page.locator("#main").boundingBox();
+    await page.screenshot({ path, clip: { x: box.x + 16, y: box.y + 16, width: box.width - 32, height }, fullPage: true });
+  };
+
+  // One player: the reasons, the lock and the trace of what they did.
+  await page.goto(`${BASE}/players/P-90011`, { waitUntil: "networkidle" });
+  await still();
+  await frame(`${OUT}/player-${theme}.png`, 700);
+
+  // Messages sent: what the operator's own tool sent, read against the lock.
+  await page.goto(`${BASE}/sent`, { waitUntil: "networkidle" });
+  await still();
+  await frame(`${OUT}/sent-${theme}.png`, 640);
+
+  // The rules: every Keep signal, its threshold and its switch.
+  await page.goto(`${BASE}/rules`, { waitUntil: "networkidle" });
+  await still();
+  await page.locator("section", { has: page.getByRole("heading", { name: "Keep signals" }) }).first().screenshot({ path: `${OUT}/rules-${theme}.png` });
+
+  // Message drafts, one for each Keep reason.
+  await page.goto(`${BASE}/rules?tab=messages`, { waitUntil: "networkidle" });
+  await still();
+  await page.locator('section[aria-labelledby^="keep-drafts-"]').first().screenshot({ path: `${OUT}/drafts-${theme}.png` });
+
+  // Imports: every file, the dates it covers and what was set aside.
+  await page.goto(`${BASE}/imports`, { waitUntil: "networkidle" });
+  await still();
+  await frame(`${OUT}/imports-${theme}.png`, 720);
+
   await page.context().close();
 }
+
+// The same screens as a phone shows them. A wide picture shrunk to a phone's width cannot be read,
+// so a small screen is given these instead. The pack is a printed page and has no phone picture.
+for (const theme of ["light", "dark"]) {
+  const page = await open(theme, 390);
+  const quiet = () =>
+    page.addStyleTag({ content: "header.sticky, [data-testid=\"sample-ribbon\"] { position: static !important; } [data-testid=\"tab-bar\"] { display: none !important; }" });
+  const part = async (name, box, most) =>
+    page.screenshot({ path: `${OUT}/${name}-phone-${theme}.png`, clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, most) }, fullPage: true });
+  const inner = async () => {
+    const box = await page.locator("#main").boundingBox();
+    return { x: box.x + 12, y: box.y + 16, width: box.width - 24, height: 10000 };
+  };
+  const rowsBox = async (count) => {
+    const rows = page.getByTestId("player-row");
+    const a = await rows.nth(0).boundingBox();
+    const z = await rows.nth(count - 1).boundingBox();
+    return { x: a.x, y: a.y, width: a.width, height: z.y + z.height - a.y };
+  };
+
+  await page.goto(`${BASE}/desk`, { waitUntil: "networkidle" });
+  await page.screenshot({ path: `${OUT}/desk-phone-${theme}.png` });
+
+  await page.goto(`${BASE}/protect`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("reasons", await rowsBox(3), 900);
+
+  await page.goto(`${BASE}/keep`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("keep", await rowsBox(3), 900);
+
+  await page.goto(`${BASE}${listHref}`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("lock", await inner(), 700);
+
+  await page.goto(`${BASE}/players/P-90011`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("player", await inner(), 760);
+
+  await page.goto(`${BASE}/sent`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("sent", await inner(), 700);
+
+  await page.goto(`${BASE}/rules`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("rules", await page.locator("section", { has: page.getByRole("heading", { name: "Keep signals" }) }).first().boundingBox(), 720);
+
+  await page.goto(`${BASE}/rules?tab=messages`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("drafts", await page.locator('section[aria-labelledby^="keep-drafts-"]').first().boundingBox(), 640);
+
+  await page.goto(`${BASE}/imports`, { waitUntil: "networkidle" });
+  await quiet();
+  await part("imports", await inner(), 700);
+
+  await page.context().close();
+}
+
+// The page reads each picture's size from here, so a retaken picture is never stretched.
+const sizes = {};
+for (const file of readdirSync(OUT).filter((f) => f.endsWith("-light.png")).sort()) {
+  const png = readFileSync(`${OUT}/${file}`);
+  sizes[file.replace("-light.png", "")] = [Math.round(png.readUInt32BE(16) / 2), Math.round(png.readUInt32BE(20) / 2)];
+}
+writeFileSync(`${OUT}/shots.json`, JSON.stringify(sizes, null, 2) + "\n");
 
 await browser.close();
 console.log(`Saved to ${OUT}.`);

@@ -420,13 +420,23 @@ operator's data requires a reason and is visible in that operator's own audit lo
 
 ### Landing page (`/`)
 
-Left-aligned, in the product's own paper and ink. Above the headline, a line naming the kind of
-product and who it is for. The headline says what it does in one line. Beneath it, three short
-facts and the way to ask for a pilot. Then how a week goes, in three steps, and Keep with a real screen.
-Beneath it, a real Desk on sample data with the ribbon showing. Then three short sections, each
-with one real screen: the reason line, the lock, the evidence pack. Then who it is for, how the
-file import works, and one way to get in touch. No pricing until pricing is decided. No customer
-logos until there are customers. No statistics we did not measure.
+The marketing page. It has to tell a bookmaker who has never heard of Londa what it is, who it
+is for, what a week with it looks like and what it is worth, with nobody there to explain.
+Left-aligned, in the product's own paper and ink, and every picture a real screen on sample data
+with its caption saying so. A small screen is given the same screens as a phone shows them.
+
+In order: a line naming the kind of product and who it is for; the headline, which says what it
+does in one sentence; three short facts and the two ways forward (the demo, a pilot); a real
+Desk; the three questions it answers; how a week goes; Keep, what it notices and the drafts;
+results; Protect, what it notices and one player's page; the lock and the check on what was
+sent; the evidence pack; what each role gets; the rules; the files; the data; what Londa does
+not do; the pilot's sixty days; questions; and the way to get in touch.
+
+Lists are set as ledgers, with the list's mark in the margin, never as rows of icon cards. No
+pricing until pricing is decided. No customer logos until there are customers. No statistics we
+did not measure: the only figures are the product's own rules and what the sample screens show.
+The pictures and their sizes come from `scripts/landing-shots.mjs`, run again whenever a screen
+or the sample changes.
 
 ---
 

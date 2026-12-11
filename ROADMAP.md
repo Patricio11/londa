@@ -419,6 +419,15 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
 - [x] Keyboard pass and an automated accessibility sweep. 2026-12-04.
 - [x] The landing page, built from real screens with the ribbon showing. 2026-12-04. The
       contact address is still to be set.
+- [x] **The marketing page** (asked by the owner, 2026-12-09 and 2026-12-11). The landing page
+      rebuilt to explain Londa with nobody there to explain it: what it is and who it is for, the
+      three questions it answers, how a week goes, Keep, results, Protect, the lock, the pack, what
+      each role gets, the rules, the files, the data, what it does not do, the pilot's sixty days
+      and questions. Ten real screens, each also as a phone shows it, retaken by
+      `scripts/landing-shots.mjs`. `tests/e2e/landing.spec.ts` holds it at three widths in both
+      themes with an accessibility sweep. It says in public that the pilot is free for 60 days and
+      that a pilot is hosted in South Africa: both the owner's decisions, to confirm before the
+      address is given out. 2026-12-11.
 - [x] **Clocks on the Protect list.** Act now within 1 working day, Concern within 3, Watch
       within 5, in South African working days. A clock on every row, Due today and Overdue on
       the Desk, on time in the results and the pack. Shipped early, 2026-12-04
