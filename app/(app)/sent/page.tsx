@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LinkButton } from "@/components/ui/Button";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { LedgerLine } from "@/components/ui/LedgerLine";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime, formatDayWithYear } from "@/lib/format";
@@ -15,9 +18,19 @@ export const metadata: Metadata = { title: "Messages sent" };
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
 const HEAD = "border-b border-rule px-5 pt-4 pb-3.5";
 
-const CHANNEL: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "Email", app: "App", push: "Push", other: "Other" };
+const CHANNEL: Record<string, string> = {
+  sms: "SMS",
+  whatsapp: "WhatsApp",
+  email: "Email",
+  app: "App",
+  push: "Push",
+  other: "Other",
+};
 
-const LEVEL_WORD: Record<string, string> = { concern: "Concern", act_now: "Act now" };
+const LEVEL_WORD: Record<string, string> = {
+  concern: "Concern",
+  act_now: "Act now",
+};
 
 /** One sentence for each reason a message should not have gone, from the records as they stood when it was sent. */
 function why(b: Breach): string[] {
@@ -57,8 +70,8 @@ export default async function SentPage() {
     return (
       <>
         <p className="max-w-[720px] text-ink-2">
-          Londa sends nothing. Your own sending tool does. Import its file of what it sent, and to whom, and Londa names every
-          message that reached a player who was locked, self-excluded or without marketing consent when it was sent.
+          Londa sends nothing. Your own sending tool does. Import its file of what it sent, and to whom, and Londa names every message that reached a
+          player who was locked, self-excluded or without marketing consent when it was sent.
         </p>
         <EmptyState action={canImport ? <LinkButton href="/imports/new">Import a file</LinkButton> : null}>
           No file of messages sent has been imported.
@@ -75,17 +88,37 @@ export default async function SentPage() {
       <LedgerLine
         label="Messages sent"
         figures={[
-          { value: formatCount(check.messages), label: "messages read", testId: "count-messages" },
-          { value: formatCount(check.breaches.length), label: "reached a player held back", testId: "count-reached" },
-          { value: formatCount(check.byKind.locked), label: "locked", testId: "count-locked" },
-          { value: formatCount(check.byKind.self_excluded), label: "self-excluded", testId: "count-excluded" },
-          { value: formatCount(check.byKind.no_consent), label: "no marketing consent", testId: "count-no-consent" },
+          {
+            value: formatCount(check.messages),
+            label: "messages read",
+            testId: "count-messages",
+          },
+          {
+            value: formatCount(check.breaches.length),
+            label: "reached a player held back",
+            testId: "count-reached",
+          },
+          {
+            value: formatCount(check.byKind.locked),
+            label: "locked",
+            testId: "count-locked",
+          },
+          {
+            value: formatCount(check.byKind.self_excluded),
+            label: "self-excluded",
+            testId: "count-excluded",
+          },
+          {
+            value: formatCount(check.byKind.no_consent),
+            label: "no marketing consent",
+            testId: "count-no-consent",
+          },
         ]}
       />
       <p className="max-w-[720px] text-ink-2">
-        Every message your sending tool says it sent from {span}, read against how each player stood at the moment it went out.
-        A Protect lock holds from the Monday its list was for. A self-exclusion holds from the moment the player asked. A
-        service message needs no marketing consent, but should never reach a locked or excluded player.
+        Every message your sending tool says it sent from {span}, read against how each player stood at the moment it went out. A Protect lock holds
+        from the Monday its list was for. A self-exclusion holds from the moment the player asked. A service message needs no marketing consent, but
+        should never reach a locked or excluded player.
       </p>
 
       <section className={PANEL} aria-label="Messages that reached a player held back" data-testid="breaches">
@@ -108,25 +141,98 @@ export default async function SentPage() {
                 <th scope="col">Channel</th>
                 <th scope="col">Held back as</th>
                 <th scope="col">Why</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {check.breaches.map((b) => (
-                <tr key={b.sendId} data-send={b.sendId} data-code={b.playerCode} data-breaches={b.breaches.join(" ")}>
+                <DetailRow
+                  key={b.sendId}
+                  data-send={b.sendId}
+                  data-code={b.playerCode}
+                  data-breaches={b.breaches.join(" ")}
+                  kind="Message sent"
+                  mono
+                  tone="protect"
+                  stamp={<Stamp tone="protect">Reached a player held back</Stamp>}
+                  title={b.sendId}
+                  description={`Sent to ${b.playerCode}, who was held back when it went out.`}
+                  foot={
+                    <>
+                      <LinkButton href={`/players/${encodeURIComponent(b.playerCode)}`} prefetch={false} variant="primary">
+                        Open the player&rsquo;s page
+                      </LinkButton>
+                    </>
+                  }
+                  opens={`Details of message ${b.sendId} to ${b.playerCode}`}
+                  detail={
+                    <>
+                      <Facts
+                        rows={[
+                          [
+                            "Player",
+                            <span key="p" className="font-mono text-[13px] font-medium">
+                              {b.playerCode}
+                            </span>,
+                          ],
+                          [
+                            "Sent",
+                            <span key="s" className="font-mono text-[13px]">
+                              {formatDateTime(b.sentAt)}
+                            </span>,
+                          ],
+                          ["Campaign", b.campaign],
+                          ["Channel", CHANNEL[b.channel] ?? b.channel],
+                          ["Purpose", b.purpose ?? "None given in the file, so it is read as marketing."],
+                          [
+                            "Held back as",
+                            <span key="h" className="font-medium">
+                              {b.breaches.map((k) => BREACH_LABEL[k]).join(", ")}
+                            </span>,
+                          ],
+                          [
+                            "Why",
+                            <ul key="w" className="flex flex-col gap-1">
+                              {why(b).map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>,
+                          ],
+                        ]}
+                      />
+                      <FactsNote>
+                        This is how the player stood at the moment the message went out, not how they stand today. Take it up with whoever runs the
+                        campaign: Londa did not send it and cannot recall it.
+                      </FactsNote>
+                    </>
+                  }
+                >
                   <td data-lead>
-                    <Link href={`/players/${encodeURIComponent(b.playerCode)}`} prefetch={false} className="font-mono font-medium whitespace-nowrap hover:text-blue">
+                    <Link
+                      href={`/players/${encodeURIComponent(b.playerCode)}`}
+                      prefetch={false}
+                      className="font-mono font-medium whitespace-nowrap hover:text-blue"
+                    >
                       {b.playerCode}
                     </Link>
                   </td>
-                  <td data-label="Sent" className="font-mono text-[13px]">{formatDateTime(b.sentAt)}</td>
-                  <td data-label="Message" className="font-mono text-[13px] whitespace-nowrap">{b.sendId}</td>
+                  <td data-label="Sent" className="font-mono text-[13px]">
+                    {formatDateTime(b.sentAt)}
+                  </td>
+                  <td data-label="Message" className="font-mono text-[13px] whitespace-nowrap">
+                    {b.sendId}
+                  </td>
                   <td data-label="Campaign">{b.campaign}</td>
                   <td data-label="Channel">
                     {CHANNEL[b.channel] ?? b.channel}, {b.purpose ?? "no purpose given"}
                   </td>
-                  <td data-label="Held back as" className="font-medium">{b.breaches.map((k) => BREACH_LABEL[k]).join(", ")}</td>
-                  <td data-label="Why" className="text-ink-2">{why(b).join(" ")}</td>
-                </tr>
+                  <td data-label="Held back as" className="font-medium">
+                    {b.breaches.map((k) => BREACH_LABEL[k]).join(", ")}
+                  </td>
+                  <td data-label="Why" className="text-ink-2">
+                    {why(b).join(" ")}
+                  </td>
+                </DetailRow>
               ))}
             </tbody>
           </table>

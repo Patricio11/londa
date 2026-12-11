@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoRow } from "@/components/ui/DetailRow";
 import Link from "next/link";
 import { BillingTabs } from "@/components/billing/BillingTabs";
 import { EmptyState } from "@/components/ui/State";
@@ -103,7 +104,7 @@ export default async function BillingPage() {
                 const owed = invoices.filter((i) => i.orgId === o.id && i.status === "issued");
                 const late = owed.filter((i) => isOverdue(i, today)).length;
                 return (
-                  <tr key={o.id} data-operator={o.name} data-stage={s?.stage ?? "none"}>
+                  <GoRow key={o.id} href={`/platform/operators/${o.id}#billing`} data-operator={o.name} data-stage={s?.stage ?? "none"}>
                     <td data-lead>
                       <Link href={`/platform/operators/${o.id}#billing`} className="font-medium text-blue hover:text-blue-press">
                         {o.name}
@@ -153,7 +154,7 @@ export default async function BillingPage() {
                         </>
                       )}
                     </td>
-                  </tr>
+                  </GoRow>
                 );
               })}
             </tbody>

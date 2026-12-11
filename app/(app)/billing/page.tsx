@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { BlockedState } from "@/components/ui/State";
 import { invoicesOf, isOverdue } from "@/lib/billing/invoices";
 import { getConfig, getStanding, listPlans, listUsage } from "@/lib/billing/store";
@@ -70,7 +71,7 @@ export default async function OperatorBillingPage() {
             </thead>
             <tbody>
               {invoices.map((i) => (
-                <tr key={i.id} data-status={i.status}>
+                <GoRow key={i.id} href={`/billing/invoices/${i.id}`} data-status={i.status}>
                   <td data-lead>
                     <Link href={`/billing/invoices/${i.id}`} className="font-mono font-medium text-blue hover:text-blue-press">
                       {i.number}
@@ -87,7 +88,7 @@ export default async function OperatorBillingPage() {
                           ? `To be paid by ${formatDayWithYear(dayFromIso(i.dueDay))}`
                           : INVOICE_STATUS[i.status]}
                   </td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>

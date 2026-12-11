@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoRow } from "@/components/ui/DetailRow";
 import Link from "next/link";
 import { RecordBreachButton } from "@/components/admin/BreachControls";
 import { EmptyState } from "@/components/ui/State";
@@ -51,7 +52,7 @@ export default async function BreachesPage() {
             </thead>
             <tbody>
               {breaches.map((b) => (
-                <tr key={b.id} data-breach={b.ref} data-status={b.status}>
+                <GoRow key={b.id} href={`/platform/breaches/${b.id}`} data-breach={b.ref} data-status={b.status}>
                   <td data-lead>
                     <Link href={`/platform/breaches/${b.id}`} className="font-medium text-blue hover:text-blue-press">
                       <span className="font-mono text-[13px]">{b.ref}</span> {b.title}
@@ -61,7 +62,7 @@ export default async function BreachesPage() {
                   <td data-label="Found">{formatDateTime(b.foundAt)}</td>
                   <td data-label="Operators">{b.operators.map((o) => o.name).join(", ") || <span className="text-ink-3">None named</span>}</td>
                   <td data-label="People">{b.people}</td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { listImports } from "@/db/queries/imports";
 import { FileStatements } from "@/components/imports/FileStatements";
 import { LinkButton } from "@/components/ui/Button";
@@ -67,7 +68,7 @@ export default async function ImportsPage() {
                 const committed = r.status === "committed";
                 const open = r.status === "uploaded" || r.status === "checked";
                 return (
-                  <tr key={r.id} data-status={r.status}>
+                  <GoRow key={r.id} href={`/imports/${r.id}`} data-status={r.status}>
                     <td data-lead>
                       <Link href={`/imports/${r.id}`} className="font-medium text-blue hover:text-blue-press">
                         {isFileKind(r.kind) ? KIND_LABEL[r.kind] : "Unknown kind"}
@@ -93,7 +94,7 @@ export default async function ImportsPage() {
                         <span className={r.status === "refused" ? "font-semibold" : undefined}>{STATUS_WORD[r.status] ?? r.status}</span>
                       )}
                     </td>
-                  </tr>
+                  </GoRow>
                 );
               })}
             </tbody>

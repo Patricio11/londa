@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime } from "@/lib/format";
@@ -47,7 +48,7 @@ export default async function EvidencePage() {
             </thead>
             <tbody>
               {months.map(({ month, weeks, pack }) => (
-                <tr key={month.id} data-month={month.id} data-state={pack?.hash ? "signed" : pack ? "draft" : "none"}>
+                <GoRow key={month.id} href={`/evidence/${month.id}`} data-month={month.id} data-state={pack?.hash ? "signed" : pack ? "draft" : "none"}>
                   <td data-lead>
                     <Link href={`/evidence/${month.id}`} className="font-medium text-blue hover:text-blue-press">
                       {month.label}
@@ -76,7 +77,7 @@ export default async function EvidencePage() {
                       <span className="text-ink-3">Not signed</span>
                     )}
                   </td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>

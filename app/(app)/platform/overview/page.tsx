@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoRow } from "@/components/ui/DetailRow";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getClock } from "@/lib/clock";
@@ -117,7 +118,7 @@ export default async function PlatformOverview() {
             </thead>
             <tbody>
               {live.map((o) => (
-                <tr key={o.op.id} data-operator={o.op.name}>
+                <GoRow key={o.op.id} href={`/platform/operators/${o.op.id}`} data-operator={o.op.name}>
                   <td data-lead>
                     <Link href={`/platform/operators/${o.op.id}`} className="font-medium text-blue hover:text-blue-press">{o.op.name}</Link>
                     {o.op.status === "active" ? null : <span className="block text-[12px] font-medium">{STATUS_WORDS[o.op.status] ?? o.op.status}</span>}
@@ -129,7 +130,7 @@ export default async function PlatformOverview() {
                   <td data-label="Keep" className="num">{formatCount(o.keep)}</td>
                   <td data-label="Protect" className="num">{formatCount(o.protect)}</td>
                   <td data-label="Locked" className="num">{formatCount(o.locked)}</td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>
@@ -161,7 +162,7 @@ export default async function PlatformOverview() {
             </thead>
             <tbody>
               {live.map((o) => (
-                <tr key={o.op.id} data-operator={o.op.name}>
+                <GoRow key={o.op.id} href={`/platform/operators/${o.op.id}`} data-operator={o.op.name}>
                   <td data-lead className="font-medium">{o.op.name}</td>
                   <td data-label="Staff" className="num">{formatCount(o.op.staff)}</td>
                   <td data-label="Sign-ins" className="num">{formatCount(o.signIns)}</td>
@@ -172,7 +173,7 @@ export default async function PlatformOverview() {
                   <td data-label="Packs signed, ever" className="num">{formatCount(o.packsSigned)}</td>
                   <td data-label="Work failed" className={o.jobsFailed ? "num font-medium" : "num"}>{formatCount(o.jobsFailed)}</td>
                   <td data-label="Connectors on" className="num">{formatCount(o.connectorsOn)}</td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState, EmptyState } from "@/components/ui/State";
 import { formatCount, formatDateTime } from "@/lib/format";
@@ -59,7 +60,7 @@ export default async function ListsPage() {
               {lists.map((l) => {
                 const held = heldLines(l.heldBack);
                 return (
-                  <tr key={l.id} data-list={l.name}>
+                  <GoRow key={l.id} href={`/lists/${l.id}`} data-list={l.name}>
                     <td data-lead>
                       <Link href={`/lists/${l.id}`} className="font-medium text-blue hover:text-blue-press">
                         {l.name}
@@ -84,7 +85,7 @@ export default async function ListsPage() {
                         <span className="text-ink-3">Not yet</span>
                       )}
                     </td>
-                  </tr>
+                  </GoRow>
                 );
               })}
             </tbody>

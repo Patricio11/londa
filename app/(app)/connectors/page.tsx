@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AskConnectorButton, ChangeKeyButton, ConnectorSwitch, LookNowButton, PullForm, ScheduleForm, TestPullButton } from "@/components/connectors/ConnectorControls";
@@ -204,13 +207,49 @@ async function ConnectorPanel({ c, orgId, box }: { c: Connector; orgId: string; 
                 <th scope="col">Read</th>
                 <th scope="col" className="num">Size</th>
                 <th scope="col">What became of it</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {files.map((f) => {
                 const o = outcome(f);
                 return (
-                  <tr key={f.id} data-file={f.name} data-status={f.status}>
+                  <DetailRow
+                    key={f.id}
+                    data-file={f.name}
+                    data-status={f.status}
+                    kind="File read"
+                    title={f.name}
+                    mono
+                    description={`Read from ${c.name} on ${formatDateTime(f.at)}.`}
+                    tone={o.strong ? "protect" : "plain"}
+                    stamp={<Stamp tone={o.strong ? "protect" : "plain"}>{o.words}</Stamp>}
+                    opens={`Details of the file ${f.name}`}
+                    foot={
+                      f.importId && (o.open || f.importStatus === "committed") ? (
+                        <LinkButton href={`/imports/${f.importId}`} variant="primary">
+                          {o.open ? "Finish it on the Imports screen" : "Open the import"}
+                        </LinkButton>
+                      ) : undefined
+                    }
+                    detail={
+                      <>
+                        <Facts
+                          rows={[
+                            ["Connector", c.name],
+                            ["Kind of file", f.importKind && isFileKind(f.importKind) ? KIND_LABEL[f.importKind] : "Not worked out"],
+                            ["Read", <span key="r" className="font-mono text-[13px]">{formatDateTime(f.at)}</span>],
+                            ["Size", <span key="s" className="font-mono text-[13px]">{bytes(f.size)}</span>],
+                            ["What became of it", <span key="o" className="font-medium">{o.words}</span>],
+                            ["Rows added", f.importStatus === "committed" ? <span key="a" className="font-mono text-[13px]">{formatCount(f.rowsAdded ?? 0)}</span> : null],
+                            ["Rows updated", f.importStatus === "committed" ? <span key="u" className="font-mono text-[13px]">{formatCount(f.rowsUpdated ?? 0)}</span> : null],
+                            ["Rows set aside", f.importStatus === "committed" ? <span key="x" className="font-mono text-[13px]">{formatCount(f.rowsSetAside ?? 0)}</span> : null],
+                          ]}
+                        />
+                        {f.note && f.importStatus !== "committed" && f.importStatus !== "abandoned" ? <FactsNote>{f.note}</FactsNote> : null}
+                      </>
+                    }
+                  >
                     <td data-lead>
                       <span className="font-mono text-[13px] break-all">{f.name}</span>
                       {f.importKind && isFileKind(f.importKind) ? <span className="block text-[12px] text-ink-3">{KIND_LABEL[f.importKind]}</span> : null}
@@ -231,7 +270,7 @@ async function ConnectorPanel({ c, orgId, box }: { c: Connector; orgId: string; 
                         </Link>
                       ) : null}
                     </td>
-                  </tr>
+                  </DetailRow>
                 );
               })}
             </tbody>

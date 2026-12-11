@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { countPlayers, listPlayers, PLAYER_SORTS, type PlayerListRow, type PlayerSort } from "@/db/queries/players";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { LedgerLine } from "@/components/ui/LedgerLine";
@@ -184,7 +185,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                 const reason = lockReason(r);
                 const last = r.lastActiveDay ? localDayOf(new Date(`${r.lastActiveDay}T12:00:00+02:00`)) : null;
                 return (
-                  <tr key={r.playerCode} data-code={r.playerCode} data-locked={reason ? "true" : "false"}>
+                  <GoRow key={r.playerCode} href={`/players/${encodeURIComponent(r.playerCode)}`} data-code={r.playerCode} data-locked={reason ? "true" : "false"}>
                     <td data-lead>
                       <Link href={`/players/${encodeURIComponent(r.playerCode)}`} prefetch={false} className="font-mono font-medium hover:text-blue" data-testid="player-link">
                         {r.playerCode}
@@ -204,7 +205,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                     </td>
                     <td data-label="Products">{r.products.map((p) => PRODUCT_LABEL[productOf(p)]).join(", ")}</td>
                     <td data-label="Lock">{reason ? <LockTag reason={reason} side="left" /> : <span className="text-ink-3">Not locked</span>}</td>
-                  </tr>
+                  </GoRow>
                 );
               })}
             </tbody>

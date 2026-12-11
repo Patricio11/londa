@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { countConsent, listConsent } from "@/db/queries/standing";
 import { Button, LinkButton } from "@/components/ui/Button";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { HiddenField } from "@/components/ui/HiddenField";
 import { LedgerLine } from "@/components/ui/LedgerLine";
 import { Pager } from "@/components/ui/Pager";
@@ -17,7 +20,13 @@ import { askForRole, signedInWords } from "@/lib/role-words";
 export const metadata: Metadata = { title: "Consent" };
 
 const PAGE_SIZE = 50;
-const CHANNEL: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "Email", app: "App", none: "None given" };
+const CHANNEL: Record<string, string> = {
+  sms: "SMS",
+  whatsapp: "WhatsApp",
+  email: "Email",
+  app: "App",
+  none: "None given",
+};
 const STATES = [
   { value: "all", label: "Everyone" },
   { value: "in", label: "Opted in" },
@@ -56,8 +65,8 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     return (
       <section className="rounded-panel border border-rule bg-sheet px-5 py-4" data-testid="consent-empty">
         <EmptyState>
-          No players file has been imported yet. Once it is, this ledger shows who has opted in to marketing, by which channel,
-          when, and the file that said so.
+          No players file has been imported yet. Once it is, this ledger shows who has opted in to marketing, by which channel, when, and the file
+          that said so.
         </EmptyState>
       </section>
     );
@@ -72,14 +81,22 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
       <LedgerLine
         label="Consent"
         figures={[
-          { value: formatCount(counts.optedIn), label: "opted in", testId: "count-opted-in" },
-          { value: formatCount(counts.players - counts.optedIn), label: "not opted in", testId: "count-not-opted-in" },
+          {
+            value: formatCount(counts.optedIn),
+            label: "opted in",
+            testId: "count-opted-in",
+          },
+          {
+            value: formatCount(counts.players - counts.optedIn),
+            label: "not opted in",
+            testId: "count-not-opted-in",
+          },
           { value: formatCount(counts.players), label: "players in the file" },
         ]}
       />
       <p className="max-w-[720px] text-ink-2">
-        A player with no opt-in on record is never put on a promo list and cannot be marked contacted. A missing record is read
-        as no consent. The players file is a snapshot, so a change is known from the import it was first seen in.
+        A player with no opt-in on record is never put on a promo list and cannot be marked contacted. A missing record is read as no consent. The
+        players file is a snapshot, so a change is known from the import it was first seen in.
       </p>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -88,13 +105,22 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
           <SearchField name="q" label="Search the ledger by player code" placeholder="Search by player code" defaultValue={q} className="flex-1" />
           <Button type="submit">Search</Button>
         </form>
-        <Segmented label="Consent state" testId="consent-state-filter" segments={STATES.map((s) => ({ label: s.label, href: href({ state: s.value }), current: s.value === state }))} />
+        <Segmented
+          label="Consent state"
+          testId="consent-state-filter"
+          segments={STATES.map((s) => ({
+            label: s.label,
+            href: href({ state: s.value }),
+            current: s.value === state,
+          }))}
+        />
       </div>
 
       {q ? (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
           <span>
-            {formatCount(list.total)} {list.total === 1 ? "player code contains" : "player codes contain"} <span className="font-mono font-medium text-ink">{q}</span>.
+            {formatCount(list.total)} {list.total === 1 ? "player code contains" : "player codes contain"}{" "}
+            <span className="font-mono font-medium text-ink">{q}</span>.
           </span>
           <Link href={state === "all" ? "/consent" : `/consent?state=${state}`} className="font-medium text-blue hover:text-blue-press">
             Show everyone
@@ -116,11 +142,82 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
                 <th scope="col">Channel</th>
                 <th scope="col">Opted in on</th>
                 <th scope="col">First seen in</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {list.rows.map((r) => (
-                <tr key={r.playerCode} data-code={r.playerCode} data-opted-in={r.optedIn ? "true" : "false"}>
+                <DetailRow
+                  key={r.playerCode}
+                  data-code={r.playerCode}
+                  data-opted-in={r.optedIn ? "true" : "false"}
+                  kind="Marketing consent"
+                  mono
+                  tone={r.optedIn ? "plain" : "lock"}
+                  stamp={<Stamp tone={r.optedIn ? "plain" : "lock"}>{r.optedIn ? "Opted in" : "Held back"}</Stamp>}
+                  title={r.playerCode}
+                  description="As the players file carries it. Londa records consent, it does not collect it."
+                  foot={
+                    <>
+                      <LinkButton href={`/players/${encodeURIComponent(r.playerCode)}`} prefetch={false} variant="primary">
+                        Open the player&rsquo;s page
+                      </LinkButton>
+                    </>
+                  }
+                  opens={`Details of the marketing consent of ${r.playerCode}`}
+                  detail={
+                    <>
+                      <Facts
+                        rows={[
+                          [
+                            "Player",
+                            <span key="p" className="font-mono text-[13px] font-medium">
+                              {r.playerCode}
+                            </span>,
+                          ],
+                          [
+                            "Marketing",
+                            <span key="m" className="font-medium">
+                              {r.optedIn ? "Opted in" : "Not opted in"}
+                            </span>,
+                          ],
+                          ["Channel", r.optedIn ? (CHANNEL[r.channel] ?? r.channel) : null],
+                          [
+                            "Opted in on",
+                            r.optedIn && r.optInAt ? (
+                              <span key="o" className="font-mono text-[13px]">
+                                {formatDayWithYear(localDayOf(r.optInAt))}
+                              </span>
+                            ) : null,
+                          ],
+                          [
+                            "Changed",
+                            r.changes === 0
+                              ? "Never, across the files imported"
+                              : r.changes === 1
+                                ? "Once, across the files imported"
+                                : `${r.changes} times, across the files imported`,
+                          ],
+                          [
+                            "First seen in",
+                            r.sourceFile && r.sourceAt ? (
+                              <span key="f">
+                                <span className="font-mono text-[13px]">{r.sourceFile}</span>, imported {formatDayWithYear(localDayOf(r.sourceAt))}
+                              </span>
+                            ) : (
+                              "Not recorded"
+                            ),
+                          ],
+                        ]}
+                      />
+                      <FactsNote>
+                        {r.optedIn
+                          ? "This player may be sent marketing, unless a lock, a self-exclusion or a break holds them back."
+                          : "Without an opt-in on record this player is held back from every promotional list and export. Not having opted out is not consent."}
+                      </FactsNote>
+                    </>
+                  }
+                >
                   <td data-lead>
                     <Link href={`/players/${encodeURIComponent(r.playerCode)}`} prefetch={false} className="font-mono font-medium hover:text-blue">
                       {r.playerCode}
@@ -128,10 +225,14 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
                   </td>
                   <td data-label="Marketing" className={r.optedIn ? "" : "font-medium"}>
                     {r.optedIn ? "Opted in" : "Not opted in"}
-                    {r.changes > 0 ? <span className="ml-2 text-[12px] font-normal text-ink-3">changed {r.changes === 1 ? "once" : `${r.changes} times`}</span> : null}
+                    {r.changes > 0 ? (
+                      <span className="ml-2 text-[12px] font-normal text-ink-3">changed {r.changes === 1 ? "once" : `${r.changes} times`}</span>
+                    ) : null}
                   </td>
                   <td data-label="Channel">{r.optedIn ? (CHANNEL[r.channel] ?? r.channel) : ""}</td>
-                  <td data-label="Opted in on" className="font-mono text-[13px]">{r.optedIn && r.optInAt ? formatDayWithYear(localDayOf(r.optInAt)) : ""}</td>
+                  <td data-label="Opted in on" className="font-mono text-[13px]">
+                    {r.optedIn && r.optInAt ? formatDayWithYear(localDayOf(r.optInAt)) : ""}
+                  </td>
                   <td data-label="First seen in">
                     {r.sourceFile && r.sourceAt ? (
                       <>
@@ -142,14 +243,16 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
                       <span className="text-ink-3">Not recorded</span>
                     )}
                   </td>
-                </tr>
+                </DetailRow>
               ))}
             </tbody>
           </table>
         </section>
       )}
 
-      {list.total > 0 ? <Pager page={page} pageSize={PAGE_SIZE} total={list.total} noun="players" nounOne="player" hrefFor={(n) => href({ page: n })} /> : null}
+      {list.total > 0 ? (
+        <Pager page={page} pageSize={PAGE_SIZE} total={list.total} noun="players" nounOne="player" hrefFor={(n) => href({ page: n })} />
+      ) : null}
     </>
   );
 }

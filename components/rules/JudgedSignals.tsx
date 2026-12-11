@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { LinkButton } from "@/components/ui/Button";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { SIGNAL_NAME } from "@/lib/engine/rules";
 import { PROTECT_SIGNALS, type SignalId } from "@/lib/engine/types";
 import { formatCount } from "@/lib/format";
@@ -6,6 +9,44 @@ import { addTallies, bySignal, judgedOf, MIN_JUDGED, shareRight, shareWords, typ
 import { judgedTallies } from "@/lib/work/verdicts";
 
 const PANEL = "overflow-hidden rounded-panel border border-rule bg-sheet";
+
+function judged(t: Tally, version?: number) {
+  const share = shareRight(t);
+  const name = SIGNAL_NAME[t.signalId as SignalId] ?? t.signalId;
+  return {
+    kind: "Signal, as judged",
+    title: name,
+    description: version === undefined ? `${t.signalId}, under every version of the rules together.` : `${t.signalId}, under version ${version} of the rules.`,
+    tone: "protect" as const,
+    opens: version === undefined ? `How ${name} has been judged` : `How ${name} was judged under version ${version}`,
+    foot: (
+      <>
+        <LinkButton href="/rules">Its threshold</LinkButton>
+        <LinkButton href="/protect?tab=judge" variant="primary">
+          Judge the flags
+        </LinkButton>
+      </>
+    ),
+    detail: (
+      <>
+        <Facts
+          rows={[
+            ["Flagged", <span key="f" className="font-mono text-[13px]">{formatCount(t.flagged)}</span>],
+            ["Judged", <span key="j" className="font-mono text-[13px]">{formatCount(judgedOf(t))}</span>],
+            ["Right", <span key="r" className="font-mono text-[13px]">{formatCount(t.right)}</span>],
+            ["Noise", <span key="n" className="font-mono text-[13px]">{formatCount(t.noise)}</span>],
+            ["Not sure", <span key="u" className="font-mono text-[13px]">{formatCount(t.unsure)}</span>],
+            ["Right, of right and noise", <span key="s" className="font-medium">{shareWords(share)}</span>],
+          ]}
+        />
+        <FactsNote>
+          Right: {VERDICT_MEANS.right} Noise: {VERDICT_MEANS.noise} A signal that is mostly noise wants a stricter threshold. One that is mostly right may be
+          missing players, and could be loosened.
+        </FactsNote>
+      </>
+    ),
+  };
+}
 
 function Cells({ t }: { t: Tally }) {
   const share = shareRight(t);
@@ -74,17 +115,18 @@ export async function JudgedSignals({ orgId, version }: { orgId: string; version
                 <th scope="col" className="num">Noise</th>
                 <th scope="col" className="num">Not sure</th>
                 <th scope="col">Right, of right and noise</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {signals.map((t) => (
-                <tr key={t.signalId} data-signal={t.signalId}>
+                <DetailRow key={t.signalId} data-signal={t.signalId} {...judged(t)}>
                   <td data-lead>
                     <span className="font-medium">{SIGNAL_NAME[t.signalId as SignalId] ?? t.signalId}</span>
                     <span className="ml-2 font-mono text-[12px] text-ink-3">{t.signalId}</span>
                   </td>
                   <Cells t={t} />
-                </tr>
+                </DetailRow>
               ))}
             </tbody>
           </table>
@@ -108,6 +150,7 @@ export async function JudgedSignals({ orgId, version }: { orgId: string; version
                 <th scope="col" className="num">Noise</th>
                 <th scope="col" className="num">Not sure</th>
                 <th scope="col">Right, of right and noise</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
@@ -116,13 +159,13 @@ export async function JudgedSignals({ orgId, version }: { orgId: string; version
                   .map((v) => tallies.find((t) => t.signalId === s.signalId && t.version === v))
                   .filter((t): t is Tally => Boolean(t))
                   .map((t) => (
-                    <tr key={`${t.signalId}-${t.version}`} data-signal={t.signalId} data-version={t.version}>
+                    <DetailRow key={`${t.signalId}-${t.version}`} data-signal={t.signalId} data-version={t.version} {...judged(t, t.version)}>
                       <td data-lead>
                         <span className="font-medium">{SIGNAL_NAME[t.signalId as SignalId] ?? t.signalId}</span>
                       </td>
                       <td data-label="Rules">Version {t.version}</td>
                       <Cells t={t} />
-                    </tr>
+                    </DetailRow>
                   )),
               )}
             </tbody>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoRow } from "@/components/ui/DetailRow";
 import Link from "next/link";
 import { CreateOperatorButton } from "@/components/admin/PlatformControls";
 import { EmptyState } from "@/components/ui/State";
@@ -45,7 +46,7 @@ export default async function OperatorsPage() {
             </thead>
             <tbody>
               {operators.map((o) => (
-                <tr key={o.id} data-operator={o.name} data-status={o.status}>
+                <GoRow key={o.id} href={`/platform/operators/${o.id}`} data-operator={o.name} data-status={o.status}>
                   <td data-lead>
                     <Link href={`/platform/operators/${o.id}`} className="font-medium text-blue hover:text-blue-press">
                       {o.name}
@@ -59,7 +60,7 @@ export default async function OperatorsPage() {
                   </td>
                   <td data-label="Staff" className="font-mono">{formatCount(o.staff)}</td>
                   <td data-label="Added" className="font-mono text-[13px]">{formatDateTime(o.createdAt)}</td>
-                </tr>
+                </GoRow>
               ))}
             </tbody>
           </table>

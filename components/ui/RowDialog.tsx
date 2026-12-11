@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
+import { Dialog, DialogTrigger, RecordContent, type RecordTone } from "@/components/ui/Dialog";
 
 /**
  * A line in a ledger that opens to say more about itself. The whole line is the button: it
@@ -11,11 +11,19 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
 export function RowDialog({
   margin,
   row,
+  kind,
   title,
   description,
+  tone,
+  marks,
+  stamp,
   children,
   testId,
 }: {
+  kind: string;
+  tone?: RecordTone;
+  marks?: number;
+  stamp?: ReactNode;
   /** What sits in the margin column: the list's mark. */
   margin: ReactNode;
   /** The line itself. */
@@ -44,9 +52,9 @@ export function RowDialog({
           </span>
         </button>
       </DialogTrigger>
-      <DialogContent title={title} description={description}>
+      <RecordContent kind={kind} title={title} description={description} tone={tone} marks={marks} stamp={stamp}>
         {children}
-      </DialogContent>
+      </RecordContent>
     </Dialog>
   );
 }

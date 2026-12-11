@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { CheckConnectorsNowButton, CheckRhythmNowButton } from "@/components/admin/ConnectorSetup";
 import { getClock } from "@/lib/clock";
 import { formatCount, formatDateTime } from "@/lib/format";
@@ -53,11 +56,42 @@ export default async function WorkPage() {
                 <th scope="col">Asked by</th>
                 <th scope="col">Asked</th>
                 <th scope="col">Ended</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {ordered.map((w) => (
-                <tr key={w.id} data-status={w.status}>
+                <DetailRow
+                  key={w.id}
+                  data-status={w.status}
+                  kind="Background work"
+                  title={WORK_KIND[w.kind] ?? w.kind}
+                  description={`For ${nameOf.get(w.orgId) ?? "Londa"}, asked by ${w.by}.`}
+                  tone={w.status === "failed" ? "protect" : "plain"}
+                  stamp={<Stamp tone={w.status === "failed" ? "protect" : "plain"}>{WORK_STATUS[w.status] ?? w.status}</Stamp>}
+                  opens={`Details of ${WORK_KIND[w.kind] ?? w.kind} for ${nameOf.get(w.orgId) ?? "Londa"}`}
+                  detail={
+                    <>
+                      <Facts
+                        rows={[
+                          ["Operator", nameOf.get(w.orgId) ?? "Londa"],
+                          ["State", WORK_STATUS[w.status] ?? w.status],
+                          ["Started", w.attempts > 1 ? `${w.attempts} times` : "Once"],
+                          ["Step", w.status === "done" || w.status === "failed" ? null : w.step],
+                          ["What failed", w.status === "failed" ? <span key="e" className="font-medium">{w.error}</span> : null],
+                          ["Asked by", w.by],
+                          ["Asked", <span key="a" className="font-mono text-[13px]">{formatDateTime(w.createdAt)}</span>],
+                          ["Ended", w.finishedAt ? <span key="f" className="font-mono text-[13px]">{formatDateTime(w.finishedAt)}</span> : "Not yet"],
+                        ]}
+                      />
+                      <FactsNote>
+                        {w.status === "failed"
+                          ? "Work that failed is started again by the operator, from the screen that asked for it, or by you on support access."
+                          : "This screen only reads. Work is asked for from the operator's own screens."}
+                      </FactsNote>
+                    </>
+                  }
+                >
                   <td data-lead className="font-medium">{WORK_KIND[w.kind] ?? w.kind}</td>
                   <td data-label="Operator">{nameOf.get(w.orgId) ?? "Londa"}</td>
                   <td data-label="State">
@@ -68,7 +102,7 @@ export default async function WorkPage() {
                   <td data-label="Asked by">{w.by}</td>
                   <td data-label="Asked" className="font-mono text-[13px]">{formatDateTime(w.createdAt)}</td>
                   <td data-label="Ended" className="font-mono text-[13px]">{w.finishedAt ? formatDateTime(w.finishedAt) : <span className="text-ink-3">Not yet</span>}</td>
-                </tr>
+                </DetailRow>
               ))}
             </tbody>
           </table>

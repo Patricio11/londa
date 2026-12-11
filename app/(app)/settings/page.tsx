@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import type { ReactNode } from "react";
 import { LinkButton } from "@/components/ui/Button";
 import { BlockedState } from "@/components/ui/State";
@@ -252,11 +255,43 @@ export default async function SettingsPage() {
                 <th scope="col">Last asked</th>
                 <th scope="col" className="num">Players asked about</th>
                 <th scope="col">State</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {keys.map((k) => (
-                <tr key={k.id} data-testid="key-row" data-key={k.name} data-revoked={k.revokedAt ? "true" : "false"}>
+                <DetailRow
+                  key={k.id}
+                  data-testid="key-row"
+                  data-key={k.name}
+                  data-revoked={k.revokedAt ? "true" : "false"}
+                  kind="Key for another system"
+                  title={k.name}
+                  description="Lets one of your systems ask Londa whether a player is locked or held back."
+                  tone="lock"
+                  stamp={<Stamp tone={k.revokedAt ? "plain" : "lock"}>{k.revokedAt ? "Revoked" : "Working"}</Stamp>}
+                  opens={`Details of the key ${k.name}`}
+                  detail={
+                    <>
+                      <Facts
+                        rows={[
+                          ["Key", <span key="h" className="font-mono text-[13px]">ends {k.hint}</span>],
+                          ["Made", <span key="m" className="font-mono text-[13px]">{formatDateTime(k.createdAt)}</span>],
+                          ["Made by", k.createdBy],
+                          ["Last asked", k.lastUsedAt ? <span key="l" className="font-mono text-[13px]">{formatDateTime(k.lastUsedAt)}</span> : "Never"],
+                          ["Players asked about", <span key="p" className="font-mono text-[13px]">{formatCount(k.asked)}</span>],
+                          ["Revoked", k.revokedAt ? <span key="r" className="font-mono text-[13px]">{formatDateTime(k.revokedAt)}</span> : null],
+                          ["Revoked by", k.revokedAt ? k.revokedBy : null],
+                        ]}
+                      />
+                      <FactsNote>
+                        {k.revokedAt
+                          ? "A revoked key is refused from the moment it was revoked and cannot be turned back on. Make a new one if the system still needs to ask."
+                          : "The whole key was shown once, when it was made. Londa keeps only its last characters. If it may have leaked, revoke it and make another."}
+                      </FactsNote>
+                    </>
+                  }
+                >
                   <td data-lead>
                     <span className="font-medium">{k.name}</span>
                     <span className="block font-mono text-[12px] text-ink-3">ends {k.hint}</span>
@@ -271,7 +306,7 @@ export default async function SettingsPage() {
                       <div className="flex flex-wrap items-center justify-end gap-3 rail:justify-start"><span>Working</span><RevokeKeyButton id={k.id} name={k.name} /></div>
                     )}
                   </td>
-                </tr>
+                </DetailRow>
               ))}
             </tbody>
           </table>

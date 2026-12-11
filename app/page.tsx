@@ -3,7 +3,9 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { buttonClass, LinkButton } from "@/components/ui/Button";
 import { Disclosure } from "@/components/ui/Disclosure";
+import { Facts } from "@/components/ui/Facts";
 import { Mark } from "@/components/ui/Mark";
+import { Stamp } from "@/components/ui/Dialog";
 import { RowDialog } from "@/components/ui/RowDialog";
 import { isSerious, thresholdFor } from "@/lib/engine/reasons";
 import { DEFAULT_RULE_SET, SIGNAL_NAME } from "@/lib/engine/rules";
@@ -105,15 +107,6 @@ function Split({ id, label, tone, title, children, shot }: { id?: string; label:
 /** One signal: what it notices in plain words, and a real line it wrote on the sample bookmaker. */
 type SignalRow = { id: SignalId; what: string; code: string; line: string };
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border-t border-rule pt-3">
-      <dt className="text-[12px] font-medium tracking-[0.04em] text-ink-3 uppercase">{label}</dt>
-      <dd className="text-[14px] leading-[1.5] text-ink-2">{children}</dd>
-    </div>
-  );
-}
-
 /** Everything about one signal, read from the rule set Londa ships with, for the dialog its line opens. */
 function SignalFacts({ tone, signal }: { tone: "keep" | "protect"; signal: SignalRow }) {
   const rules = DEFAULT_RULE_SET;
@@ -145,24 +138,26 @@ function SignalFacts({ tone, signal }: { tone: "keep" | "protect"; signal: Signa
           </div>
         </div>
       </div>
-      <dl className="flex flex-col gap-3">
-        <Fact label="The rule, as it ships">{thresholdFor(signal.id, rules)}</Fact>
-        {moves && now !== null ? (
-          <Fact label="What you can move">
-            {moves.label}: {formatThreshold(moves, now)} now, anywhere from {formatThreshold(moves, moves.min)} to {formatThreshold(moves, moves.max)}. A change is
-            previewed on last week&rsquo;s lists before it is saved.
-            {tone === "protect" ? " Only a protection officer changes a Protect signal." : ""}
-          </Fact>
-        ) : null}
-        <Fact label="What it leads to">
-          {tone === "keep"
-            ? "On its own it puts the player on Keep at Likely. With a second Keep signal, Very likely."
-            : serious
-              ? "It is marked serious: on its own it puts the player at Concern, and Concern locks them out of every promotion."
-              : "On its own, Watch. With a second signal, Concern, and Concern locks the player out of every promotion."}
-        </Fact>
-        {needs ? <Fact label="What it needs">{needs}</Fact> : null}
-      </dl>
+      <Facts
+        rows={[
+          ["The rule, as it ships", thresholdFor(signal.id, rules)],
+          moves && now !== null
+            ? [
+                "What you can move",
+                `${moves.label}: ${formatThreshold(moves, now)} now, anywhere from ${formatThreshold(moves, moves.min)} to ${formatThreshold(moves, moves.max)}. A change is previewed on last week's lists before it is saved.${tone === "protect" ? " Only a protection officer changes a Protect signal." : ""}`,
+              ]
+            : null,
+          [
+            "What it leads to",
+            tone === "keep"
+              ? "On its own it puts the player on Keep at Likely. With a second Keep signal, Very likely."
+              : serious
+                ? "It is marked serious: on its own it puts the player at Concern, and Concern locks them out of every promotion."
+                : "On its own, Watch. With a second signal, Concern, and Concern locks the player out of every promotion.",
+          ],
+          needs ? ["What it needs", needs] : null,
+        ]}
+      />
     </div>
   );
 }
@@ -180,8 +175,12 @@ function Signals({ tone, title, note, rows }: { tone: "keep" | "protect"; title:
           <li key={signal.id} className="border-t border-rule">
             <RowDialog
               testId={`signal-${signal.id}`}
+              kind={`${tone === "keep" ? "Keep" : "Protect"} signal ${signal.id}`}
+              tone={tone}
+              marks={isSerious(signal.id, DEFAULT_RULE_SET) ? 2 : 1}
+              stamp={isSerious(signal.id, DEFAULT_RULE_SET) ? <Stamp tone="protect">Serious</Stamp> : undefined}
               title={SIGNAL_NAME[signal.id]}
-              description={`${tone === "keep" ? "Keep" : "Protect"} signal ${signal.id}. ${signal.what}`}
+              description={signal.what}
               margin={<span className={cx("h-3 w-[3px] rounded-full", TONE[tone])} />}
               row={
                 <>

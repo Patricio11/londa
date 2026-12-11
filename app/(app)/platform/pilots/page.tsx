@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoRow } from "@/components/ui/DetailRow";
 import Link from "next/link";
 import { PilotTabs } from "@/components/pilot/PilotTabs";
 import { EmptyState } from "@/components/ui/State";
@@ -56,7 +57,7 @@ export default async function PilotsPage() {
                 const done = pilot.steps.filter((s) => s.state === "done").length;
                 const next = pilot.steps.find((s) => s.state !== "done");
                 return (
-                  <tr key={op.id} data-operator={op.name} data-done={done}>
+                  <GoRow key={op.id} href={`/platform/operators/${op.id}/pilot`} data-operator={op.name} data-done={done}>
                     <td data-lead>
                       <Link href={`/platform/operators/${op.id}/pilot`} className="font-medium text-blue hover:text-blue-press">
                         {op.name}
@@ -69,7 +70,7 @@ export default async function PilotsPage() {
                     </td>
                     <td data-label="Next" data-long>{next ? next.title : <span className="text-ink-2">Every step is done</span>}</td>
                     <td data-label="Counted">{pilot.countedAt ? formatDateTime(pilot.countedAt) : <span className="text-ink-3">Not yet</span>}</td>
-                  </tr>
+                  </GoRow>
                 );
               })}
             </tbody>

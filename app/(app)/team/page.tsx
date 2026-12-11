@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { ChangeRolesButton, InviteButton, RemoveButton, WithdrawInviteButton } from "@/components/admin/TeamControls";
 import { LinkButton } from "@/components/ui/Button";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { BlockedState } from "@/components/ui/State";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { Hold } from "@/components/ui/Hold";
-import { holds, needsTwoFactor, ROLE_LABEL } from "@/lib/guard/roles";
+import { holds, needsTwoFactor, ROLE_HINT, ROLE_LABEL } from "@/lib/guard/roles";
 import { openInvitations, staffOf } from "@/lib/platform/operators";
 import { askForRole, signedInWords } from "@/lib/role-words";
 import { getSession } from "@/lib/session";
@@ -35,21 +38,21 @@ export default async function TeamPage() {
     <Hold on={Boolean(session.readOnly)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <p className="max-w-[720px] text-ink-2">
-          Who works at {session.org.name} in Londa, and in which roles. Someone joins only by invitation. A protection officer and
-          an operator admin sign in with an authenticator app as well as a password. Every change here is written to the audit log.
+          Who works at {session.org.name} in Londa, and in which roles. Someone joins only by invitation. A protection officer and an operator admin
+          sign in with an authenticator app as well as a password. Every change here is written to the audit log.
         </p>
         {manage ? <InviteButton /> : null}
       </div>
       {session.support ? (
         <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="team-support-note">
-          You are here on support access. Who is on {session.org.name}&apos;s team is for its own admins to decide. To invite its first
-          admin or reset a lost sign-in, use the operator&apos;s record on Londa&apos;s side.
+          You are here on support access. Who is on {session.org.name}&apos;s team is for its own admins to decide. To invite its first admin or reset
+          a lost sign-in, use the operator&apos;s record on Londa&apos;s side.
         </p>
       ) : null}
       {session.demo ? (
         <p className="max-w-[720px] text-[13px] text-ink-2" data-testid="team-demo-note">
-          This is the demo: the sample staff have no sign-in, and nobody can be invited from here. Sign in with an account to
-          invite, change roles or remove someone.
+          This is the demo: the sample staff have no sign-in, and nobody can be invited from here. Sign in with an account to invite, change roles or
+          remove someone.
         </p>
       ) : null}
 
@@ -68,22 +71,82 @@ export default async function TeamPage() {
               <th scope="col">Roles</th>
               <th scope="col">Authenticator app</th>
               <th scope="col">Joined</th>
-              {manage ? <th scope="col"><span className="sr-only">Actions</span></th> : null}
+              {manage ? (
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              ) : null}
+              <DetailHead />
             </tr>
           </thead>
           <tbody>
             {staff.map((m) => (
-              <tr key={m.id} data-member={m.displayName}>
+              <DetailRow
+                key={m.id}
+                data-member={m.displayName}
+                kind="Team member"
+                stamp={m.id === session.member.id ? <Stamp>You</Stamp> : undefined}
+                title={m.displayName}
+                description={m.id === session.member.id ? "This is you." : `On ${session.org.name}'s team.`}
+                opens={`Details of ${m.displayName}`}
+                detail={
+                  <>
+                    <Facts
+                      rows={[
+                        ["Signs in as", m.email ?? "No sign-in: a sample member"],
+                        [
+                          "Roles",
+                          <ul key="r" className="flex flex-col gap-2">
+                            {m.roles.map((r) => (
+                              <li key={r}>
+                                <span className="font-medium">{ROLE_LABEL[r]}</span>
+                                {ROLE_HINT[r] ? <span className="block text-[13px] text-ink-2">{ROLE_HINT[r]}</span> : null}
+                              </li>
+                            ))}
+                          </ul>,
+                        ],
+                        [
+                          "Authenticator app",
+                          !m.userId ? "Not applicable" : m.twoFactor ? "On" : needsTwoFactor(m.roles) ? "Asked for at next sign-in" : "Not set up",
+                        ],
+                        [
+                          "Joined",
+                          <span key="j" className="font-mono text-[13px]">
+                            {formatDateTime(m.createdAt)}
+                          </span>,
+                        ],
+                      ]}
+                    />
+                    <FactsNote>
+                      {manage
+                        ? "Change the roles or remove this person with the buttons on their row. Each is written to the audit log with your name."
+                        : "An operator admin changes roles and removes people. Each change is written to the audit log."}
+                    </FactsNote>
+                  </>
+                }
+              >
                 <td data-lead className="font-medium">
                   {m.displayName}
                   {m.id === session.member.id ? <span className="ml-2 text-[12px] font-normal text-ink-3">You</span> : null}
                 </td>
                 <td data-label="Signs in as">{m.email ?? <span className="text-ink-3">No sign-in: a sample member</span>}</td>
-                <td data-label="Roles" data-testid="member-roles">{m.roles.map((r) => ROLE_LABEL[r]).join(", ")}</td>
-                <td data-label="Authenticator app">
-                  {!m.userId ? <span className="text-ink-3">Not applicable</span> : m.twoFactor ? "On" : needsTwoFactor(m.roles) ? <span className="font-medium">Asked for at next sign-in</span> : "Not set up"}
+                <td data-label="Roles" data-testid="member-roles">
+                  {m.roles.map((r) => ROLE_LABEL[r]).join(", ")}
                 </td>
-                <td data-label="Joined" className="font-mono text-[13px]">{formatDateTime(m.createdAt)}</td>
+                <td data-label="Authenticator app">
+                  {!m.userId ? (
+                    <span className="text-ink-3">Not applicable</span>
+                  ) : m.twoFactor ? (
+                    "On"
+                  ) : needsTwoFactor(m.roles) ? (
+                    <span className="font-medium">Asked for at next sign-in</span>
+                  ) : (
+                    "Not set up"
+                  )}
+                </td>
+                <td data-label="Joined" className="font-mono text-[13px]">
+                  {formatDateTime(m.createdAt)}
+                </td>
                 {manage ? (
                   <td data-label="">
                     <div className="flex flex-wrap gap-2">
@@ -92,7 +155,7 @@ export default async function TeamPage() {
                     </div>
                   </td>
                 ) : null}
-              </tr>
+              </DetailRow>
             ))}
           </tbody>
         </table>
@@ -115,7 +178,11 @@ export default async function TeamPage() {
                 <th scope="col">Roles</th>
                 <th scope="col">Sent by</th>
                 <th scope="col">Works until</th>
-                {manage ? <th scope="col"><span className="sr-only">Actions</span></th> : null}
+                {manage ? (
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -126,7 +193,9 @@ export default async function TeamPage() {
                   <td data-label="Sent by">
                     {i.invitedBy}, <span className="font-mono text-[13px]">{formatDateTime(i.createdAt)}</span>
                   </td>
-                  <td data-label="Works until" className="font-mono text-[13px]">{formatDateTime(i.expiresAt)}</td>
+                  <td data-label="Works until" className="font-mono text-[13px]">
+                    {formatDateTime(i.expiresAt)}
+                  </td>
                   {manage ? (
                     <td data-label="">
                       <WithdrawInviteButton id={i.id} />

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GoRow } from "@/components/ui/DetailRow";
 import { BuyerButton, DraftInvoiceButton, ExtendPilotButton, ReadOnlyButton, SetPayingButton, StartPilotButton } from "@/components/admin/BillingControls";
 import { invoicesOf, isOverdue } from "@/lib/billing/invoices";
 import { getConfig, getStanding, listPlans, listUsage } from "@/lib/billing/store";
@@ -142,7 +143,7 @@ export async function OperatorBilling({ op, now }: { op: { id: string; name: str
               </thead>
               <tbody>
                 {invoices.map((i) => (
-                  <tr key={i.id} data-status={i.status}>
+                  <GoRow key={i.id} href={`/platform/billing/invoices/${i.id}`} data-status={i.status}>
                     <td data-lead>
                       <Link href={`/platform/billing/invoices/${i.id}`} className="font-mono font-medium text-blue hover:text-blue-press">
                         {i.number ?? "Draft"}
@@ -159,7 +160,7 @@ export async function OperatorBilling({ op, now }: { op: { id: string; name: str
                             ? `Due ${formatDayWithYear(dayFromIso(i.dueDay))}`
                             : INVOICE_STATUS[i.status]}
                     </td>
-                  </tr>
+                  </GoRow>
                 ))}
               </tbody>
             </table>

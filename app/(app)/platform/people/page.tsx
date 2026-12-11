@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { LiftHoldButton, ResetPlatformSignInButton, SignOutEverywhereButton } from "@/components/admin/ConsoleControls";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/SearchField";
@@ -46,6 +49,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 <th scope="col">Authenticator app</th>
                 <th scope="col">Signed in</th>
                 <th scope="col"><span className="sr-only">Actions</span></th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
@@ -53,7 +57,49 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 const held = p.wrongTries >= max;
                 const platformOnly = p.at.some((a) => a.kind === "platform");
                 return (
-                  <tr key={p.userId} data-person={p.email}>
+                  <DetailRow
+                    key={p.userId}
+                    data-person={p.email}
+                    kind="Person"
+                    title={p.name}
+                    description={p.email}
+                    tone={held ? "protect" : "plain"}
+                    stamp={held ? <Stamp tone="protect">Held</Stamp> : p.userId === me ? <Stamp>You</Stamp> : undefined}
+                    opens={`Details of ${p.name}`}
+                    detail={
+                      <>
+                        <Facts
+                          rows={[
+                            ["Signs in as", p.email],
+                            [
+                              "Staff at",
+                              p.at.length === 0 ? (
+                                "Nowhere now"
+                              ) : (
+                                <span key="at" className="flex flex-col gap-1">
+                                  {p.at.map((a) => (
+                                    <span key={a.orgId}>
+                                      <span className="font-medium">{a.orgName}</span>
+                                      <span className="block text-[13px] text-ink-2">{a.roles.filter(isRole).map((r) => ROLE_LABEL[r]).join(", ")}</span>
+                                    </span>
+                                  ))}
+                                </span>
+                              ),
+                            ],
+                            ["Authenticator app", p.twoFactor ? "On" : "Not set up"],
+                            ["Signed in", p.sessions > 0 ? `${formatCount(p.sessions)} ${p.sessions === 1 ? "session" : "sessions"}` : "Not now"],
+                            ["Last seen", p.lastSeen ? <span key="l" className="font-mono text-[13px]">{formatDateTime(p.lastSeen)}</span> : "Never"],
+                            ["Wrong passwords", p.wrongTries > 0 ? `${p.wrongTries} of ${max} allowed` : null],
+                          ]}
+                        />
+                        <FactsNote>
+                          {held
+                            ? "Sign-in is held after too many wrong passwords. Lifting the hold from this row lets them try again, and is written to the audit log."
+                            : "What you can do for this person is on their row: sign them out everywhere, or reset a platform sign-in. Each is written to the audit log."}
+                        </FactsNote>
+                      </>
+                    }
+                  >
                     <td data-lead>
                       <span className="font-medium">{p.name}</span>
                       <span className="block text-[13px] text-ink-2">{p.email}</span>
@@ -83,7 +129,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.userId !== me && platformOnly && p.twoFactor ? <ResetPlatformSignInButton userId={p.userId} name={p.name} /> : null}
                       </span>
                     </td>
-                  </tr>
+                  </DetailRow>
                 );
               })}
             </tbody>

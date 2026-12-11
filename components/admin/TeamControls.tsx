@@ -5,16 +5,7 @@ import { ActionDialog, ActionForm } from "@/components/admin/ActionDialog";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextField } from "@/components/ui/TextField";
-import { OPERATOR_ROLES, ROLE_LABEL, type Role } from "@/lib/guard/roles";
-
-const ROLE_HINT: Record<Role, string> = {
-  retention_lead: "Works the Keep list and builds promo lists. Sees that a player is locked, never why.",
-  protection_officer: "Works Protect, reads why, releases locks and signs the evidence pack.",
-  operator_admin: "Imports the files, manages the team and the settings.",
-  viewer: "Reads the Desk, the evidence and the audit log. Changes nothing.",
-  platform_admin: "",
-  read_only: "",
-};
+import { OPERATOR_ROLES, ROLE_HINT, ROLE_LABEL, type Role } from "@/lib/guard/roles";
 
 function RoleChoices({ chosen = [] }: { chosen?: readonly Role[] }) {
   return (

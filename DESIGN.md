@@ -272,7 +272,26 @@ first, because this is desk work, but every screen holds together at 360px (sect
   black marks, the operator's name and licence number at the head, page numbers at the foot.
 
 - **Table.** For players, consent, exclusions, audit. Header on `--sheet-2`, the margin column,
-  mono figures right-aligned, sort on click, row actions in a three-dot menu.
+  mono figures right-aligned, sort on click, row actions in a three-dot menu. **A row answers a
+  click anywhere on it**, lifts to `--sheet-2` under the pointer and shows a pointing hand. A row
+  about something with a page of its own (a player, an import, a promo list, a month's pack, an
+  invoice) goes to that page. A row that is itself the record (an audit entry, a message sent, an
+  exclusion, a break, a lock, a consent record, a team member, a key, a file a connector read, a
+  version of the rules, a piece of background work) ends in a **Details** button and opens a record
+  card. A link or button inside a row keeps its own job. No row that stands for a record is dead.
+  A table that is only figures (a week's results, a day's seal, the table behind a chart) is read
+  where it stands and does not pretend to open.
+
+- **Record card.** One record taken out of its ledger to be read on its own. It is never a bare
+  box: it keeps the ledger's margin down its left edge on `--sheet-2` with the list's mark in it
+  (ochre, clay, bottle green, or a plain rule); above its name, the kind of record in small mono
+  capitals; beside the name, a **stamp** saying how it stands (Sealed, Running, Ended, Locked,
+  Released), square-cornered at 3px, never a pill; then the facts as ruled lines, label in the
+  label face and codes and dates in mono; a note on `--sheet-2` saying what the facts mean; and a
+  foot on `--sheet-2` with where to go next, the main way forward as the one filled button. It
+  opens with the scrim fading (120ms) and the card rising 6px (180ms). On a phone it rises from
+  the bottom edge at full width. It shows only what its row already held: opening one reads
+  nothing new about a player, and the player's page stays the audited way in.
 
 - **Empty state.** One sentence saying what will appear here and the one action that makes it
   appear. No illustration.

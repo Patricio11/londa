@@ -27,6 +27,16 @@ export const ROLE_LABEL: Record<Role, string> = {
   read_only: "Read-only",
 };
 
+/** What each role does, in a sentence. */
+export const ROLE_HINT: Record<Role, string> = {
+  retention_lead: "Works the Keep list and builds promo lists. Sees that a player is locked, never why.",
+  protection_officer: "Works Protect, reads why, releases locks and signs the evidence pack.",
+  operator_admin: "Imports the files, manages the team and the settings.",
+  viewer: "Reads the Desk, the evidence and the audit log. Changes nothing.",
+  platform_admin: "",
+  read_only: "",
+};
+
 export type Permission =
   | "desk.see"
   | "keep.read"

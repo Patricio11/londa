@@ -428,6 +428,20 @@ its tokens filled, an unreviewed language cannot be used, and with AI off the pr
       themes with an accessibility sweep. It says in public that the pilot is free for 60 days and
       that a pilot is hosted in South Africa: both the owner's decisions, to confirm before the
       address is given out. 2026-12-11.
+- [x] **Rows that open** (asked by the owner, 2026-12-11: "should be able to click and view some
+      info in a nice modal", "that fits into our branding, nothing should just be the default").
+      A record card (`components/ui/Dialog.tsx`, DESIGN.md 6) with the ledger's margin, a stamp, ruled
+      facts and a foot. Audit, Messages sent, Exclusions (self-exclusions, breaks, Protect locks),
+      Consent and Team rows open one. Players, Imports, Promo lists, Evidence and invoice rows go to
+      their page from anywhere on the row. On the marketing page each signal opens its rule.
+      `tests/e2e/records.spec.ts`. 2026-12-11.
+- [x] **Rows that open, the rest** (2026-12-11). Record cards for a file a connector read, a key, a
+      version of the rules, a signal as judged, a piece of background work, a person and a platform
+      owner. In the platform console the operators, pilots, breaches, billing, overview and an
+      operator's invoices go to their page on a click anywhere. Tables of figures only (weekly
+      results, daily seals, the table behind a chart) stay as they are: DESIGN.md says why.
+- [ ] Rows that open, what is left: an operator's staff and a pilot's signals in the platform
+      console, the plans table, and the support visits list in Settings.
 - [x] **Clocks on the Protect list.** Act now within 1 working day, Concern within 3, Watch
       within 5, in South African working days. A clock on every row, Due today and Overdue on
       the Desk, on time in the results and the pack. Shipped early, 2026-12-04

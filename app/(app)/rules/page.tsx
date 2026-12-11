@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { AssistantSwitch } from "@/components/rules/AssistantSwitch";
 import { JudgedSignals } from "@/components/rules/JudgedSignals";
 import { RulesEditor } from "@/components/rules/RulesEditor";
@@ -204,16 +207,40 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
                 <th scope="col">Made</th>
                 <th scope="col">By</th>
                 <th scope="col">Why</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
               {versions.map((v) => (
-                <tr key={v.version} data-version={v.version}>
+                <DetailRow
+                  key={v.version}
+                  data-version={v.version}
+                  kind="Version of the rules"
+                  title={`Version ${v.version}`}
+                  description={`Made by ${v.createdBy ?? "Londa"} on ${formatDateTime(v.createdAt)}.`}
+                  stamp={v.version === versions[0]?.version ? <Stamp tone="lock">In use</Stamp> : <Stamp>Replaced</Stamp>}
+                  opens={`Details of version ${v.version} of the rules`}
+                  detail={
+                    <>
+                      <Facts
+                        rows={[
+                          ["Made", <span key="m" className="font-mono text-[13px]">{formatDateTime(v.createdAt)}</span>],
+                          ["By", v.createdBy ?? "Londa"],
+                          ["Why", v.note],
+                        ]}
+                      />
+                      <FactsNote>
+                        A version is never changed once made. Every flag keeps the number of the version that raised it, so a flag can always be held against
+                        the rules as they stood that week.
+                      </FactsNote>
+                    </>
+                  }
+                >
                   <td data-lead className="font-medium">Version {v.version}</td>
                   <td data-label="Made" className="font-mono text-[13px] whitespace-nowrap">{formatDateTime(v.createdAt)}</td>
                   <td data-label="By">{v.createdBy ?? "Londa"}</td>
                   <td data-label="Why" className="max-w-[520px] text-ink-2">{v.note}</td>
-                </tr>
+                </DetailRow>
               ))}
             </tbody>
           </table>

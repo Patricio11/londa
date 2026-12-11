@@ -5,7 +5,10 @@ import { SealPanel } from "@/components/audit/SealPanel";
 import { OutsideSeals } from "@/components/audit/OutsideSeals";
 import { listAnchors } from "@/lib/rhythm/anchors";
 import { dayFromIso } from "@/lib/week";
+import { DetailHead, DetailRow } from "@/components/ui/DetailRow";
 import { DownloadMenu } from "@/components/ui/DownloadMenu";
+import { Stamp } from "@/components/ui/Dialog";
+import { Facts, FactsNote } from "@/components/ui/Facts";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { HiddenField } from "@/components/ui/HiddenField";
 import { Pager } from "@/components/ui/Pager";
@@ -23,7 +26,16 @@ export const metadata: Metadata = { title: "Audit" };
 
 const PAGE_SIZE = 50;
 
-export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; actor?: string; q?: string; page?: string }> }) {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    action?: string;
+    actor?: string;
+    q?: string;
+    page?: string;
+  }>;
+}) {
   const session = await getSession();
   if (!session) return null;
   if (!can(session.member.roles, "evidence_and_audit.read") && !canHere(session.member.roles, "platform.audit", session.org.kind)) {
@@ -34,6 +46,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  const canOpenPlayers = can(session.member.roles, "player.open");
   const asked = await searchParams;
   const orgId = session.org.id;
   const actors = await auditActors(orgId);
@@ -41,7 +54,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actor = actors.find((a) => a === asked.actor);
   const q = (asked.q ?? "").trim().slice(0, 40);
   const page = Math.max(1, Math.floor(Number(asked.page)) || 1);
-  const [{ rows, total }, head, anchors] = await Promise.all([listAudit(orgId, { action, actor, q, withoutPeople: session.demo }, { page, pageSize: PAGE_SIZE }), auditHead(orgId), listAnchors(orgId, 7)]);
+  const [{ rows, total }, head, anchors] = await Promise.all([
+    listAudit(orgId, { action, actor, q, withoutPeople: session.demo }, { page, pageSize: PAGE_SIZE }),
+    auditHead(orgId),
+    listAnchors(orgId, 7),
+  ]);
 
   const query = (o: { page?: number } = {}) => {
     const p = new URLSearchParams();
@@ -53,8 +70,16 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   };
   const filtered = Boolean(action || actor || q);
   const filters: FilterSpec[] = [
-    { name: "action", label: "What was done", options: [{ value: "all", label: "Everything" }, ...AUDIT_ACTIONS.map((a) => ({ value: a, label: AUDIT_LABEL[a] }))] },
-    { name: "actor", label: "Who", options: [{ value: "all", label: "Anyone" }, ...actors.map((a) => ({ value: a, label: a }))] },
+    {
+      name: "action",
+      label: "What was done",
+      options: [{ value: "all", label: "Everything" }, ...AUDIT_ACTIONS.map((a) => ({ value: a, label: AUDIT_LABEL[a] }))],
+    },
+    {
+      name: "actor",
+      label: "Who",
+      options: [{ value: "all", label: "Anyone" }, ...actors.map((a) => ({ value: a, label: a }))],
+    },
   ];
   const exportQuery = query();
 
@@ -62,8 +87,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-[640px] text-ink-2">
-          Who opened, exported, released, changed or generated what, newest first. An entry is written when the thing happens and is
-          never edited or removed.
+          Who opened, exported, released, changed or generated what, newest first. An entry is written when the thing happens and is never edited or
+          removed.
         </p>
         {/* The export is itself written to this log. */}
         <DownloadMenu
@@ -79,7 +104,13 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       </div>
 
       <SealPanel entries={formatCount(head.entries)} seal={head.seal} />
-      <OutsideSeals days={anchors.map((x) => ({ day: formatDayWithYear(dayFromIso(x.day)), entries: formatCount(x.entries), seal: x.seal }))} />
+      <OutsideSeals
+        days={anchors.map((x) => ({
+          day: formatDayWithYear(dayFromIso(x.day)),
+          entries: formatCount(x.entries),
+          seal: x.seal,
+        }))}
+      />
 
       <div className="flex flex-col gap-3">
         <FilterBar filters={filters} />
@@ -117,32 +148,107 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                 <th scope="col">What was done</th>
                 <th scope="col">About</th>
                 <th scope="col">Note</th>
+                <DetailHead />
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} data-action={r.action}>
-                  <td data-lead className="font-mono text-[13px] whitespace-nowrap">{formatDateTime(r.at)}</td>
-                  <td data-label="Who">{r.actor}</td>
-                  <td data-label="What was done" className="font-medium">{AUDIT_LABEL[r.action as AuditAction] ?? r.action}</td>
-                  <td data-label="About">
-                    {r.subjectType === "player" && r.subjectId ? (
-                      <span>
-                        Player <span className="font-mono text-[13px]">{r.subjectId}</span>
-                      </span>
-                    ) : (
-                      subjectWords(r.subjectType, r.subjectId, r.meta)
-                    )}
-                  </td>
-                  <td data-label="Note" className="max-w-[360px] text-ink-2">{r.reason ?? ""}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const what = AUDIT_LABEL[r.action as AuditAction] ?? r.action;
+                const about = r.subjectType === "player" && r.subjectId ? `Player ${r.subjectId}` : subjectWords(r.subjectType, r.subjectId, r.meta);
+                const searchable = r.subjectId && r.subjectId.length <= 24 ? r.subjectId : null;
+                return (
+                  <DetailRow
+                    key={r.id}
+                    data-action={r.action}
+                    kind="Audit entry"
+                    title={what}
+                    description={`${r.actor}, ${formatDateTime(r.at)}`}
+                    tone={r.action.startsWith("lock.") ? "lock" : "plain"}
+                    stamp={<Stamp>Sealed</Stamp>}
+                    foot={
+                      <>
+                        {searchable ? (
+                          <LinkButton href={`/audit?q=${encodeURIComponent(searchable)}`} variant="quiet">
+                            Every entry about this
+                          </LinkButton>
+                        ) : null}
+                        {r.subjectType === "player" && r.subjectId && canOpenPlayers ? (
+                          <LinkButton href={`/players/${encodeURIComponent(r.subjectId)}`} prefetch={false} variant="primary">
+                            Open the player&rsquo;s page
+                          </LinkButton>
+                        ) : null}
+                      </>
+                    }
+                    opens={`Details of the entry of ${formatDateTime(r.at)}: ${what}`}
+                    detail={
+                      <>
+                        <Facts
+                          rows={[
+                            [
+                              "When",
+                              <span key="w" className="font-mono text-[13px]">
+                                {formatDateTime(r.at)}
+                              </span>,
+                            ],
+                            ["Who", r.actor],
+                            ["What was done", what],
+                            ["About", about],
+                            ["Note", r.reason],
+                            [
+                              "Seal",
+                              r.hash ? (
+                                <span key="s" className="font-mono text-[12px] break-all" data-testid="entry-seal">
+                                  {r.hash}
+                                </span>
+                              ) : null,
+                            ],
+                          ]}
+                        />
+                        <FactsNote>
+                          The seal is made from this entry and the seal of the one before it. If either were changed, it would no longer match, and
+                          Check the seal would say where.
+                        </FactsNote>
+                      </>
+                    }
+                  >
+                    <td data-lead className="font-mono text-[13px] whitespace-nowrap">
+                      {formatDateTime(r.at)}
+                    </td>
+                    <td data-label="Who">{r.actor}</td>
+                    <td data-label="What was done" className="font-medium">
+                      {AUDIT_LABEL[r.action as AuditAction] ?? r.action}
+                    </td>
+                    <td data-label="About">
+                      {r.subjectType === "player" && r.subjectId ? (
+                        <span>
+                          Player <span className="font-mono text-[13px]">{r.subjectId}</span>
+                        </span>
+                      ) : (
+                        subjectWords(r.subjectType, r.subjectId, r.meta)
+                      )}
+                    </td>
+                    <td data-label="Note" className="max-w-[360px] text-ink-2">
+                      {r.reason ?? ""}
+                    </td>
+                  </DetailRow>
+                );
+              })}
             </tbody>
           </table>
         </section>
       )}
 
-      <Pager page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(n) => { const text = query({ page: n }); return text ? `/audit?${text}` : "/audit"; }} noun="entries" nounOne="entry" />
+      <Pager
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        hrefFor={(n) => {
+          const text = query({ page: n });
+          return text ? `/audit?${text}` : "/audit";
+        }}
+        noun="entries"
+        nounOne="entry"
+      />
     </>
   );
 }
