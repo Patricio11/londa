@@ -282,6 +282,14 @@ first, because this is desk work, but every screen holds together at 360px (sect
   A table that is only figures (a week's results, a day's seal, the table behind a chart) is read
   where it stands and does not pretend to open.
 
+- **Marketing header.** Stays at the top of the marketing page as it scrolls, on `--paper`, and
+  takes a rule beneath it once the page has moved. From 1101px the parts of the page sit along it
+  and the one being read is in ink with a 2px ink line under it. Below that they fold into one
+  button, **Contents**, whose sign is the ledger's margin, its dot and three ruled lines. It opens
+  a contents page: the parts numbered 01 to 08 down a margin column on `--sheet-2`, each with a
+  line saying what is there, the part being read marked "You are here", and the two ways forward
+  along its foot. It comes down 6px from the header in 180ms. It is not a hamburger.
+
 - **Record card.** One record taken out of its ledger to be read on its own. It is never a bare
   box: it keeps the ledger's margin down its left edge on `--sheet-2` with the list's mark in it
   (ochre, clay, bottle green, or a plain rule); above its name, the kind of record in small mono

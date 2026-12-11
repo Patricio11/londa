@@ -7,6 +7,7 @@ import { Facts } from "@/components/ui/Facts";
 import { Mark } from "@/components/ui/Mark";
 import { Stamp } from "@/components/ui/Dialog";
 import { RowDialog } from "@/components/ui/RowDialog";
+import { SiteHeader, type SitePart } from "@/components/ui/SiteHeader";
 import { isSerious, thresholdFor } from "@/lib/engine/reasons";
 import { DEFAULT_RULE_SET, SIGNAL_NAME } from "@/lib/engine/rules";
 import { SESSION_SIGNALS, type SignalId } from "@/lib/engine/types";
@@ -378,15 +379,15 @@ const FAQ: [string, string][] = [
   ["What does the pilot cost?", "Nothing. It runs for 60 days, and at the end you say yes or no."],
 ];
 
-const NAV: [string, string][] = [
-  ["#week", "How it works"],
-  ["#keep", "Keep"],
-  ["#protect", "Protect"],
-  ["#lock", "The lock"],
-  ["#pack", "Evidence"],
-  ["#data", "Your data"],
-  ["#pilot", "The pilot"],
-  ["#questions", "Questions"],
+const NAV: SitePart[] = [
+  { href: "#week", text: "How it works", hint: "Three steps, every Monday" },
+  { href: "#keep", text: "Keep", hint: "The players about to leave" },
+  { href: "#protect", text: "Protect", hint: "The players who may be coming to harm" },
+  { href: "#lock", text: "The lock", hint: "Anyone at risk, kept off every promotion" },
+  { href: "#pack", text: "Evidence", hint: "The pack that shows what was done" },
+  { href: "#data", text: "Your data", hint: "What Londa reads, and how it is kept" },
+  { href: "#pilot", text: "The pilot", hint: "Sixty days, step by step" },
+  { href: "#questions", text: "Questions", hint: "Short answers" },
 ];
 
 export default async function Landing() {
@@ -414,37 +415,9 @@ export default async function Landing() {
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-16 px-5 pt-8 pb-16 desk:px-10" data-testid="landing">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex items-center gap-2.5">
-          <Mark />
-          <span className="text-[18px] font-semibold">Londa</span>
-        </div>
-        <nav aria-label="On this page" className="order-3 flex w-full flex-wrap gap-x-5 text-[14px] text-ink-2 desk:order-none desk:w-auto">
-          {NAV.map(([href, text]) => (
-            <a key={href} href={href} className="inline-flex min-h-10 items-center hover:text-ink hover:underline hover:underline-offset-4">
-              {text}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          {signedIn ? (
-            <LinkButton href="/go" variant="secondary" data-testid="open-londa">
-              Open Londa
-            </LinkButton>
-          ) : (
-            <LinkButton href="/sign-in" variant={sample ? "quiet" : "secondary"} data-testid="landing-sign-in">
-              Sign in
-            </LinkButton>
-          )}
-          {sample && !signedIn ? (
-            <LinkButton href={demo} variant="secondary">
-              Open the demo
-            </LinkButton>
-          ) : null}
-        </div>
-      </header>
-
+    <>
+    <SiteHeader parts={NAV} signedIn={signedIn} demo={sample ? demo : null} pilotMail={pilotMail} />
+    <main id="top" className="mx-auto flex w-full max-w-[1200px] flex-col gap-16 px-5 pt-6 pb-16 desk:px-10 desk:pt-10" data-testid="landing">
       <div className="flex max-w-[820px] flex-col gap-5">
         <Label>Player retention and responsible gambling, for licensed South African bookmakers</Label>
         <h1 className="text-[32px] leading-[1.15] font-semibold tracking-[-0.02em] rail:text-[44px]">
@@ -841,5 +814,6 @@ export default async function Landing() {
         <span>National Responsible Gambling Programme helpline: 0800 006 008. 18+.</span>
       </footer>
     </main>
+    </>
   );
 }

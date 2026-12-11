@@ -121,6 +121,8 @@
      `rail:` (641px and up): the rail shows, as icons. `desk:` (821px and up): the full rail. */
   --breakpoint-rail: 641px;
   --breakpoint-desk: 821px;
+  /* Where the marketing page's header has room for its parts in a row. */
+  --breakpoint-wide: 1101px;
 }
 
 /* The base reset. Preflight has already removed the browser's form styling. This removes what is
@@ -363,6 +365,14 @@
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+/* The marketing page's contents coming down from the header. */
+@keyframes contents-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.contents-in { animation: contents-in 180ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+/* A part of the marketing page stops below its header, not under it. */
+[data-testid="landing"] [id] { scroll-margin-top: calc(var(--ribbon-h) + 88px); }
 .scrim-in { animation: scrim-in 120ms ease-out both; }
 .record-in { animation: record-in 180ms cubic-bezier(0.4, 0, 0.2, 1) both; }
 

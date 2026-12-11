@@ -91,3 +91,36 @@ test("the marketing page's own controls do what they say", async ({ page }) => {
   await page.getByTestId("open-demo-end").click();
   await expect(page.getByRole("heading", { level: 1, name: "Desk" })).toBeVisible();
 });
+
+test("on a phone the parts fold into a contents page, and each entry goes to its part", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  // The row of links is gone: one button stands for it.
+  await expect(page.getByRole("navigation", { name: "On this page" })).toHaveCount(0);
+  await page.getByTestId("contents-open").click();
+  const contents = page.getByTestId("contents");
+  await expect(contents).toBeVisible();
+  const entries = contents.getByRole("navigation", { name: "On this page" }).getByRole("link");
+  await expect(entries).toHaveCount(8);
+  await expect(entries.first()).toContainText("01");
+  await expect(entries.first()).toContainText("Three steps, every Monday");
+
+  const axe = await new AxeBuilder({ page }).include('[data-testid="contents"]').withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
+
+  // An entry closes the contents and lands its part below the header, not under it.
+  await entries.filter({ hasText: "The pilot" }).click();
+  await expect(contents).toBeHidden();
+  await expect(page).toHaveURL(/#pilot$/);
+  const header = (await page.getByTestId("site-header").boundingBox())!;
+  await expect.poll(async () => ((await page.locator("#pilot").boundingBox())?.y ?? 0) >= header.y + header.height).toBe(true);
+  await expect(page.getByTestId("site-header")).toHaveAttribute("data-scrolled", "true");
+
+  // Escape closes it too, and the page stays where it was.
+  await page.getByTestId("contents-open").click();
+  await expect(contents.locator('[aria-current="location"]')).toContainText("The pilot");
+  await page.keyboard.press("Escape");
+  await expect(contents).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
